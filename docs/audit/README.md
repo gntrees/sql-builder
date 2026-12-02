@@ -9,7 +9,7 @@ reviewer round.
 | 1 | Schema IR pipeline | `crates/schema/src/**`, `schema/prisma-generator.mjs`, `schema/schema.json`, `schema/unsupported.json` | Wrong metadata is accepted silently and projects into every generated table and column. `crates/schema/` has the fewest upstream guards. | `cargo test -p sql-builder-schema` + `bun run schema:check` |
 | 2 | SQL builder core | `drizzle/src/**` except `src/generated/**` | Wrong SQL, params, or dialect branch. The drizzle oracle pins common queries, not every operator or error path. | `bun run drizzle:verify` |
 | 3 | Generated schema packages | `drizzle/src/generated/**` | Codegen output that `schema:check` accepts can still expose a wrong type, nullability, or relation to the builder. | `bun run schema:check` + `bun run drizzle:verify` |
-| 4 | Harness and gates | `drizzle/verify.sh`, `drizzle/verify-db.sh`, `drizzle/build.sh`, `drizzle/pin.ts`, `drizzle/playground/build.ts`, `schema/playground/**` | A harness that skips, compares the wrong side, or swallows a failure turns a red tree green. | run the gate the harness wraps |
+| 4 | Harness and gates | `crates/cli/src/**`, `crates/playground/src/**`, `drizzle/verify.sh`, `drizzle/verify-db.sh`, `tools/oracle/**` | A harness that skips, compares the wrong side, or swallows a failure turns a red tree green. | run the gate the harness wraps |
 
 Behavior pins (read them, do not audit them as the unit target): `crates/schema/tests/**`,
 `schema/test/fixtures/**`, and `schema/playground/**` for unit 1; `drizzle/parity/**` and

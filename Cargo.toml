@@ -13,7 +13,9 @@ anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "any", "postgres", "mysql"] }
 sha2 = "0.10"
 tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "time", "macros"] }
 sql-builder-playground = { path = "crates/playground" }
 sql-builder-schema = { path = "crates/schema" }

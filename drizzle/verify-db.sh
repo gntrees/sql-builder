@@ -16,4 +16,4 @@ trap cleanup EXIT
 docker compose -f docker-compose.test.yml up -d --wait postgres mysql
 docker compose -f docker-compose.test.yml run --rm migrate-postgres >/dev/null
 docker compose -f docker-compose.test.yml run --rm migrate-mysql >/dev/null
-DB_TESTS=1 bun test drizzle/parity/*.test.ts
+cargo run --quiet --bin sql-builder -- parity db
