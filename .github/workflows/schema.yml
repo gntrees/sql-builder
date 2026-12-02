@@ -2,30 +2,18 @@ name: schema
 
 on:
   push:
-    branches: [main, experiment/drizzle-port-v2, experiment/drizzle-port-v3]
+    branches: [main]
     paths:
       - "schema/**"
       - "prisma/**"
       - "prisma.config.ts"
       - "db/migrations/**"
       - "lt-drizzle-v2/src/**"
-      - "lt-drizzle-v2/src/generated/**"
-      - "lt-drizzle-v2/src/index.lt"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/schema.yml"
+  # No path filter: `schema` is a required check, so every PR must run it.
   pull_request:
-    paths:
-      - "schema/**"
-      - "prisma/**"
-      - "prisma.config.ts"
-      - "db/migrations/**"
-      - "lt-drizzle-v2/src/**"
-      - "lt-drizzle-v2/src/generated/**"
-      - "lt-drizzle-v2/src/index.lt"
-      - "package.json"
-      - "bun.lock"
-      - ".github/workflows/schema.yml"
   workflow_dispatch:
 
 defaults:

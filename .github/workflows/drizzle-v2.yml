@@ -1,23 +1,20 @@
 name: drizzle-v2
 
-# Only the v2 port and its harness are affected by these paths. The v1 port
-# keeps its own workflow.
+# The active drizzle port and its harness. The v1 port keeps its own workflow.
+# Push builds stay path-filtered; pull requests always run so the required
+# `parity` check cannot stay "Expected" on a docs-only change.
 on:
   push:
-    branches: [experiment/drizzle-port-v2, experiment/drizzle-port-v3]
+    branches: [main]
     paths:
       - "lt-drizzle-v2/**"
       - "docs/plans/drizzle-port-v2.md"
+      - "docs/plans/drizzle-port-v3.md"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/drizzle-v2.yml"
+  # No path filter: `parity` is a required check, so every PR must run it.
   pull_request:
-    paths:
-      - "lt-drizzle-v2/**"
-      - "docs/plans/drizzle-port-v2.md"
-      - "package.json"
-      - "bun.lock"
-      - ".github/workflows/drizzle-v2.yml"
   workflow_dispatch:
 
 defaults:
