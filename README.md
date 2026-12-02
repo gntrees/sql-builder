@@ -54,6 +54,10 @@ Content lives in `site/content/**/*.md`. Every page is served twice: as HTML for
 people and as `index.md` for agents, with `llms.txt` and `llms-full.txt` at the
 root. The build fails if a page is missing either form.
 
+The `/playground` page embeds the two static galleries. Locally they are
+optional (`bun run playground`, `bun run schema:playground`); CI sets
+`SITE_REQUIRE_PLAYGROUND=1` so a deploy without them fails.
+
 Internal planning and audit notes live under `docs/` and are not published.
 
 ## Status

@@ -54,6 +54,18 @@ if (existsSync(join(clientDir, "index.html"))) {
   check(!home.includes('data-demo-ready="true"'), "index.html: interactive demo should not run during SSR");
 }
 
+if (process.env["SITE_REQUIRE_PLAYGROUND"] === "1") {
+  check(existsSync(join(clientDir, "playground/drizzle/index.html")), "missing playground/drizzle/index.html");
+  check(existsSync(join(clientDir, "playground/schema/index.html")), "missing playground/schema/index.html");
+}
+
+check(existsSync(join(clientDir, "playground/index.html")), "missing playground page");
+if (existsSync(join(clientDir, "playground/index.html"))) {
+  const playground = read("playground/index.html");
+  check(playground.includes('src="/playground/drizzle/"'), "playground page does not embed the drizzle gallery");
+  check(playground.includes('src="/playground/schema/"'), "playground page does not embed the schema gallery");
+}
+
 if (failures.length > 0) {
   console.error("site verify failed:");
   for (const failure of failures) console.error(`  - ${failure}`);

@@ -1,16 +1,14 @@
 name: playground
 
 on:
-  # The playground gate runs three language targets plus real databases and
-  # deploys Pages. Go is required (no skipped target), but the database
-  # roundtrip and Pages deploy still keep it out of the push gates; run it
-  # manually (`workflow_dispatch`) or locally with `bun run playground`.
+  # The playground gate runs three language targets plus real databases. Go is
+  # required (no skipped target), but the database roundtrip still keeps it out
+  # of the push gates; run it manually (`workflow_dispatch`) or locally with
+  # `bun run playground`. Pages deploys belong to `site.yml` only.
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 defaults:
   run:
@@ -60,16 +58,3 @@ jobs:
           rm -rf .playground-deps
       - name: playground gate
         run: bash drizzle/playground.sh
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: drizzle/playground/out
-
-  pages:
-    needs: gate
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4

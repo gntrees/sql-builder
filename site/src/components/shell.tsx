@@ -54,6 +54,10 @@ function ThemeToggle() {
 
 const pagesByUrl = new Map(pages.map((page) => [page.url, page]));
 
+const FIXED_TITLES: Record<string, string> = {
+  "/playground/": "Playground — sql-builder",
+};
+
 function Sidebar() {
   return (
     <nav class="sidebar" aria-label="Documentation">
@@ -90,7 +94,8 @@ export function Shell(props: { children: JSX.Element }) {
 
   useHead(() => {
     const current = page();
-    const title = current ? `${current.title} — sql-builder` : "sql-builder — Drizzle-compatible SQL builder";
+    const fixed = FIXED_TITLES[normalizeUrl(location.pathname)];
+    const title = fixed ?? (current ? `${current.title} — sql-builder` : "sql-builder — Drizzle-compatible SQL builder");
     const description = current
       ? current.summary
       : "A Drizzle-compatible SQL builder and schema codegen, sourced in Lingua Tungga.";
@@ -118,6 +123,9 @@ export function Shell(props: { children: JSX.Element }) {
         <div class="masthead__actions">
           <a class="masthead__link" href="/docs/what-is-sql-builder/">
             Docs
+          </a>
+          <a class="masthead__link" href="/playground/">
+            Playground
           </a>
           <a class="masthead__link" href="https://github.com/gntrees/sql-builder">
             GitHub

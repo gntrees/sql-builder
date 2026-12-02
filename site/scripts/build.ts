@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -80,6 +80,7 @@ async function main(): Promise<void> {
   console.log("build: prerender pages");
   const routes = [
     { url: "/", title: "sql-builder — Drizzle-compatible SQL builder" },
+    { url: "/playground", title: "Playground — sql-builder" },
     ...pages.map((page) => ({ url: page.url, title: `${page.title} — sql-builder` })),
   ];
 
@@ -101,7 +102,20 @@ async function main(): Promise<void> {
   writeFile(join(clientDir, "CNAME"), "sql-builder.gntrees.com\n");
   writeFile(join(clientDir, ".nojekyll"), "");
 
-  console.log(`build: ${pages.length} pages → ${clientDir}`);
+  const galleries = [
+    { from: resolve(siteRoot, "../drizzle/playground/out"), to: join(clientDir, "playground/drizzle") },
+    { from: resolve(siteRoot, "../schema/playground/out"), to: join(clientDir, "playground/schema") },
+  ];
+  for (const gallery of galleries) {
+    if (!existsSync(join(gallery.from, "index.html"))) {
+      console.warn(`build: skipping gallery ${gallery.from} (not built)`);
+      continue;
+    }
+    cpSync(gallery.from, gallery.to, { recursive: true });
+    console.log(`build: copied gallery → ${gallery.to}`);
+  }
+
+  console.log(`build: ${routes.length} routes, ${pages.length} content pages → ${clientDir}`);
   console.log(`build: canonical origin ${ORIGIN}`);
 }
 
