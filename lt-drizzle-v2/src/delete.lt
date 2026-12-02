@@ -56,13 +56,26 @@ package delete {
     copy(s, s.where_clause, s.returning_fields, s.returning_all, Some(d))
   }
 
+  fn validate(s: Delete, d: Dialect) -> Option<BuildError> {
+    if d.kind == "mysql" && (s.returning_all || s.returning_fields.len() > 0) {
+      Some(BuildError.Unsupported("returning", "mysql"))
+    } else {
+      None
+    }
+  }
+
   export fn build(s: Delete) -> Result<Rendered, BuildError> {
     match s.dialect {
       None => Err(BuildError.MissingDialect)
       Some(d) => {
         match s.table {
           None => Err(BuildError.MissingTable)
-          Some(table) => Ok(sql_to_query(d, to_sql(s, table)))
+          Some(table) => {
+            match validate(s, d) {
+              Some(error) => Err(error)
+              None => Ok(sql_to_query(d, to_sql(s, table)))
+            }
+          }
         }
       }
     }
