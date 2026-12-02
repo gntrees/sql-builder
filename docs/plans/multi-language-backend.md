@@ -1,6 +1,6 @@
 # Plan: Multi-Language Backend (Language Backend Registry)
 
-Status: draft
+Status: **retired** — pipeline generator 15 bahasa sudah dihapus; dokumen disimpan sebagai sejarah.
 Branch: `multi-language-backend` (dibuat di `gntrees-method-chain` dan `gntrees-sql-builder`)
 
 ## 1. Tujuan

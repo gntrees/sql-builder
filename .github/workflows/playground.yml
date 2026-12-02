@@ -47,8 +47,8 @@ jobs:
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
       - run: python3 -m venv .lt/venv
       - run: .lt/venv/bin/pip -q install mypy pytest
-      # The repo-level install pulls @gntrees/method-chain from the private
-      # local registry. The playground only needs drizzle-orm and TypeScript.
+      # Keep the CI install small: the playground only needs drizzle-orm and
+      # TypeScript.
       - name: install playground toolchain
         run: |
           set -o pipefail

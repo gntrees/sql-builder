@@ -15,7 +15,7 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 - Required checks: `schema` and `parity`. Both workflows run on every pull
   request, including docs-only changes, so neither check can stay "Expected".
 - Manual/advisory: `database (postgres + mysql)` and `playground` are
-  `workflow_dispatch` only; `ci` and `lt` are legacy manual gates.
+  `workflow_dispatch` only.
 
 ## Gates
 
@@ -25,11 +25,7 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 | Drizzle port (`lt-drizzle-v2/**`) | `bun run lt-drizzle-v2:verify` |
 | Database roundtrip | `bun run lt-drizzle-v2:db` (needs Docker) |
 | Playground / evidence | `bun run playground`, `bun run schema:playground` |
-| Generator (`src/**`) | the matching `tests/*-parse.test.ts`; see `AGENTS.md` |
 | Before a release | `bun run verify:local` |
-
-Do not run `bun test tests/` for routine changes; the cross-language gate is
-slow. `AGENTS.md` maps a change to the test file that covers it.
 
 The LT compiler is pinned to v0.6.0 (`13fe9e6`). The scripts resolve
 `.lt/bin/lt`, then a sibling `gntrees-lingua-tungga` checkout, then `lt` on

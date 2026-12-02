@@ -1,31 +1,23 @@
 # AGENTS.md — gntrees-sql-builder
 
-## [PERF] Jangan jalankan full test suite (`bun test tests/`)
+## Gates
 
-Full suite **lambat (~9 menit)** karena gate lintas-bahasa mengompilasi program `parse` yang
-di-generate (~2.500 baris) dengan compiler asli (swift/kotlin/rust/cpp/dotnet/docker).
-**Jalankan hanya file test yang relevan dengan perubahan.**
+The active product is the Lingua Tungga drizzle port in `lt-drizzle-v2/` and the
+schema codegen in `schema/`. The old 15-language generator pipeline has been
+retired.
 
 | Perubahan pada | Jalankan |
 |---|---|
-| `src/parse-body.ts` (umum, lintas bahasa) | `bun test tests/parse.test.ts tests/parse-c.test.ts` |
-| satu bahasa saja (mis. Go) | `bun test tests/go-parse.test.ts` |
-| TypeScript saja | `bun test tests/parse.test.ts` |
-| generator/project (`*.project.ts`) | test yang relevan + `bun run generate` |
-| DB/SQL nyata | `bun test tests/db/...` (butuh DB) |
+| `schema/**` (IR, emit, codegen) | `bun test schema/test && bun run schema:check` |
+| `lt-drizzle-v2/src/**` | `bun run lt-drizzle-v2:verify` |
+| `lt-drizzle-v2/playground/**` | `bun run playground` (butuh Docker + Postgres/MySQL) |
+| `schema/playground/**` | `bun run schema:playground` |
+| Shell script | `bash -n <script>` |
 
-Jalankan `bun test tests/ --parallel=1` (full) **hanya bila diminta eksplisit atau sebelum rilis**.
-
-Catatan: test gate otomatis **skip (cepat)** bila toolchain tidak ada (`swiftc`, `kotlinc`,
-`dotnet`, image Docker). Karena itu durasi suite bergantung lingkungan.
-
-## [PERF] Flag kompilasi di test gate: jangan pakai optimasi
-
-Test gate hanya butuh **output yang benar**, bukan binary cepat. Pakai `-O0` (g++), `-Onone`
-(swiftc), atau tanpa `-O` (rustc). Menambahkan `-O`/`-O1` membuat kompilasi jauh lebih lambat
-(mis. `rust-parse` 67s → 4s setelah `-O` dihapus).
+`bun run lt-drizzle-v2:db` menjalankan roundtrip database dan membutuhkan Docker.
 
 ## Umum
 
-- Jalankan `bunx tsc --noEmit` sebelum menyelesaikan perubahan TypeScript.
-- Jangan commit `generated/` yang berubah hanya karena artefak build (`*.class`, `__pycache__`).
+- `bun run lt-drizzle-v2:verify` sudah menjalankan `tsc` pada paket hasil generate.
+- `generated/lt-drizzle-v2/` adalah artefak build (gitignored); jangan commit.
+- Jangan commit `__pycache__/`, `*.class`, atau artefak build lain.

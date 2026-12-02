@@ -44,9 +44,8 @@ jobs:
         run: set -o pipefail; cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt 2>&1 | tee build.log
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
 
-      # The repo-level install pulls @gntrees/method-chain from the private
-      # local registry. The schema job only needs Prisma and TypeScript, so
-      # install those in an isolated directory instead.
+      # Keep the CI install small: the schema job only needs Prisma and
+      # TypeScript, installed in an isolated directory.
       - name: install schema toolchain
         run: |
           set -o pipefail
