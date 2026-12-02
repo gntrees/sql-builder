@@ -446,10 +446,12 @@ function buildParser(): LT {
             .setVariable("first", false);
 
     const emitBase = (chain: LT) =>
-        chain.if(truthy(ref("hasLeft")), lt().setVariable("base", ref("left")))
-            .else(lt().setVariable("base", "?"))
-            .addCallFunction("pushSql", [ref("base")])
-            .addCallFunction("pushW", [ref("base")]);
+        chain
+            .if(truthy(ref("hasLeft")),
+                lt().setVariable("base", ref("left"))
+                    .addCallFunction("pushSql", [ref("base")])
+                    .addCallFunction("pushW", [ref("base")]))
+            .else(lt().throwError("sql-builder parse: expression is missing a left operand (chained operators are not supported)"));
 
     const emitSubquery = (chain: LT, valuesArg: LT): LT =>
         chain.setVariable("savedSql", ref("sql"))
@@ -458,12 +460,14 @@ function buildParser(): LT {
             .setVariable("savedOrderW", ref("orderW"))
             .setVariable("savedHasOrder", ref("hasOrder"))
             .setVariable("savedAlias", ref("subAlias"))
+            .setVariable("savedWithFirst", ref("withFirst"))
             .setVariable("sql", bufReset())
             .setVariable("wsql", bufReset())
             .setVariable("orderSql", "")
             .setVariable("orderW", "")
             .setVariable("hasOrder", false)
             .setVariable("subAlias", "")
+            .setVariable("withFirst", true)
             .addCallFunction("renderNodes", [valuesArg, 0])
             .setVariable("subSql", lt().stringTrim(bufStr("sql")))
             .setVariable("subW", lt().stringTrim(bufStr("wsql")))
@@ -474,6 +478,7 @@ function buildParser(): LT {
             .setVariable("orderW", ref("savedOrderW"))
             .setVariable("hasOrder", ref("savedHasOrder"))
             .setVariable("subAlias", ref("savedAlias"))
+            .setVariable("withFirst", ref("savedWithFirst"))
             .addCallFunction("pushSql", [strCat("(", strCat(ref("subSql"), ")"))])
             .addCallFunction("pushW", [strCat("(", strCat(ref("subW"), ")"))])
             .if(valNeq(ref("subAliasText"), ""),
@@ -486,7 +491,7 @@ function buildParser(): LT {
                 .if(valNeq(ref("tmpRef"), ""), lt().addCallFunction("emitIdent", [ref("tmpRef")]))
                 .elseIf(isSubqueryCond(member(arg, "chain.values")),
                     emitSubquery(lt(), member(arg, "chain.values")))
-                .else(lt().addCallFunction("emitParam", [arg])))
+                .else(lt().addCallFunction("renderNodes", [member(arg, "chain.values"), 1])))
             .else(lt().addCallFunction("emitParam", [arg]));
 
     const emitOperandNode = (chain: LT, arg: LT): LT =>
@@ -498,17 +503,29 @@ function buildParser(): LT {
                 .else(lt().addCallFunction("renderNodes", [member(arg, "chain.values"), 1])))
             .else(lt().addCallFunction("emitParam", [arg]));
 
-    const emitPredicateNodes = (chain: LT, valuesArg: LT): LT =>
-        chain.addCallFunction("renderNodes", [valuesArg, 1]);
+    const emitIdentifierNode = (chain: LT, arg: LT): LT =>
+        chain
+            .if(objHas(arg, "string"),
+                lt().addCallFunction("emitIdent", [callExpr("asString", [arg])]))
+            .else(emitOperandNode(lt(), arg));
+
+    const emitPredicateNodes = (chain: LT, arg: LT): LT =>
+        chain.if(objHas(arg, "chain"),
+            lt().addCallFunction("renderNodes", [member(arg, "chain.values"), 1]))
+            .else(lt().throwError("sql-builder parse: where/having/join on requires a builder expression"));
 
     const emitColumnListNode = (chain: LT, arg: LT): LT =>
-        chain.addVariable("firstItem", true)
-            .forEach(callExpr("itemsOf", [arg]), "item",
-                emitOperandNode(
-                    lt().if(valEq(ref("firstItem"), false),
-                            lt().setVariable("sql", bufAppend("sql", ",")).setVariable("wsql", bufAppend("wsql", ",")))
-                        .setVariable("firstItem", false),
-                    ref("item")));
+        chain
+            .if(objHas(arg, "object"),
+                lt().throwError("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)"))
+            .else(
+                lt().addVariable("firstItem", true)
+                    .forEach(callExpr("itemsOf", [arg]), "item",
+                        emitOperandNode(
+                            lt().if(valEq(ref("firstItem"), false),
+                                    lt().setVariable("sql", bufAppend("sql", ",")).setVariable("wsql", bufAppend("wsql", ",")))
+                                .setVariable("firstItem", false),
+                            ref("item"))));
 
     const emitAssignmentsNode = (chain: LT, arg: LT): LT =>
         chain.addVariable("assnFirst", true)
@@ -524,7 +541,7 @@ function buildParser(): LT {
                     objGet(member(arg, "object.value"), ref("ak"))));
 
     const emitInsertNode = (chain: LT, tableArg: LT, mapArg: LT): LT =>
-        emitRhsNode(
+        emitIdentifierNode(
             chain.addCallFunction("pushSql", ["INSERT"])
                 .addCallFunction("pushW", ["INSERT"])
                 .addCallFunction("pushSql", ["INTO"])
@@ -709,7 +726,7 @@ function buildParser(): LT {
                             .addCallFunction("pushW", [")"])
                             .setVariable("hasLeft", false))
                     .elseIf(valEq(ref("pn"), "as"),
-                        emitBase(lt())
+                        lt().if(truthy(ref("hasLeft")), emitBase(lt()))
                             .addCallFunction("pushSql", ["AS"])
                             .addCallFunction("pushW", ["AS"])
                             .addCallFunction("emitIdent", [callExpr("asString", [argAt(node, 0)])])
@@ -742,7 +759,11 @@ function buildParser(): LT {
                         .elseIf(valEq(ref("onn"), "desc"), lt().setVariable("dir", " DESC"))
                         .elseIf(lt().or(valEq(ref("onn"), "col"), valEq(ref("onn"), "table")),
                             lt().setVariable("ordName", callExpr("asString", [argAt(ref("on"), 0)])))))
-            .if(valNeq(ref("ordName"), ""),
+            .elseIf(objHas(ref("item"), "string"),
+                lt().setVariable("ordName", callExpr("asString", [ref("item")])))
+            .if(valEq(ref("ordName"), ""),
+                lt().throwError("sql-builder parse: order by item is not supported; use col(...) or a string"))
+            .else(
                 lt().setVariable("tmp", callExpr("identStr", [ref("ordName")]))
                     .setVariable("orderSql", strCat(ref("orderSql"), strCat(ref("tmp"), ref("dir"))))
                     .setVariable("orderW", strCat(ref("orderW"), strCat(ref("tmp"), ref("dir")))))
@@ -758,7 +779,7 @@ function buildParser(): LT {
             .returnRaw(NULL_EXPR()));
 
     c = localFn(c, "flushOrder", [], () =>
-        lt().if(truthy(ref("hasOrder")),
+        lt().if(lt().and(truthy(ref("hasOrder")), valNeq(ref("orderSql"), "")),
             lt().addCallFunction("pushSql", ["ORDER"])
                 .addCallFunction("pushSql", ["BY"])
                 .addCallFunction("pushW", ["ORDER"])
@@ -772,9 +793,11 @@ function buildParser(): LT {
 
     // dialect pass
     c = c.forEach(member(ref("root"), "schema.chain.chain.values"), "dialectNode",
-        lt().if(
-            valEq(callExpr("normName", [member(ref("dialectNode"), "functionCall.name")]), "setdialect"),
-            lt().setVariable("dialect", objGet(objGet(objGet(arrGet(member(ref("dialectNode"), "functionCall.arguments"), 0), "argument"), "string"), "value"))
+        lt().if(objHas(ref("dialectNode"), "functionCall"),
+            lt().if(
+                valEq(callExpr("normName", [member(ref("dialectNode"), "functionCall.name")]), "setdialect"),
+                lt().setVariable("dialect", objGet(objGet(objGet(arrGet(member(ref("dialectNode"), "functionCall.arguments"), 0), "argument"), "string"), "value"))
+            )
         )
     );
 
@@ -797,26 +820,31 @@ function buildParser(): LT {
 
     const joinClause = (node: LT, keyword: string): LT =>
         emitPredicateNodes(
-            emitOperandNode(
+            emitIdentifierNode(
                 lt().addCallFunction("flushOrder", [])
                     .addCallFunction("pushSql", [keyword])
                     .addCallFunction("pushW", [keyword]),
                 argAt(node, 0))
                 .addCallFunction("pushSql", ["ON"])
                 .addCallFunction("pushW", ["ON"]),
-            member(argAt(node, 1), "chain.values"));
+            argAt(node, 1));
 
     const withClause = (node: LT): LT =>
-        lt().setVariable("savedSql", ref("sql"))
+        lt().if(objHas(argAt(node, 0), "chain"),
+            lt().setVariable("savedSql", ref("sql"))
             .setVariable("savedW", ref("wsql"))
             .setVariable("savedOrderSql", ref("orderSql"))
             .setVariable("savedOrderW", ref("orderW"))
             .setVariable("savedHasOrder", ref("hasOrder"))
+            .setVariable("savedAlias", ref("subAlias"))
+            .setVariable("savedWithFirst", ref("withFirst"))
             .setVariable("sql", bufReset())
             .setVariable("wsql", bufReset())
             .setVariable("orderSql", "")
             .setVariable("orderW", "")
             .setVariable("hasOrder", false)
+            .setVariable("subAlias", "")
+            .setVariable("withFirst", true)
             .addCallFunction("renderNodes", [member(argAt(node, 0), "chain.values"), 0])
             .setVariable("subSql", lt().stringTrim(bufStr("sql")))
             .setVariable("subW", lt().stringTrim(bufStr("wsql")))
@@ -825,6 +853,8 @@ function buildParser(): LT {
             .setVariable("orderSql", ref("savedOrderSql"))
             .setVariable("orderW", ref("savedOrderW"))
             .setVariable("hasOrder", ref("savedHasOrder"))
+            .setVariable("subAlias", ref("savedAlias"))
+            .setVariable("withFirst", ref("savedWithFirst"))
             .if(valEq(ref("withFirst"), false),
                 lt().setVariable("sql", bufAppend("sql", ",")).setVariable("wsql", bufAppend("wsql", ",")))
             .else(lt().setVariable("withFirst", false)
@@ -835,14 +865,15 @@ function buildParser(): LT {
             .addCallFunction("pushSql", ["AS"])
             .addCallFunction("pushW", ["AS"])
             .addCallFunction("pushSql", [strCat("(", strCat(ref("subSql"), ")"))])
-            .addCallFunction("pushW", [strCat("(", strCat(ref("subW"), ")"))]);
+            .addCallFunction("pushW", [strCat("(", strCat(ref("subW"), ")"))]))
+            .else(lt().throwError("sql-builder parse: with() requires a builder statement"));
 
     const clauseBody = (node: LT): LT => {
         const specs: { names: string[]; build: (node: LT) => LT }[] = [
             { names: ["with"], build: (n) => withClause(n) },
             { names: ["transaction"], build: (n) => emitTransactionNode(lt(), argAt(n, 0)) },
             { names: ["select"], build: (n) => keywordClause(n, "SELECT", emitColumnListNode, (a) => a) },
-            { names: ["from"], build: (n) => keywordClause(n, "FROM", emitOperandNode, (a) => a) },
+            { names: ["from"], build: (n) => keywordClause(n, "FROM", emitIdentifierNode, (a) => a) },
             { names: ["join"], build: (n) => joinClause(n, "JOIN") },
             { names: ["leftjoin"], build: (n) => joinClause(n, "LEFT JOIN") },
             { names: ["rightjoin"], build: (n) => joinClause(n, "RIGHT JOIN") },
@@ -851,9 +882,9 @@ function buildParser(): LT {
                         lt().throwError("sql-builder parse: FULL JOIN is not supported by mysql"))
                     .else(joinClause(n, "FULL JOIN")) },
             { names: ["crossjoin"], build: (n) => joinClause(n, "CROSS JOIN") },
-            { names: ["where"], build: (n) => keywordClause(n, "WHERE", emitPredicateNodes, (a) => member(a, "chain.values")) },
+            { names: ["where"], build: (n) => keywordClause(n, "WHERE", emitPredicateNodes, (a) => a) },
             { names: ["groupby"], build: (n) => keywordClause(n, "GROUP BY", emitColumnListNode, (a) => a) },
-            { names: ["having"], build: (n) => keywordClause(n, "HAVING", emitPredicateNodes, (a) => member(a, "chain.values")) },
+            { names: ["having"], build: (n) => keywordClause(n, "HAVING", emitPredicateNodes, (a) => a) },
             { names: ["returning"], build: (n) => lt().if(valEq(ref("dialect"), "mysql"),
                         lt().throwError("sql-builder parse: RETURNING is not supported by mysql"))
                     .else(keywordClause(n, "RETURNING", emitColumnListNode, (a) => a)) },
@@ -874,7 +905,7 @@ function buildParser(): LT {
             {
                 names: ["update"],
                 build: (n) => emitAssignmentsNode(
-                    emitRhsNode(
+                    emitIdentifierNode(
                         lt().addCallFunction("pushSql", ["UPDATE"]).addCallFunction("pushW", ["UPDATE"]),
                         argAt(n, 0))
                         .addCallFunction("pushSql", ["SET"]).addCallFunction("pushW", ["SET"]),
@@ -883,7 +914,7 @@ function buildParser(): LT {
             { names: ["insert"], build: (n) => emitInsertNode(lt(), argAt(n, 0), argAt(n, 1)) },
             {
                 names: ["delete"],
-                build: (n) => emitRhsNode(
+                build: (n) => emitIdentifierNode(
                     lt().addCallFunction("pushSql", ["DELETE"]).addCallFunction("pushW", ["DELETE"])
                         .addCallFunction("pushSql", ["FROM"]).addCallFunction("pushW", ["FROM"]),
                     argAt(n, 0)),
@@ -953,6 +984,8 @@ function buildParser(): LT {
                             lt().setVariable("tmp", strUpper(ref("nameNorm")))
                                 .setVariable("orderSql", strCat(ref("orderSql"), strCat(" ", ref("tmp"))))
                                 .setVariable("orderW", strCat(ref("orderW"), strCat(" ", ref("tmp"))))))
+                    .elseIf(objHas(ref("node"), "copy"),
+                        lt().throwError("sql-builder parse: copy(...) is not supported; pass the builder directly"))
                     .else(clauseBody(ref("node")))))
             .addCallFunction("flushOrder", [])
             .returnRaw(NULL_EXPR());
@@ -966,6 +999,7 @@ function buildParser(): LT {
             .addVariable("savedOrderW", "")
             .addVariable("savedHasOrder", false)
             .addVariable("savedAlias", "")
+            .addVariable("savedWithFirst", true)
             .addVariable("subSql", "")
             .addVariable("subW", "")
             .addVariable("subAliasText", "")

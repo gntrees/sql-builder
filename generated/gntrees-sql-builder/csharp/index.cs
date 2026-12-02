@@ -1117,7 +1117,13 @@ public class SqlBuilder : IStructure
               }
             }
           }
-          if (LT.ValueNotEquals(ordName, LT.Str(""))) {
+          else if (LT.Truthy(LT.Has(item, LT.Str("string")))) {
+            ordName = LT.Call(__fns, "asString", item);
+          }
+          if (LT.ValueEquals(ordName, LT.Str(""))) {
+            throw new Exception(LT.ToStr(LT.Str("sql-builder parse: order by item is not supported; use col(...) or a string")));
+          }
+          else {
             tmp = LT.Call(__fns, "identStr", ordName);
             orderSql = LT.StrConcat(orderSql, LT.StrConcat(tmp, dir));
             orderW = LT.StrConcat(orderW, LT.StrConcat(tmp, dir));
@@ -1138,7 +1144,7 @@ public class SqlBuilder : IStructure
           return LT.Null();
         };
         __fns["flushOrder"] = (object[] __a) => {
-          if (LT.Truthy(hasOrder)) {
+          if (LT.And(LT.Truthy(hasOrder), LT.ValueNotEquals(orderSql, LT.Str("")))) {
             LT.Call(__fns, "pushSql", LT.Str("ORDER"));
             LT.Call(__fns, "pushSql", LT.Str("BY"));
             LT.Call(__fns, "pushW", LT.Str("ORDER"));
@@ -1156,8 +1162,10 @@ public class SqlBuilder : IStructure
           return LT.Null();
         };
         foreach (object dialectNode in LT.Items(LT.Get(LT.Get(LT.Get(LT.Get(root, "schema"), "chain"), "chain"), "values"))) {
-          if (LT.ValueEquals(LT.Call(__fns, "normName", LT.Get(LT.Get(dialectNode, "functionCall"), "name")), LT.Str("setdialect"))) {
-            dialect = LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(dialectNode, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")), LT.Str("value"));
+          if (LT.Truthy(LT.Has(dialectNode, LT.Str("functionCall")))) {
+            if (LT.ValueEquals(LT.Call(__fns, "normName", LT.Get(LT.Get(dialectNode, "functionCall"), "name")), LT.Str("setdialect"))) {
+              dialect = LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(dialectNode, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")), LT.Str("value"));
+            }
           }
         }
         if (LT.ValueEquals(dialect, LT.Str(""))) {
@@ -1181,6 +1189,7 @@ public class SqlBuilder : IStructure
           object savedOrderW = LT.Str("");
           object savedHasOrder = LT.Bool(false);
           object savedAlias = LT.Str("");
+          object savedWithFirst = LT.Bool(true);
           object subSql = LT.Str("");
           object subW = LT.Str("");
           object subAliasText = LT.Str("");
@@ -1203,41 +1212,55 @@ public class SqlBuilder : IStructure
                     orderW = LT.StrConcat(orderW, LT.StrConcat(LT.Str(" "), tmp));
                   }
                 }
+                else if (LT.Truthy(LT.Has(node, LT.Str("copy")))) {
+                  throw new Exception(LT.ToStr(LT.Str("sql-builder parse: copy(...) is not supported; pass the builder directly")));
+                }
                 else {
                   if (LT.ValueEquals(nameNorm, LT.Str("with"))) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    sql = LT.BufNew();
-                    wsql = LT.BufNew();
-                    orderSql = LT.Str("");
-                    orderW = LT.Str("");
-                    hasOrder = LT.Bool(false);
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                    subSql = LT.Trim(LT.BufStr(sql));
-                    subW = LT.Trim(LT.BufStr(wsql));
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    if (LT.ValueEquals(withFirst, LT.Bool(false))) {
-                      sql = LT.BufAppend(sql, LT.Str(","));
-                      wsql = LT.BufAppend(wsql, LT.Str(","));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = LT.BufNew();
+                      wsql = LT.BufNew();
+                      orderSql = LT.Str("");
+                      orderW = LT.Str("");
+                      hasOrder = LT.Bool(false);
+                      subAlias = LT.Str("");
+                      withFirst = LT.Bool(true);
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                      subSql = LT.Trim(LT.BufStr(sql));
+                      subW = LT.Trim(LT.BufStr(wsql));
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      if (LT.ValueEquals(withFirst, LT.Bool(false))) {
+                        sql = LT.BufAppend(sql, LT.Str(","));
+                        wsql = LT.BufAppend(wsql, LT.Str(","));
+                      }
+                      else {
+                        withFirst = LT.Bool(false);
+                        LT.Call(__fns, "pushSql", LT.Str("WITH"));
+                        LT.Call(__fns, "pushW", LT.Str("WITH"));
+                      }
+                      LT.Call(__fns, "pushSql", LT.Call(__fns, "identStr", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")))));
+                      LT.Call(__fns, "pushW", LT.Call(__fns, "identStr", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")))));
+                      LT.Call(__fns, "pushSql", LT.Str("AS"));
+                      LT.Call(__fns, "pushW", LT.Str("AS"));
+                      LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                      LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                     }
                     else {
-                      withFirst = LT.Bool(false);
-                      LT.Call(__fns, "pushSql", LT.Str("WITH"));
-                      LT.Call(__fns, "pushW", LT.Str("WITH"));
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: with() requires a builder statement")));
                     }
-                    LT.Call(__fns, "pushSql", LT.Call(__fns, "identStr", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")))));
-                    LT.Call(__fns, "pushW", LT.Call(__fns, "identStr", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")))));
-                    LT.Call(__fns, "pushSql", LT.Str("AS"));
-                    LT.Call(__fns, "pushW", LT.Str("AS"));
-                    LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                    LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                   }
                   else if (LT.ValueEquals(nameNorm, LT.Str("transaction"))) {
                     LT.Call(__fns, "pushSql", LT.Str("BEGIN"));
@@ -1271,12 +1294,14 @@ public class SqlBuilder : IStructure
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = LT.BufNew();
                             wsql = LT.BufNew();
                             orderSql = LT.Str("");
                             orderW = LT.Str("");
                             hasOrder = LT.Bool(false);
                             subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
                             LT.Call(__fns, "renderNodes", LT.Get(LT.Get(txnItem, "chain"), "values"), LT.Num(0));
                             subSql = LT.Trim(LT.BufStr(sql));
                             subW = LT.Trim(LT.BufStr(wsql));
@@ -1287,6 +1312,7 @@ public class SqlBuilder : IStructure
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                             LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                             if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -1295,7 +1321,7 @@ public class SqlBuilder : IStructure
                             }
                           }
                           else {
-                            LT.Call(__fns, "emitParam", txnItem);
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(txnItem, "chain"), "values"), LT.Num(1));
                           }
                         }
                         else {
@@ -1314,484 +1340,10 @@ public class SqlBuilder : IStructure
                     LT.Call(__fns, "flushOrder");
                     LT.Call(__fns, "pushSql", LT.Str("SELECT"));
                     LT.Call(__fns, "pushW", LT.Str("SELECT"));
-                    object firstItem = LT.Bool(true);
-                    foreach (object item in LT.Items(LT.Call(__fns, "itemsOf", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))))) {
-                      if (LT.ValueEquals(firstItem, LT.Bool(false))) {
-                        sql = LT.BufAppend(sql, LT.Str(","));
-                        wsql = LT.BufAppend(wsql, LT.Str(","));
-                      }
-                      firstItem = LT.Bool(false);
-                      if (LT.Truthy(LT.Has(item, LT.Str("chain")))) {
-                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(item, "chain"), "values"));
-                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                          LT.Call(__fns, "emitIdent", tmpRef);
-                        }
-                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("delete"))))))) {
-                          savedSql = sql;
-                          savedW = wsql;
-                          savedOrderSql = orderSql;
-                          savedOrderW = orderW;
-                          savedHasOrder = hasOrder;
-                          savedAlias = subAlias;
-                          sql = LT.BufNew();
-                          wsql = LT.BufNew();
-                          orderSql = LT.Str("");
-                          orderW = LT.Str("");
-                          hasOrder = LT.Bool(false);
-                          subAlias = LT.Str("");
-                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(0));
-                          subSql = LT.Trim(LT.BufStr(sql));
-                          subW = LT.Trim(LT.BufStr(wsql));
-                          subAliasText = subAlias;
-                          sql = savedSql;
-                          wsql = savedW;
-                          orderSql = savedOrderSql;
-                          orderW = savedOrderW;
-                          hasOrder = savedHasOrder;
-                          subAlias = savedAlias;
-                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                            LT.Call(__fns, "pushSql", subAliasText);
-                            LT.Call(__fns, "pushW", subAliasText);
-                          }
-                        }
-                        else {
-                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(1));
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "emitParam", item);
-                      }
-                    }
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("from"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("FROM"));
-                    LT.Call(__fns, "pushW", LT.Str("FROM"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                      }
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("object")))) {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
                     }
                     else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
-                    }
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("join"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("JOIN"));
-                    LT.Call(__fns, "pushW", LT.Str("JOIN"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                      }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
-                    }
-                    LT.Call(__fns, "pushSql", LT.Str("ON"));
-                    LT.Call(__fns, "pushW", LT.Str("ON"));
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("leftjoin"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("LEFT JOIN"));
-                    LT.Call(__fns, "pushW", LT.Str("LEFT JOIN"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                      }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
-                    }
-                    LT.Call(__fns, "pushSql", LT.Str("ON"));
-                    LT.Call(__fns, "pushW", LT.Str("ON"));
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("rightjoin"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("RIGHT JOIN"));
-                    LT.Call(__fns, "pushW", LT.Str("RIGHT JOIN"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                      }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
-                    }
-                    LT.Call(__fns, "pushSql", LT.Str("ON"));
-                    LT.Call(__fns, "pushW", LT.Str("ON"));
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("innerjoin"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("INNER JOIN"));
-                    LT.Call(__fns, "pushW", LT.Str("INNER JOIN"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                      }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
-                    }
-                    LT.Call(__fns, "pushSql", LT.Str("ON"));
-                    LT.Call(__fns, "pushW", LT.Str("ON"));
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("fulljoin"))) {
-                    if (LT.ValueEquals(dialect, LT.Str("mysql"))) {
-                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: FULL JOIN is not supported by mysql")));
-                    }
-                    else {
-                      LT.Call(__fns, "flushOrder");
-                      LT.Call(__fns, "pushSql", LT.Str("FULL JOIN"));
-                      LT.Call(__fns, "pushW", LT.Str("FULL JOIN"));
-                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                          LT.Call(__fns, "emitIdent", tmpRef);
-                        }
-                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                          savedSql = sql;
-                          savedW = wsql;
-                          savedOrderSql = orderSql;
-                          savedOrderW = orderW;
-                          savedHasOrder = hasOrder;
-                          savedAlias = subAlias;
-                          sql = LT.BufNew();
-                          wsql = LT.BufNew();
-                          orderSql = LT.Str("");
-                          orderW = LT.Str("");
-                          hasOrder = LT.Bool(false);
-                          subAlias = LT.Str("");
-                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                          subSql = LT.Trim(LT.BufStr(sql));
-                          subW = LT.Trim(LT.BufStr(wsql));
-                          subAliasText = subAlias;
-                          sql = savedSql;
-                          wsql = savedW;
-                          orderSql = savedOrderSql;
-                          orderW = savedOrderW;
-                          hasOrder = savedHasOrder;
-                          subAlias = savedAlias;
-                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                            LT.Call(__fns, "pushSql", subAliasText);
-                            LT.Call(__fns, "pushW", subAliasText);
-                          }
-                        }
-                        else {
-                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
-                      }
-                      LT.Call(__fns, "pushSql", LT.Str("ON"));
-                      LT.Call(__fns, "pushW", LT.Str("ON"));
-                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                    }
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("crossjoin"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("CROSS JOIN"));
-                    LT.Call(__fns, "pushW", LT.Str("CROSS JOIN"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                      }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
-                    }
-                    LT.Call(__fns, "pushSql", LT.Str("ON"));
-                    LT.Call(__fns, "pushW", LT.Str("ON"));
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("where"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("WHERE"));
-                    LT.Call(__fns, "pushW", LT.Str("WHERE"));
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("groupby"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("GROUP BY"));
-                    LT.Call(__fns, "pushW", LT.Str("GROUP BY"));
-                    object firstItem = LT.Bool(true);
-                    foreach (object item in LT.Items(LT.Call(__fns, "itemsOf", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))))) {
-                      if (LT.ValueEquals(firstItem, LT.Bool(false))) {
-                        sql = LT.BufAppend(sql, LT.Str(","));
-                        wsql = LT.BufAppend(wsql, LT.Str(","));
-                      }
-                      firstItem = LT.Bool(false);
-                      if (LT.Truthy(LT.Has(item, LT.Str("chain")))) {
-                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(item, "chain"), "values"));
-                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                          LT.Call(__fns, "emitIdent", tmpRef);
-                        }
-                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("delete"))))))) {
-                          savedSql = sql;
-                          savedW = wsql;
-                          savedOrderSql = orderSql;
-                          savedOrderW = orderW;
-                          savedHasOrder = hasOrder;
-                          savedAlias = subAlias;
-                          sql = LT.BufNew();
-                          wsql = LT.BufNew();
-                          orderSql = LT.Str("");
-                          orderW = LT.Str("");
-                          hasOrder = LT.Bool(false);
-                          subAlias = LT.Str("");
-                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(0));
-                          subSql = LT.Trim(LT.BufStr(sql));
-                          subW = LT.Trim(LT.BufStr(wsql));
-                          subAliasText = subAlias;
-                          sql = savedSql;
-                          wsql = savedW;
-                          orderSql = savedOrderSql;
-                          orderW = savedOrderW;
-                          hasOrder = savedHasOrder;
-                          subAlias = savedAlias;
-                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                            LT.Call(__fns, "pushSql", subAliasText);
-                            LT.Call(__fns, "pushW", subAliasText);
-                          }
-                        }
-                        else {
-                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(1));
-                        }
-                      }
-                      else {
-                        LT.Call(__fns, "emitParam", item);
-                      }
-                    }
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("having"))) {
-                    LT.Call(__fns, "flushOrder");
-                    LT.Call(__fns, "pushSql", LT.Str("HAVING"));
-                    LT.Call(__fns, "pushW", LT.Str("HAVING"));
-                    LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
-                  }
-                  else if (LT.ValueEquals(nameNorm, LT.Str("returning"))) {
-                    if (LT.ValueEquals(dialect, LT.Str("mysql"))) {
-                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: RETURNING is not supported by mysql")));
-                    }
-                    else {
-                      LT.Call(__fns, "flushOrder");
-                      LT.Call(__fns, "pushSql", LT.Str("RETURNING"));
-                      LT.Call(__fns, "pushW", LT.Str("RETURNING"));
                       object firstItem = LT.Bool(true);
                       foreach (object item in LT.Items(LT.Call(__fns, "itemsOf", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))))) {
                         if (LT.ValueEquals(firstItem, LT.Bool(false))) {
@@ -1811,12 +1363,14 @@ public class SqlBuilder : IStructure
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = LT.BufNew();
                             wsql = LT.BufNew();
                             orderSql = LT.Str("");
                             orderW = LT.Str("");
                             hasOrder = LT.Bool(false);
                             subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
                             LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(0));
                             subSql = LT.Trim(LT.BufStr(sql));
                             subW = LT.Trim(LT.BufStr(wsql));
@@ -1827,6 +1381,7 @@ public class SqlBuilder : IStructure
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                             LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                             if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -1840,6 +1395,597 @@ public class SqlBuilder : IStructure
                         }
                         else {
                           LT.Call(__fns, "emitParam", item);
+                        }
+                      }
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("from"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("FROM"));
+                    LT.Call(__fns, "pushW", LT.Str("FROM"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                        }
+                      }
+                      else {
+                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      }
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("join"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("JOIN"));
+                    LT.Call(__fns, "pushW", LT.Str("JOIN"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                        }
+                      }
+                      else {
+                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      }
+                    }
+                    LT.Call(__fns, "pushSql", LT.Str("ON"));
+                    LT.Call(__fns, "pushW", LT.Str("ON"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), LT.Str("chain")))) {
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("leftjoin"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("LEFT JOIN"));
+                    LT.Call(__fns, "pushW", LT.Str("LEFT JOIN"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                        }
+                      }
+                      else {
+                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      }
+                    }
+                    LT.Call(__fns, "pushSql", LT.Str("ON"));
+                    LT.Call(__fns, "pushW", LT.Str("ON"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), LT.Str("chain")))) {
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("rightjoin"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("RIGHT JOIN"));
+                    LT.Call(__fns, "pushW", LT.Str("RIGHT JOIN"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                        }
+                      }
+                      else {
+                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      }
+                    }
+                    LT.Call(__fns, "pushSql", LT.Str("ON"));
+                    LT.Call(__fns, "pushW", LT.Str("ON"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), LT.Str("chain")))) {
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("innerjoin"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("INNER JOIN"));
+                    LT.Call(__fns, "pushW", LT.Str("INNER JOIN"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                        }
+                      }
+                      else {
+                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      }
+                    }
+                    LT.Call(__fns, "pushSql", LT.Str("ON"));
+                    LT.Call(__fns, "pushW", LT.Str("ON"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), LT.Str("chain")))) {
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("fulljoin"))) {
+                    if (LT.ValueEquals(dialect, LT.Str("mysql"))) {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: FULL JOIN is not supported by mysql")));
+                    }
+                    else {
+                      LT.Call(__fns, "flushOrder");
+                      LT.Call(__fns, "pushSql", LT.Str("FULL JOIN"));
+                      LT.Call(__fns, "pushW", LT.Str("FULL JOIN"));
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                        LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                      }
+                      else {
+                        if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                          tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                          if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                            LT.Call(__fns, "emitIdent", tmpRef);
+                          }
+                          else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                            savedSql = sql;
+                            savedW = wsql;
+                            savedOrderSql = orderSql;
+                            savedOrderW = orderW;
+                            savedHasOrder = hasOrder;
+                            savedAlias = subAlias;
+                            savedWithFirst = withFirst;
+                            sql = LT.BufNew();
+                            wsql = LT.BufNew();
+                            orderSql = LT.Str("");
+                            orderW = LT.Str("");
+                            hasOrder = LT.Bool(false);
+                            subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                            subSql = LT.Trim(LT.BufStr(sql));
+                            subW = LT.Trim(LT.BufStr(wsql));
+                            subAliasText = subAlias;
+                            sql = savedSql;
+                            wsql = savedW;
+                            orderSql = savedOrderSql;
+                            orderW = savedOrderW;
+                            hasOrder = savedHasOrder;
+                            subAlias = savedAlias;
+                            withFirst = savedWithFirst;
+                            LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                            LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                            if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                              LT.Call(__fns, "pushSql", subAliasText);
+                              LT.Call(__fns, "pushW", subAliasText);
+                            }
+                          }
+                          else {
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                        }
+                      }
+                      LT.Call(__fns, "pushSql", LT.Str("ON"));
+                      LT.Call(__fns, "pushW", LT.Str("ON"));
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), LT.Str("chain")))) {
+                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                      }
+                      else {
+                        throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                      }
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("crossjoin"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("CROSS JOIN"));
+                    LT.Call(__fns, "pushW", LT.Str("CROSS JOIN"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                        }
+                      }
+                      else {
+                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      }
+                    }
+                    LT.Call(__fns, "pushSql", LT.Str("ON"));
+                    LT.Call(__fns, "pushW", LT.Str("ON"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), LT.Str("chain")))) {
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("where"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("WHERE"));
+                    LT.Call(__fns, "pushW", LT.Str("WHERE"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("groupby"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("GROUP BY"));
+                    LT.Call(__fns, "pushW", LT.Str("GROUP BY"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("object")))) {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
+                    }
+                    else {
+                      object firstItem = LT.Bool(true);
+                      foreach (object item in LT.Items(LT.Call(__fns, "itemsOf", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))))) {
+                        if (LT.ValueEquals(firstItem, LT.Bool(false))) {
+                          sql = LT.BufAppend(sql, LT.Str(","));
+                          wsql = LT.BufAppend(wsql, LT.Str(","));
+                        }
+                        firstItem = LT.Bool(false);
+                        if (LT.Truthy(LT.Has(item, LT.Str("chain")))) {
+                          tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(item, "chain"), "values"));
+                          if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                            LT.Call(__fns, "emitIdent", tmpRef);
+                          }
+                          else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("delete"))))))) {
+                            savedSql = sql;
+                            savedW = wsql;
+                            savedOrderSql = orderSql;
+                            savedOrderW = orderW;
+                            savedHasOrder = hasOrder;
+                            savedAlias = subAlias;
+                            savedWithFirst = withFirst;
+                            sql = LT.BufNew();
+                            wsql = LT.BufNew();
+                            orderSql = LT.Str("");
+                            orderW = LT.Str("");
+                            hasOrder = LT.Bool(false);
+                            subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(0));
+                            subSql = LT.Trim(LT.BufStr(sql));
+                            subW = LT.Trim(LT.BufStr(wsql));
+                            subAliasText = subAlias;
+                            sql = savedSql;
+                            wsql = savedW;
+                            orderSql = savedOrderSql;
+                            orderW = savedOrderW;
+                            hasOrder = savedHasOrder;
+                            subAlias = savedAlias;
+                            withFirst = savedWithFirst;
+                            LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                            LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                            if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                              LT.Call(__fns, "pushSql", subAliasText);
+                              LT.Call(__fns, "pushW", subAliasText);
+                            }
+                          }
+                          else {
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(1));
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "emitParam", item);
+                        }
+                      }
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("having"))) {
+                    LT.Call(__fns, "flushOrder");
+                    LT.Call(__fns, "pushSql", LT.Str("HAVING"));
+                    LT.Call(__fns, "pushW", LT.Str("HAVING"));
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (LT.ValueEquals(nameNorm, LT.Str("returning"))) {
+                    if (LT.ValueEquals(dialect, LT.Str("mysql"))) {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: RETURNING is not supported by mysql")));
+                    }
+                    else {
+                      LT.Call(__fns, "flushOrder");
+                      LT.Call(__fns, "pushSql", LT.Str("RETURNING"));
+                      LT.Call(__fns, "pushW", LT.Str("RETURNING"));
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("object")))) {
+                        throw new Exception(LT.ToStr(LT.Str("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
+                      }
+                      else {
+                        object firstItem = LT.Bool(true);
+                        foreach (object item in LT.Items(LT.Call(__fns, "itemsOf", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))))) {
+                          if (LT.ValueEquals(firstItem, LT.Bool(false))) {
+                            sql = LT.BufAppend(sql, LT.Str(","));
+                            wsql = LT.BufAppend(wsql, LT.Str(","));
+                          }
+                          firstItem = LT.Bool(false);
+                          if (LT.Truthy(LT.Has(item, LT.Str("chain")))) {
+                            tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(item, "chain"), "values"));
+                            if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                              LT.Call(__fns, "emitIdent", tmpRef);
+                            }
+                            else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(item, "chain"), "values")), LT.Str("delete"))))))) {
+                              savedSql = sql;
+                              savedW = wsql;
+                              savedOrderSql = orderSql;
+                              savedOrderW = orderW;
+                              savedHasOrder = hasOrder;
+                              savedAlias = subAlias;
+                              savedWithFirst = withFirst;
+                              sql = LT.BufNew();
+                              wsql = LT.BufNew();
+                              orderSql = LT.Str("");
+                              orderW = LT.Str("");
+                              hasOrder = LT.Bool(false);
+                              subAlias = LT.Str("");
+                              withFirst = LT.Bool(true);
+                              LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(0));
+                              subSql = LT.Trim(LT.BufStr(sql));
+                              subW = LT.Trim(LT.BufStr(wsql));
+                              subAliasText = subAlias;
+                              sql = savedSql;
+                              wsql = savedW;
+                              orderSql = savedOrderSql;
+                              orderW = savedOrderW;
+                              hasOrder = savedHasOrder;
+                              subAlias = savedAlias;
+                              withFirst = savedWithFirst;
+                              LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                              LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                              if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                                LT.Call(__fns, "pushSql", subAliasText);
+                                LT.Call(__fns, "pushW", subAliasText);
+                              }
+                            }
+                            else {
+                              LT.Call(__fns, "renderNodes", LT.Get(LT.Get(item, "chain"), "values"), LT.Num(1));
+                            }
+                          }
+                          else {
+                            LT.Call(__fns, "emitParam", item);
+                          }
                         }
                       }
                     }
@@ -1866,12 +2012,14 @@ public class SqlBuilder : IStructure
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = LT.BufNew();
                         wsql = LT.BufNew();
                         orderSql = LT.Str("");
                         orderW = LT.Str("");
                         hasOrder = LT.Bool(false);
                         subAlias = LT.Str("");
+                        withFirst = LT.Bool(true);
                         LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                         subSql = LT.Trim(LT.BufStr(sql));
                         subW = LT.Trim(LT.BufStr(wsql));
@@ -1882,6 +2030,7 @@ public class SqlBuilder : IStructure
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                         LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                         if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -1890,7 +2039,7 @@ public class SqlBuilder : IStructure
                         }
                       }
                       else {
-                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                       }
                     }
                     else {
@@ -1913,12 +2062,14 @@ public class SqlBuilder : IStructure
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = LT.BufNew();
                         wsql = LT.BufNew();
                         orderSql = LT.Str("");
                         orderW = LT.Str("");
                         hasOrder = LT.Bool(false);
                         subAlias = LT.Str("");
+                        withFirst = LT.Bool(true);
                         LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                         subSql = LT.Trim(LT.BufStr(sql));
                         subW = LT.Trim(LT.BufStr(wsql));
@@ -1929,6 +2080,7 @@ public class SqlBuilder : IStructure
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                         LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                         if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -1937,7 +2089,7 @@ public class SqlBuilder : IStructure
                         }
                       }
                       else {
-                        LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                       }
                     }
                     else {
@@ -1953,47 +2105,55 @@ public class SqlBuilder : IStructure
                   else if (LT.ValueEquals(nameNorm, LT.Str("update"))) {
                     LT.Call(__fns, "pushSql", LT.Str("UPDATE"));
                     LT.Call(__fns, "pushW", LT.Str("UPDATE"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                         }
                       }
                       else {
                         LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
                       }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
                     }
                     LT.Call(__fns, "pushSql", LT.Str("SET"));
                     LT.Call(__fns, "pushW", LT.Str("SET"));
@@ -2020,12 +2180,14 @@ public class SqlBuilder : IStructure
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = LT.BufNew();
                           wsql = LT.BufNew();
                           orderSql = LT.Str("");
                           orderW = LT.Str("");
                           hasOrder = LT.Bool(false);
                           subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
                           LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(0));
                           subSql = LT.Trim(LT.BufStr(sql));
                           subW = LT.Trim(LT.BufStr(wsql));
@@ -2036,6 +2198,7 @@ public class SqlBuilder : IStructure
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                           LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                           if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2044,7 +2207,7 @@ public class SqlBuilder : IStructure
                           }
                         }
                         else {
-                          LT.Call(__fns, "emitParam", LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak));
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(1));
                         }
                       }
                       else {
@@ -2057,47 +2220,55 @@ public class SqlBuilder : IStructure
                     LT.Call(__fns, "pushW", LT.Str("INSERT"));
                     LT.Call(__fns, "pushSql", LT.Str("INTO"));
                     LT.Call(__fns, "pushW", LT.Str("INTO"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                         }
                       }
                       else {
                         LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
                       }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
                     }
                     LT.Call(__fns, "pushSql", LT.Str("("));
                     LT.Call(__fns, "pushW", LT.Str("("));
@@ -2136,12 +2307,14 @@ public class SqlBuilder : IStructure
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = LT.BufNew();
                           wsql = LT.BufNew();
                           orderSql = LT.Str("");
                           orderW = LT.Str("");
                           hasOrder = LT.Bool(false);
                           subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
                           LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), vk), "chain"), "values"), LT.Num(0));
                           subSql = LT.Trim(LT.BufStr(sql));
                           subW = LT.Trim(LT.BufStr(wsql));
@@ -2152,6 +2325,7 @@ public class SqlBuilder : IStructure
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                           LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                           if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2160,7 +2334,7 @@ public class SqlBuilder : IStructure
                           }
                         }
                         else {
-                          LT.Call(__fns, "emitParam", LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), vk));
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), vk), "chain"), "values"), LT.Num(1));
                         }
                       }
                       else {
@@ -2175,47 +2349,55 @@ public class SqlBuilder : IStructure
                     LT.Call(__fns, "pushW", LT.Str("DELETE"));
                     LT.Call(__fns, "pushSql", LT.Str("FROM"));
                     LT.Call(__fns, "pushW", LT.Str("FROM"));
-                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
-                      tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
-                      if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
-                        LT.Call(__fns, "emitIdent", tmpRef);
-                      }
-                      else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = LT.BufNew();
-                        wsql = LT.BufNew();
-                        orderSql = LT.Str("");
-                        orderW = LT.Str("");
-                        hasOrder = LT.Bool(false);
-                        subAlias = LT.Str("");
-                        LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
-                        subSql = LT.Trim(LT.BufStr(sql));
-                        subW = LT.Trim(LT.BufStr(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
-                        LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
-                        if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
-                          LT.Call(__fns, "pushSql", subAliasText);
-                          LT.Call(__fns, "pushW", subAliasText);
+                    if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("string")))) {
+                      LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
+                    }
+                    else {
+                      if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
+                        tmpRef = LT.Call(__fns, "isRef", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"));
+                        if (LT.ValueNotEquals(tmpRef, LT.Str(""))) {
+                          LT.Call(__fns, "emitIdent", tmpRef);
+                        }
+                        else if (LT.Or(LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("select")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("with"))), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("values")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("insert")), LT.Or(LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("update")), LT.ValueEquals(LT.Call(__fns, "firstKind", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values")), LT.Str("delete"))))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = LT.BufNew();
+                          wsql = LT.BufNew();
+                          orderSql = LT.Str("");
+                          orderW = LT.Str("");
+                          hasOrder = LT.Bool(false);
+                          subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
+                          subSql = LT.Trim(LT.BufStr(sql));
+                          subW = LT.Trim(LT.BufStr(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
+                          LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
+                          if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
+                            LT.Call(__fns, "pushSql", subAliasText);
+                            LT.Call(__fns, "pushW", subAliasText);
+                          }
+                        }
+                        else {
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                         }
                       }
                       else {
                         LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
                       }
-                    }
-                    else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
                     }
                   }
                   else if (LT.ValueEquals(nameNorm, LT.Str("set"))) {
@@ -2244,12 +2426,14 @@ public class SqlBuilder : IStructure
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = LT.BufNew();
                           wsql = LT.BufNew();
                           orderSql = LT.Str("");
                           orderW = LT.Str("");
                           hasOrder = LT.Bool(false);
                           subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
                           LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(0));
                           subSql = LT.Trim(LT.BufStr(sql));
                           subW = LT.Trim(LT.BufStr(wsql));
@@ -2260,6 +2444,7 @@ public class SqlBuilder : IStructure
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                           LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                           if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2268,7 +2453,7 @@ public class SqlBuilder : IStructure
                           }
                         }
                         else {
-                          LT.Call(__fns, "emitParam", LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "object"), "value"), ak));
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(1));
                         }
                       }
                       else {
@@ -2313,12 +2498,14 @@ public class SqlBuilder : IStructure
                               savedOrderW = orderW;
                               savedHasOrder = hasOrder;
                               savedAlias = subAlias;
+                              savedWithFirst = withFirst;
                               sql = LT.BufNew();
                               wsql = LT.BufNew();
                               orderSql = LT.Str("");
                               orderW = LT.Str("");
                               hasOrder = LT.Bool(false);
                               subAlias = LT.Str("");
+                              withFirst = LT.Bool(true);
                               LT.Call(__fns, "renderNodes", LT.Get(LT.Get(ti, "chain"), "values"), LT.Num(0));
                               subSql = LT.Trim(LT.BufStr(sql));
                               subW = LT.Trim(LT.BufStr(wsql));
@@ -2329,6 +2516,7 @@ public class SqlBuilder : IStructure
                               orderW = savedOrderW;
                               hasOrder = savedHasOrder;
                               subAlias = savedAlias;
+                              withFirst = savedWithFirst;
                               LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                               LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                               if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2337,7 +2525,7 @@ public class SqlBuilder : IStructure
                               }
                             }
                             else {
-                              LT.Call(__fns, "emitParam", ti);
+                              LT.Call(__fns, "renderNodes", LT.Get(LT.Get(ti, "chain"), "values"), LT.Num(1));
                             }
                           }
                           else {
@@ -2374,12 +2562,14 @@ public class SqlBuilder : IStructure
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = LT.BufNew();
                             wsql = LT.BufNew();
                             orderSql = LT.Str("");
                             orderW = LT.Str("");
                             hasOrder = LT.Bool(false);
                             subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
                             LT.Call(__fns, "renderNodes", LT.Get(LT.Get(ti, "chain"), "values"), LT.Num(0));
                             subSql = LT.Trim(LT.BufStr(sql));
                             subW = LT.Trim(LT.BufStr(wsql));
@@ -2390,6 +2580,7 @@ public class SqlBuilder : IStructure
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                             LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                             if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2398,7 +2589,7 @@ public class SqlBuilder : IStructure
                             }
                           }
                           else {
-                            LT.Call(__fns, "emitParam", ti);
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(ti, "chain"), "values"), LT.Num(1));
                           }
                         }
                         else {
@@ -2459,12 +2650,14 @@ public class SqlBuilder : IStructure
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = LT.BufNew();
                             wsql = LT.BufNew();
                             orderSql = LT.Str("");
                             orderW = LT.Str("");
                             hasOrder = LT.Bool(false);
                             subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
                             LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(0));
                             subSql = LT.Trim(LT.BufStr(sql));
                             subW = LT.Trim(LT.BufStr(wsql));
@@ -2475,6 +2668,7 @@ public class SqlBuilder : IStructure
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                             LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                             if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2483,7 +2677,7 @@ public class SqlBuilder : IStructure
                             }
                           }
                           else {
-                            LT.Call(__fns, "emitParam", LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak));
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(1));
                           }
                         }
                         else {
@@ -2527,12 +2721,14 @@ public class SqlBuilder : IStructure
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = LT.BufNew();
                             wsql = LT.BufNew();
                             orderSql = LT.Str("");
                             orderW = LT.Str("");
                             hasOrder = LT.Bool(false);
                             subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
                             LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(0));
                             subSql = LT.Trim(LT.BufStr(sql));
                             subW = LT.Trim(LT.BufStr(wsql));
@@ -2543,6 +2739,7 @@ public class SqlBuilder : IStructure
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                             LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                             if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2551,7 +2748,7 @@ public class SqlBuilder : IStructure
                             }
                           }
                           else {
-                            LT.Call(__fns, "emitParam", LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak));
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "object"), "value"), ak), "chain"), "values"), LT.Num(1));
                           }
                         }
                         else {
@@ -2590,12 +2787,12 @@ public class SqlBuilder : IStructure
                   first = LT.Bool(false);
                   if (LT.Truthy(hasLeft)) {
                     @base = left;
+                    LT.Call(__fns, "pushSql", @base);
+                    LT.Call(__fns, "pushW", @base);
                   }
                   else {
-                    @base = LT.Str("?");
+                    throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  LT.Call(__fns, "pushSql", @base);
-                  LT.Call(__fns, "pushW", @base);
                   LT.Call(__fns, "pushSql", op);
                   LT.Call(__fns, "pushW", op);
                   if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
@@ -2610,12 +2807,14 @@ public class SqlBuilder : IStructure
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = LT.BufNew();
                       wsql = LT.BufNew();
                       orderSql = LT.Str("");
                       orderW = LT.Str("");
                       hasOrder = LT.Bool(false);
                       subAlias = LT.Str("");
+                      withFirst = LT.Bool(true);
                       LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                       subSql = LT.Trim(LT.BufStr(sql));
                       subW = LT.Trim(LT.BufStr(wsql));
@@ -2626,6 +2825,7 @@ public class SqlBuilder : IStructure
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                       LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                       if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2634,7 +2834,7 @@ public class SqlBuilder : IStructure
                       }
                     }
                     else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                     }
                   }
                   else {
@@ -2662,12 +2862,14 @@ public class SqlBuilder : IStructure
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = LT.BufNew();
                       wsql = LT.BufNew();
                       orderSql = LT.Str("");
                       orderW = LT.Str("");
                       hasOrder = LT.Bool(false);
                       subAlias = LT.Str("");
+                      withFirst = LT.Bool(true);
                       LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                       subSql = LT.Trim(LT.BufStr(sql));
                       subW = LT.Trim(LT.BufStr(wsql));
@@ -2678,6 +2880,7 @@ public class SqlBuilder : IStructure
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                       LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                       if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2686,7 +2889,7 @@ public class SqlBuilder : IStructure
                       }
                     }
                     else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                     }
                   }
                   else {
@@ -2704,12 +2907,12 @@ public class SqlBuilder : IStructure
                       first = LT.Bool(false);
                       if (LT.Truthy(hasLeft)) {
                         @base = left;
+                        LT.Call(__fns, "pushSql", @base);
+                        LT.Call(__fns, "pushW", @base);
                       }
                       else {
-                        @base = LT.Str("?");
+                        throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                       }
-                      LT.Call(__fns, "pushSql", @base);
-                      LT.Call(__fns, "pushW", @base);
                       LT.Call(__fns, "pushSql", LT.Str("IN"));
                       LT.Call(__fns, "pushW", LT.Str("IN"));
                       savedSql = sql;
@@ -2718,12 +2921,14 @@ public class SqlBuilder : IStructure
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = LT.BufNew();
                       wsql = LT.BufNew();
                       orderSql = LT.Str("");
                       orderW = LT.Str("");
                       hasOrder = LT.Bool(false);
                       subAlias = LT.Str("");
+                      withFirst = LT.Bool(true);
                       LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                       subSql = LT.Trim(LT.BufStr(sql));
                       subW = LT.Trim(LT.BufStr(wsql));
@@ -2734,6 +2939,7 @@ public class SqlBuilder : IStructure
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                       LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                       if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2749,12 +2955,12 @@ public class SqlBuilder : IStructure
                       first = LT.Bool(false);
                       if (LT.Truthy(hasLeft)) {
                         @base = left;
+                        LT.Call(__fns, "pushSql", @base);
+                        LT.Call(__fns, "pushW", @base);
                       }
                       else {
-                        @base = LT.Str("?");
+                        throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                       }
-                      LT.Call(__fns, "pushSql", @base);
-                      LT.Call(__fns, "pushW", @base);
                       LT.Call(__fns, "pushSql", LT.Str("IN ("));
                       LT.Call(__fns, "pushW", LT.Str("IN ("));
                       object inFirst = LT.Bool(true);
@@ -2776,12 +2982,14 @@ public class SqlBuilder : IStructure
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = LT.BufNew();
                             wsql = LT.BufNew();
                             orderSql = LT.Str("");
                             orderW = LT.Str("");
                             hasOrder = LT.Bool(false);
                             subAlias = LT.Str("");
+                            withFirst = LT.Bool(true);
                             LT.Call(__fns, "renderNodes", LT.Get(LT.Get(iv, "chain"), "values"), LT.Num(0));
                             subSql = LT.Trim(LT.BufStr(sql));
                             subW = LT.Trim(LT.BufStr(wsql));
@@ -2792,6 +3000,7 @@ public class SqlBuilder : IStructure
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                             LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                             if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2800,7 +3009,7 @@ public class SqlBuilder : IStructure
                             }
                           }
                           else {
-                            LT.Call(__fns, "emitParam", iv);
+                            LT.Call(__fns, "renderNodes", LT.Get(LT.Get(iv, "chain"), "values"), LT.Num(1));
                           }
                         }
                         else {
@@ -2819,12 +3028,12 @@ public class SqlBuilder : IStructure
                     first = LT.Bool(false);
                     if (LT.Truthy(hasLeft)) {
                       @base = left;
+                      LT.Call(__fns, "pushSql", @base);
+                      LT.Call(__fns, "pushW", @base);
                     }
                     else {
-                      @base = LT.Str("?");
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                     }
-                    LT.Call(__fns, "pushSql", @base);
-                    LT.Call(__fns, "pushW", @base);
                     LT.Call(__fns, "pushSql", LT.Str("IN ("));
                     LT.Call(__fns, "pushW", LT.Str("IN ("));
                     object inFirst = LT.Bool(true);
@@ -2846,12 +3055,14 @@ public class SqlBuilder : IStructure
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = LT.BufNew();
                           wsql = LT.BufNew();
                           orderSql = LT.Str("");
                           orderW = LT.Str("");
                           hasOrder = LT.Bool(false);
                           subAlias = LT.Str("");
+                          withFirst = LT.Bool(true);
                           LT.Call(__fns, "renderNodes", LT.Get(LT.Get(iv, "chain"), "values"), LT.Num(0));
                           subSql = LT.Trim(LT.BufStr(sql));
                           subW = LT.Trim(LT.BufStr(wsql));
@@ -2862,6 +3073,7 @@ public class SqlBuilder : IStructure
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                           LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                           if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2870,7 +3082,7 @@ public class SqlBuilder : IStructure
                           }
                         }
                         else {
-                          LT.Call(__fns, "emitParam", iv);
+                          LT.Call(__fns, "renderNodes", LT.Get(LT.Get(iv, "chain"), "values"), LT.Num(1));
                         }
                       }
                       else {
@@ -2890,12 +3102,12 @@ public class SqlBuilder : IStructure
                   first = LT.Bool(false);
                   if (LT.Truthy(hasLeft)) {
                     @base = left;
+                    LT.Call(__fns, "pushSql", @base);
+                    LT.Call(__fns, "pushW", @base);
                   }
                   else {
-                    @base = LT.Str("?");
+                    throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  LT.Call(__fns, "pushSql", @base);
-                  LT.Call(__fns, "pushW", @base);
                   LT.Call(__fns, "pushSql", LT.Str("BETWEEN"));
                   LT.Call(__fns, "pushW", LT.Str("BETWEEN"));
                   if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), LT.Str("chain")))) {
@@ -2910,12 +3122,14 @@ public class SqlBuilder : IStructure
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = LT.BufNew();
                       wsql = LT.BufNew();
                       orderSql = LT.Str("");
                       orderW = LT.Str("");
                       hasOrder = LT.Bool(false);
                       subAlias = LT.Str("");
+                      withFirst = LT.Bool(true);
                       LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                       subSql = LT.Trim(LT.BufStr(sql));
                       subW = LT.Trim(LT.BufStr(wsql));
@@ -2926,6 +3140,7 @@ public class SqlBuilder : IStructure
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                       LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                       if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2934,7 +3149,7 @@ public class SqlBuilder : IStructure
                       }
                     }
                     else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")));
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                     }
                   }
                   else {
@@ -2954,12 +3169,14 @@ public class SqlBuilder : IStructure
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = LT.BufNew();
                       wsql = LT.BufNew();
                       orderSql = LT.Str("");
                       orderW = LT.Str("");
                       hasOrder = LT.Bool(false);
                       subAlias = LT.Str("");
+                      withFirst = LT.Bool(true);
                       LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                       subSql = LT.Trim(LT.BufStr(sql));
                       subW = LT.Trim(LT.BufStr(wsql));
@@ -2970,6 +3187,7 @@ public class SqlBuilder : IStructure
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                       LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                       if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -2978,7 +3196,7 @@ public class SqlBuilder : IStructure
                       }
                     }
                     else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")));
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                     }
                   }
                   else {
@@ -2994,12 +3212,12 @@ public class SqlBuilder : IStructure
                   first = LT.Bool(false);
                   if (LT.Truthy(hasLeft)) {
                     @base = left;
+                    LT.Call(__fns, "pushSql", @base);
+                    LT.Call(__fns, "pushW", @base);
                   }
                   else {
-                    @base = LT.Str("?");
+                    throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  LT.Call(__fns, "pushSql", @base);
-                  LT.Call(__fns, "pushW", @base);
                   LT.Call(__fns, "pushSql", LT.Str("IS NULL"));
                   LT.Call(__fns, "pushW", LT.Str("IS NULL"));
                   hasLeft = LT.Bool(false);
@@ -3012,12 +3230,12 @@ public class SqlBuilder : IStructure
                   first = LT.Bool(false);
                   if (LT.Truthy(hasLeft)) {
                     @base = left;
+                    LT.Call(__fns, "pushSql", @base);
+                    LT.Call(__fns, "pushW", @base);
                   }
                   else {
-                    @base = LT.Str("?");
+                    throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  LT.Call(__fns, "pushSql", @base);
-                  LT.Call(__fns, "pushW", @base);
                   LT.Call(__fns, "pushSql", LT.Str("IS NOT NULL"));
                   LT.Call(__fns, "pushW", LT.Str("IS NOT NULL"));
                   hasLeft = LT.Bool(false);
@@ -3064,13 +3282,15 @@ public class SqlBuilder : IStructure
                 }
                 else if (LT.ValueEquals(pn, LT.Str("as"))) {
                   if (LT.Truthy(hasLeft)) {
-                    @base = left;
+                    if (LT.Truthy(hasLeft)) {
+                      @base = left;
+                      LT.Call(__fns, "pushSql", @base);
+                      LT.Call(__fns, "pushW", @base);
+                    }
+                    else {
+                      throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
+                    }
                   }
-                  else {
-                    @base = LT.Str("?");
-                  }
-                  LT.Call(__fns, "pushSql", @base);
-                  LT.Call(__fns, "pushW", @base);
                   LT.Call(__fns, "pushSql", LT.Str("AS"));
                   LT.Call(__fns, "pushW", LT.Str("AS"));
                   LT.Call(__fns, "emitIdent", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
@@ -3084,12 +3304,12 @@ public class SqlBuilder : IStructure
                   first = LT.Bool(false);
                   if (LT.Truthy(hasLeft)) {
                     @base = left;
+                    LT.Call(__fns, "pushSql", @base);
+                    LT.Call(__fns, "pushW", @base);
                   }
                   else {
-                    @base = LT.Str("?");
+                    throw new Exception(LT.ToStr(LT.Str("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  LT.Call(__fns, "pushSql", @base);
-                  LT.Call(__fns, "pushW", @base);
                   LT.Call(__fns, "pushSql", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
                   LT.Call(__fns, "pushW", LT.Call(__fns, "asString", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(0)), LT.Str("argument"))));
                   if (LT.Truthy(LT.Has(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), LT.Str("chain")))) {
@@ -3104,12 +3324,14 @@ public class SqlBuilder : IStructure
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = LT.BufNew();
                       wsql = LT.BufNew();
                       orderSql = LT.Str("");
                       orderW = LT.Str("");
                       hasOrder = LT.Bool(false);
                       subAlias = LT.Str("");
+                      withFirst = LT.Bool(true);
                       LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(0));
                       subSql = LT.Trim(LT.BufStr(sql));
                       subW = LT.Trim(LT.BufStr(wsql));
@@ -3120,6 +3342,7 @@ public class SqlBuilder : IStructure
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       LT.Call(__fns, "pushSql", LT.StrConcat(LT.Str("("), LT.StrConcat(subSql, LT.Str(")"))));
                       LT.Call(__fns, "pushW", LT.StrConcat(LT.Str("("), LT.StrConcat(subW, LT.Str(")"))));
                       if (LT.ValueNotEquals(subAliasText, LT.Str(""))) {
@@ -3128,7 +3351,7 @@ public class SqlBuilder : IStructure
                       }
                     }
                     else {
-                      LT.Call(__fns, "emitParam", LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")));
+                      LT.Call(__fns, "renderNodes", LT.Get(LT.Get(LT.Get(LT.Index(LT.Get(LT.Get(node, "functionCall"), "arguments"), LT.Num(1)), LT.Str("argument")), "chain"), "values"), LT.Num(1));
                     }
                   }
                   else {

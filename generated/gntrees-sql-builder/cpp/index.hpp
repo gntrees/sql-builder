@@ -1037,7 +1037,13 @@ public:
               }
             }
           }
-          if (!lt::value_equals(ordName, lt::string(""))) {
+          else if (lt::truthy(lt::has(item, lt::string("string")))) {
+            ordName = lt::call(__fns, "asString", {item});
+          }
+          if (lt::value_equals(ordName, lt::string(""))) {
+            throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: order by item is not supported; use col(...) or a string")));
+          }
+          else {
             tmp = lt::call(__fns, "identStr", {ordName});
             orderSql = lt::str_concat(orderSql, lt::str_concat(tmp, dir));
             orderW = lt::str_concat(orderW, lt::str_concat(tmp, dir));
@@ -1058,7 +1064,7 @@ public:
           return lt::null();
         };
         __fns["flushOrder"] = [&](std::vector<lt::Value> __a) -> lt::Value {
-          if (lt::truthy(hasOrder)) {
+          if (lt::truthy(hasOrder) && !lt::value_equals(orderSql, lt::string(""))) {
             lt::call(__fns, "pushSql", {lt::string("ORDER")});
             lt::call(__fns, "pushSql", {lt::string("BY")});
             lt::call(__fns, "pushW", {lt::string("ORDER")});
@@ -1076,8 +1082,10 @@ public:
           return lt::null();
         };
         for (lt::Value dialectNode : lt::array_items(lt::get(lt::get(lt::get(lt::get(root, "schema"), "chain"), "chain"), "values"))) {
-          if (lt::value_equals(lt::call(__fns, "normName", {lt::get(lt::get(dialectNode, "functionCall"), "name")}), lt::string("setdialect"))) {
-            dialect = lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(dialectNode, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")), lt::string("value"));
+          if (lt::truthy(lt::has(dialectNode, lt::string("functionCall")))) {
+            if (lt::value_equals(lt::call(__fns, "normName", {lt::get(lt::get(dialectNode, "functionCall"), "name")}), lt::string("setdialect"))) {
+              dialect = lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(dialectNode, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")), lt::string("value"));
+            }
           }
         }
         if (lt::value_equals(dialect, lt::string(""))) {
@@ -1101,6 +1109,7 @@ public:
           lt::Value savedOrderW = lt::string("");
           lt::Value savedHasOrder = lt::boolean(false);
           lt::Value savedAlias = lt::string("");
+          lt::Value savedWithFirst = lt::boolean(true);
           lt::Value subSql = lt::string("");
           lt::Value subW = lt::string("");
           lt::Value subAliasText = lt::string("");
@@ -1123,41 +1132,55 @@ public:
                     orderW = lt::str_concat(orderW, lt::str_concat(lt::string(" "), tmp));
                   }
                 }
+                else if (lt::truthy(lt::has(node, lt::string("copy")))) {
+                  throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: copy(...) is not supported; pass the builder directly")));
+                }
                 else {
                   if (lt::value_equals(nameNorm, lt::string("with"))) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    sql = lt::buf_new();
-                    wsql = lt::buf_new();
-                    orderSql = lt::string("");
-                    orderW = lt::string("");
-                    hasOrder = lt::boolean(false);
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                    subSql = lt::trim(lt::buf_str(sql));
-                    subW = lt::trim(lt::buf_str(wsql));
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    if (lt::value_equals(withFirst, lt::boolean(false))) {
-                      sql = lt::buf_append(sql, lt::string(","));
-                      wsql = lt::buf_append(wsql, lt::string(","));
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = lt::buf_new();
+                      wsql = lt::buf_new();
+                      orderSql = lt::string("");
+                      orderW = lt::string("");
+                      hasOrder = lt::boolean(false);
+                      subAlias = lt::string("");
+                      withFirst = lt::boolean(true);
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                      subSql = lt::trim(lt::buf_str(sql));
+                      subW = lt::trim(lt::buf_str(wsql));
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      if (lt::value_equals(withFirst, lt::boolean(false))) {
+                        sql = lt::buf_append(sql, lt::string(","));
+                        wsql = lt::buf_append(wsql, lt::string(","));
+                      }
+                      else {
+                        withFirst = lt::boolean(false);
+                        lt::call(__fns, "pushSql", {lt::string("WITH")});
+                        lt::call(__fns, "pushW", {lt::string("WITH")});
+                      }
+                      lt::call(__fns, "pushSql", {lt::call(__fns, "identStr", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument"))})})});
+                      lt::call(__fns, "pushW", {lt::call(__fns, "identStr", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument"))})})});
+                      lt::call(__fns, "pushSql", {lt::string("AS")});
+                      lt::call(__fns, "pushW", {lt::string("AS")});
+                      lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                      lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                     }
                     else {
-                      withFirst = lt::boolean(false);
-                      lt::call(__fns, "pushSql", {lt::string("WITH")});
-                      lt::call(__fns, "pushW", {lt::string("WITH")});
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: with() requires a builder statement")));
                     }
-                    lt::call(__fns, "pushSql", {lt::call(__fns, "identStr", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument"))})})});
-                    lt::call(__fns, "pushW", {lt::call(__fns, "identStr", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument"))})})});
-                    lt::call(__fns, "pushSql", {lt::string("AS")});
-                    lt::call(__fns, "pushW", {lt::string("AS")});
-                    lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                    lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                   }
                   else if (lt::value_equals(nameNorm, lt::string("transaction"))) {
                     lt::call(__fns, "pushSql", {lt::string("BEGIN")});
@@ -1191,12 +1214,14 @@ public:
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = lt::buf_new();
                             wsql = lt::buf_new();
                             orderSql = lt::string("");
                             orderW = lt::string("");
                             hasOrder = lt::boolean(false);
                             subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
                             lt::call(__fns, "renderNodes", {lt::get(lt::get(txnItem, "chain"), "values"), lt::number(0)});
                             subSql = lt::trim(lt::buf_str(sql));
                             subW = lt::trim(lt::buf_str(wsql));
@@ -1207,6 +1232,7 @@ public:
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                             lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                             if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -1215,7 +1241,7 @@ public:
                             }
                           }
                           else {
-                            lt::call(__fns, "emitParam", {txnItem});
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(txnItem, "chain"), "values"), lt::number(1)});
                           }
                         }
                         else {
@@ -1234,484 +1260,10 @@ public:
                     lt::call(__fns, "flushOrder", {});
                     lt::call(__fns, "pushSql", {lt::string("SELECT")});
                     lt::call(__fns, "pushW", {lt::string("SELECT")});
-                    lt::Value firstItem = lt::boolean(true);
-                    for (lt::Value item : lt::array_items(lt::call(__fns, "itemsOf", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))}))) {
-                      if (lt::value_equals(firstItem, lt::boolean(false))) {
-                        sql = lt::buf_append(sql, lt::string(","));
-                        wsql = lt::buf_append(wsql, lt::string(","));
-                      }
-                      firstItem = lt::boolean(false);
-                      if (lt::truthy(lt::has(item, lt::string("chain")))) {
-                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(item, "chain"), "values")});
-                        if (!lt::value_equals(tmpRef, lt::string(""))) {
-                          lt::call(__fns, "emitIdent", {tmpRef});
-                        }
-                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("delete")))))) {
-                          savedSql = sql;
-                          savedW = wsql;
-                          savedOrderSql = orderSql;
-                          savedOrderW = orderW;
-                          savedHasOrder = hasOrder;
-                          savedAlias = subAlias;
-                          sql = lt::buf_new();
-                          wsql = lt::buf_new();
-                          orderSql = lt::string("");
-                          orderW = lt::string("");
-                          hasOrder = lt::boolean(false);
-                          subAlias = lt::string("");
-                          lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(0)});
-                          subSql = lt::trim(lt::buf_str(sql));
-                          subW = lt::trim(lt::buf_str(wsql));
-                          subAliasText = subAlias;
-                          sql = savedSql;
-                          wsql = savedW;
-                          orderSql = savedOrderSql;
-                          orderW = savedOrderW;
-                          hasOrder = savedHasOrder;
-                          subAlias = savedAlias;
-                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                          if (!lt::value_equals(subAliasText, lt::string(""))) {
-                            lt::call(__fns, "pushSql", {subAliasText});
-                            lt::call(__fns, "pushW", {subAliasText});
-                          }
-                        }
-                        else {
-                          lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(1)});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "emitParam", {item});
-                      }
-                    }
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("from"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("FROM")});
-                    lt::call(__fns, "pushW", {lt::string("FROM")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                      }
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("object")))) {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
                     }
                     else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
-                    }
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("join"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("JOIN")});
-                    lt::call(__fns, "pushW", {lt::string("JOIN")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                      }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
-                    }
-                    lt::call(__fns, "pushSql", {lt::string("ON")});
-                    lt::call(__fns, "pushW", {lt::string("ON")});
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("leftjoin"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("LEFT JOIN")});
-                    lt::call(__fns, "pushW", {lt::string("LEFT JOIN")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                      }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
-                    }
-                    lt::call(__fns, "pushSql", {lt::string("ON")});
-                    lt::call(__fns, "pushW", {lt::string("ON")});
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("rightjoin"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("RIGHT JOIN")});
-                    lt::call(__fns, "pushW", {lt::string("RIGHT JOIN")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                      }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
-                    }
-                    lt::call(__fns, "pushSql", {lt::string("ON")});
-                    lt::call(__fns, "pushW", {lt::string("ON")});
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("innerjoin"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("INNER JOIN")});
-                    lt::call(__fns, "pushW", {lt::string("INNER JOIN")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                      }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
-                    }
-                    lt::call(__fns, "pushSql", {lt::string("ON")});
-                    lt::call(__fns, "pushW", {lt::string("ON")});
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("fulljoin"))) {
-                    if (lt::value_equals(dialect, lt::string("mysql"))) {
-                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: FULL JOIN is not supported by mysql")));
-                    }
-                    else {
-                      lt::call(__fns, "flushOrder", {});
-                      lt::call(__fns, "pushSql", {lt::string("FULL JOIN")});
-                      lt::call(__fns, "pushW", {lt::string("FULL JOIN")});
-                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                        if (!lt::value_equals(tmpRef, lt::string(""))) {
-                          lt::call(__fns, "emitIdent", {tmpRef});
-                        }
-                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                          savedSql = sql;
-                          savedW = wsql;
-                          savedOrderSql = orderSql;
-                          savedOrderW = orderW;
-                          savedHasOrder = hasOrder;
-                          savedAlias = subAlias;
-                          sql = lt::buf_new();
-                          wsql = lt::buf_new();
-                          orderSql = lt::string("");
-                          orderW = lt::string("");
-                          hasOrder = lt::boolean(false);
-                          subAlias = lt::string("");
-                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                          subSql = lt::trim(lt::buf_str(sql));
-                          subW = lt::trim(lt::buf_str(wsql));
-                          subAliasText = subAlias;
-                          sql = savedSql;
-                          wsql = savedW;
-                          orderSql = savedOrderSql;
-                          orderW = savedOrderW;
-                          hasOrder = savedHasOrder;
-                          subAlias = savedAlias;
-                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                          if (!lt::value_equals(subAliasText, lt::string(""))) {
-                            lt::call(__fns, "pushSql", {subAliasText});
-                            lt::call(__fns, "pushW", {subAliasText});
-                          }
-                        }
-                        else {
-                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
-                      }
-                      lt::call(__fns, "pushSql", {lt::string("ON")});
-                      lt::call(__fns, "pushW", {lt::string("ON")});
-                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                    }
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("crossjoin"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("CROSS JOIN")});
-                    lt::call(__fns, "pushW", {lt::string("CROSS JOIN")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                      }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
-                    }
-                    lt::call(__fns, "pushSql", {lt::string("ON")});
-                    lt::call(__fns, "pushW", {lt::string("ON")});
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("where"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("WHERE")});
-                    lt::call(__fns, "pushW", {lt::string("WHERE")});
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("groupby"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("GROUP BY")});
-                    lt::call(__fns, "pushW", {lt::string("GROUP BY")});
-                    lt::Value firstItem = lt::boolean(true);
-                    for (lt::Value item : lt::array_items(lt::call(__fns, "itemsOf", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))}))) {
-                      if (lt::value_equals(firstItem, lt::boolean(false))) {
-                        sql = lt::buf_append(sql, lt::string(","));
-                        wsql = lt::buf_append(wsql, lt::string(","));
-                      }
-                      firstItem = lt::boolean(false);
-                      if (lt::truthy(lt::has(item, lt::string("chain")))) {
-                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(item, "chain"), "values")});
-                        if (!lt::value_equals(tmpRef, lt::string(""))) {
-                          lt::call(__fns, "emitIdent", {tmpRef});
-                        }
-                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("delete")))))) {
-                          savedSql = sql;
-                          savedW = wsql;
-                          savedOrderSql = orderSql;
-                          savedOrderW = orderW;
-                          savedHasOrder = hasOrder;
-                          savedAlias = subAlias;
-                          sql = lt::buf_new();
-                          wsql = lt::buf_new();
-                          orderSql = lt::string("");
-                          orderW = lt::string("");
-                          hasOrder = lt::boolean(false);
-                          subAlias = lt::string("");
-                          lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(0)});
-                          subSql = lt::trim(lt::buf_str(sql));
-                          subW = lt::trim(lt::buf_str(wsql));
-                          subAliasText = subAlias;
-                          sql = savedSql;
-                          wsql = savedW;
-                          orderSql = savedOrderSql;
-                          orderW = savedOrderW;
-                          hasOrder = savedHasOrder;
-                          subAlias = savedAlias;
-                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                          if (!lt::value_equals(subAliasText, lt::string(""))) {
-                            lt::call(__fns, "pushSql", {subAliasText});
-                            lt::call(__fns, "pushW", {subAliasText});
-                          }
-                        }
-                        else {
-                          lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(1)});
-                        }
-                      }
-                      else {
-                        lt::call(__fns, "emitParam", {item});
-                      }
-                    }
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("having"))) {
-                    lt::call(__fns, "flushOrder", {});
-                    lt::call(__fns, "pushSql", {lt::string("HAVING")});
-                    lt::call(__fns, "pushW", {lt::string("HAVING")});
-                    lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
-                  }
-                  else if (lt::value_equals(nameNorm, lt::string("returning"))) {
-                    if (lt::value_equals(dialect, lt::string("mysql"))) {
-                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: RETURNING is not supported by mysql")));
-                    }
-                    else {
-                      lt::call(__fns, "flushOrder", {});
-                      lt::call(__fns, "pushSql", {lt::string("RETURNING")});
-                      lt::call(__fns, "pushW", {lt::string("RETURNING")});
                       lt::Value firstItem = lt::boolean(true);
                       for (lt::Value item : lt::array_items(lt::call(__fns, "itemsOf", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))}))) {
                         if (lt::value_equals(firstItem, lt::boolean(false))) {
@@ -1731,12 +1283,14 @@ public:
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = lt::buf_new();
                             wsql = lt::buf_new();
                             orderSql = lt::string("");
                             orderW = lt::string("");
                             hasOrder = lt::boolean(false);
                             subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
                             lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(0)});
                             subSql = lt::trim(lt::buf_str(sql));
                             subW = lt::trim(lt::buf_str(wsql));
@@ -1747,6 +1301,7 @@ public:
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                             lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                             if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -1760,6 +1315,597 @@ public:
                         }
                         else {
                           lt::call(__fns, "emitParam", {item});
+                        }
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("from"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("FROM")});
+                    lt::call(__fns, "pushW", {lt::string("FROM")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                        }
+                      }
+                      else {
+                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("join"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("JOIN")});
+                    lt::call(__fns, "pushW", {lt::string("JOIN")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                        }
+                      }
+                      else {
+                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      }
+                    }
+                    lt::call(__fns, "pushSql", {lt::string("ON")});
+                    lt::call(__fns, "pushW", {lt::string("ON")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), lt::string("chain")))) {
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("leftjoin"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("LEFT JOIN")});
+                    lt::call(__fns, "pushW", {lt::string("LEFT JOIN")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                        }
+                      }
+                      else {
+                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      }
+                    }
+                    lt::call(__fns, "pushSql", {lt::string("ON")});
+                    lt::call(__fns, "pushW", {lt::string("ON")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), lt::string("chain")))) {
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("rightjoin"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("RIGHT JOIN")});
+                    lt::call(__fns, "pushW", {lt::string("RIGHT JOIN")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                        }
+                      }
+                      else {
+                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      }
+                    }
+                    lt::call(__fns, "pushSql", {lt::string("ON")});
+                    lt::call(__fns, "pushW", {lt::string("ON")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), lt::string("chain")))) {
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("innerjoin"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("INNER JOIN")});
+                    lt::call(__fns, "pushW", {lt::string("INNER JOIN")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                        }
+                      }
+                      else {
+                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      }
+                    }
+                    lt::call(__fns, "pushSql", {lt::string("ON")});
+                    lt::call(__fns, "pushW", {lt::string("ON")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), lt::string("chain")))) {
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("fulljoin"))) {
+                    if (lt::value_equals(dialect, lt::string("mysql"))) {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: FULL JOIN is not supported by mysql")));
+                    }
+                    else {
+                      lt::call(__fns, "flushOrder", {});
+                      lt::call(__fns, "pushSql", {lt::string("FULL JOIN")});
+                      lt::call(__fns, "pushW", {lt::string("FULL JOIN")});
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                        lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                      }
+                      else {
+                        if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                          tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                          if (!lt::value_equals(tmpRef, lt::string(""))) {
+                            lt::call(__fns, "emitIdent", {tmpRef});
+                          }
+                          else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                            savedSql = sql;
+                            savedW = wsql;
+                            savedOrderSql = orderSql;
+                            savedOrderW = orderW;
+                            savedHasOrder = hasOrder;
+                            savedAlias = subAlias;
+                            savedWithFirst = withFirst;
+                            sql = lt::buf_new();
+                            wsql = lt::buf_new();
+                            orderSql = lt::string("");
+                            orderW = lt::string("");
+                            hasOrder = lt::boolean(false);
+                            subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                            subSql = lt::trim(lt::buf_str(sql));
+                            subW = lt::trim(lt::buf_str(wsql));
+                            subAliasText = subAlias;
+                            sql = savedSql;
+                            wsql = savedW;
+                            orderSql = savedOrderSql;
+                            orderW = savedOrderW;
+                            hasOrder = savedHasOrder;
+                            subAlias = savedAlias;
+                            withFirst = savedWithFirst;
+                            lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                            lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                            if (!lt::value_equals(subAliasText, lt::string(""))) {
+                              lt::call(__fns, "pushSql", {subAliasText});
+                              lt::call(__fns, "pushW", {subAliasText});
+                            }
+                          }
+                          else {
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                        }
+                      }
+                      lt::call(__fns, "pushSql", {lt::string("ON")});
+                      lt::call(__fns, "pushW", {lt::string("ON")});
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), lt::string("chain")))) {
+                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                      }
+                      else {
+                        throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("crossjoin"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("CROSS JOIN")});
+                    lt::call(__fns, "pushW", {lt::string("CROSS JOIN")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                        }
+                      }
+                      else {
+                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      }
+                    }
+                    lt::call(__fns, "pushSql", {lt::string("ON")});
+                    lt::call(__fns, "pushW", {lt::string("ON")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), lt::string("chain")))) {
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("where"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("WHERE")});
+                    lt::call(__fns, "pushW", {lt::string("WHERE")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("groupby"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("GROUP BY")});
+                    lt::call(__fns, "pushW", {lt::string("GROUP BY")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("object")))) {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
+                    }
+                    else {
+                      lt::Value firstItem = lt::boolean(true);
+                      for (lt::Value item : lt::array_items(lt::call(__fns, "itemsOf", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))}))) {
+                        if (lt::value_equals(firstItem, lt::boolean(false))) {
+                          sql = lt::buf_append(sql, lt::string(","));
+                          wsql = lt::buf_append(wsql, lt::string(","));
+                        }
+                        firstItem = lt::boolean(false);
+                        if (lt::truthy(lt::has(item, lt::string("chain")))) {
+                          tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(item, "chain"), "values")});
+                          if (!lt::value_equals(tmpRef, lt::string(""))) {
+                            lt::call(__fns, "emitIdent", {tmpRef});
+                          }
+                          else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("delete")))))) {
+                            savedSql = sql;
+                            savedW = wsql;
+                            savedOrderSql = orderSql;
+                            savedOrderW = orderW;
+                            savedHasOrder = hasOrder;
+                            savedAlias = subAlias;
+                            savedWithFirst = withFirst;
+                            sql = lt::buf_new();
+                            wsql = lt::buf_new();
+                            orderSql = lt::string("");
+                            orderW = lt::string("");
+                            hasOrder = lt::boolean(false);
+                            subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(0)});
+                            subSql = lt::trim(lt::buf_str(sql));
+                            subW = lt::trim(lt::buf_str(wsql));
+                            subAliasText = subAlias;
+                            sql = savedSql;
+                            wsql = savedW;
+                            orderSql = savedOrderSql;
+                            orderW = savedOrderW;
+                            hasOrder = savedHasOrder;
+                            subAlias = savedAlias;
+                            withFirst = savedWithFirst;
+                            lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                            lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                            if (!lt::value_equals(subAliasText, lt::string(""))) {
+                              lt::call(__fns, "pushSql", {subAliasText});
+                              lt::call(__fns, "pushW", {subAliasText});
+                            }
+                          }
+                          else {
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(1)});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "emitParam", {item});
+                        }
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("having"))) {
+                    lt::call(__fns, "flushOrder", {});
+                    lt::call(__fns, "pushSql", {lt::string("HAVING")});
+                    lt::call(__fns, "pushW", {lt::string("HAVING")});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(nameNorm, lt::string("returning"))) {
+                    if (lt::value_equals(dialect, lt::string("mysql"))) {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: RETURNING is not supported by mysql")));
+                    }
+                    else {
+                      lt::call(__fns, "flushOrder", {});
+                      lt::call(__fns, "pushSql", {lt::string("RETURNING")});
+                      lt::call(__fns, "pushW", {lt::string("RETURNING")});
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("object")))) {
+                        throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
+                      }
+                      else {
+                        lt::Value firstItem = lt::boolean(true);
+                        for (lt::Value item : lt::array_items(lt::call(__fns, "itemsOf", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))}))) {
+                          if (lt::value_equals(firstItem, lt::boolean(false))) {
+                            sql = lt::buf_append(sql, lt::string(","));
+                            wsql = lt::buf_append(wsql, lt::string(","));
+                          }
+                          firstItem = lt::boolean(false);
+                          if (lt::truthy(lt::has(item, lt::string("chain")))) {
+                            tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(item, "chain"), "values")});
+                            if (!lt::value_equals(tmpRef, lt::string(""))) {
+                              lt::call(__fns, "emitIdent", {tmpRef});
+                            }
+                            else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(item, "chain"), "values")}), lt::string("delete")))))) {
+                              savedSql = sql;
+                              savedW = wsql;
+                              savedOrderSql = orderSql;
+                              savedOrderW = orderW;
+                              savedHasOrder = hasOrder;
+                              savedAlias = subAlias;
+                              savedWithFirst = withFirst;
+                              sql = lt::buf_new();
+                              wsql = lt::buf_new();
+                              orderSql = lt::string("");
+                              orderW = lt::string("");
+                              hasOrder = lt::boolean(false);
+                              subAlias = lt::string("");
+                              withFirst = lt::boolean(true);
+                              lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(0)});
+                              subSql = lt::trim(lt::buf_str(sql));
+                              subW = lt::trim(lt::buf_str(wsql));
+                              subAliasText = subAlias;
+                              sql = savedSql;
+                              wsql = savedW;
+                              orderSql = savedOrderSql;
+                              orderW = savedOrderW;
+                              hasOrder = savedHasOrder;
+                              subAlias = savedAlias;
+                              withFirst = savedWithFirst;
+                              lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                              lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                              if (!lt::value_equals(subAliasText, lt::string(""))) {
+                                lt::call(__fns, "pushSql", {subAliasText});
+                                lt::call(__fns, "pushW", {subAliasText});
+                              }
+                            }
+                            else {
+                              lt::call(__fns, "renderNodes", {lt::get(lt::get(item, "chain"), "values"), lt::number(1)});
+                            }
+                          }
+                          else {
+                            lt::call(__fns, "emitParam", {item});
+                          }
                         }
                       }
                     }
@@ -1786,12 +1932,14 @@ public:
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = lt::buf_new();
                         wsql = lt::buf_new();
                         orderSql = lt::string("");
                         orderW = lt::string("");
                         hasOrder = lt::boolean(false);
                         subAlias = lt::string("");
+                        withFirst = lt::boolean(true);
                         lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                         subSql = lt::trim(lt::buf_str(sql));
                         subW = lt::trim(lt::buf_str(wsql));
@@ -1802,6 +1950,7 @@ public:
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                         lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                         if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -1810,7 +1959,7 @@ public:
                         }
                       }
                       else {
-                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                       }
                     }
                     else {
@@ -1833,12 +1982,14 @@ public:
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = lt::buf_new();
                         wsql = lt::buf_new();
                         orderSql = lt::string("");
                         orderW = lt::string("");
                         hasOrder = lt::boolean(false);
                         subAlias = lt::string("");
+                        withFirst = lt::boolean(true);
                         lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                         subSql = lt::trim(lt::buf_str(sql));
                         subW = lt::trim(lt::buf_str(wsql));
@@ -1849,6 +2000,7 @@ public:
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                         lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                         if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -1857,7 +2009,7 @@ public:
                         }
                       }
                       else {
-                        lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                       }
                     }
                     else {
@@ -1873,47 +2025,55 @@ public:
                   else if (lt::value_equals(nameNorm, lt::string("update"))) {
                     lt::call(__fns, "pushSql", {lt::string("UPDATE")});
                     lt::call(__fns, "pushW", {lt::string("UPDATE")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                         }
                       }
                       else {
                         lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
                       }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
                     }
                     lt::call(__fns, "pushSql", {lt::string("SET")});
                     lt::call(__fns, "pushW", {lt::string("SET")});
@@ -1940,12 +2100,14 @@ public:
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = lt::buf_new();
                           wsql = lt::buf_new();
                           orderSql = lt::string("");
                           orderW = lt::string("");
                           hasOrder = lt::boolean(false);
                           subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
                           lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(0)});
                           subSql = lt::trim(lt::buf_str(sql));
                           subW = lt::trim(lt::buf_str(wsql));
@@ -1956,6 +2118,7 @@ public:
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                           lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                           if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -1964,7 +2127,7 @@ public:
                           }
                         }
                         else {
-                          lt::call(__fns, "emitParam", {lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak)});
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(1)});
                         }
                       }
                       else {
@@ -1977,47 +2140,55 @@ public:
                     lt::call(__fns, "pushW", {lt::string("INSERT")});
                     lt::call(__fns, "pushSql", {lt::string("INTO")});
                     lt::call(__fns, "pushW", {lt::string("INTO")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                         }
                       }
                       else {
                         lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
                       }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
                     }
                     lt::call(__fns, "pushSql", {lt::string("(")});
                     lt::call(__fns, "pushW", {lt::string("(")});
@@ -2056,12 +2227,14 @@ public:
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = lt::buf_new();
                           wsql = lt::buf_new();
                           orderSql = lt::string("");
                           orderW = lt::string("");
                           hasOrder = lt::boolean(false);
                           subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
                           lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), vk), "chain"), "values"), lt::number(0)});
                           subSql = lt::trim(lt::buf_str(sql));
                           subW = lt::trim(lt::buf_str(wsql));
@@ -2072,6 +2245,7 @@ public:
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                           lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                           if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2080,7 +2254,7 @@ public:
                           }
                         }
                         else {
-                          lt::call(__fns, "emitParam", {lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), vk)});
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), vk), "chain"), "values"), lt::number(1)});
                         }
                       }
                       else {
@@ -2095,47 +2269,55 @@ public:
                     lt::call(__fns, "pushW", {lt::string("DELETE")});
                     lt::call(__fns, "pushSql", {lt::string("FROM")});
                     lt::call(__fns, "pushW", {lt::string("FROM")});
-                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
-                      tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
-                      if (!lt::value_equals(tmpRef, lt::string(""))) {
-                        lt::call(__fns, "emitIdent", {tmpRef});
-                      }
-                      else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
-                        savedSql = sql;
-                        savedW = wsql;
-                        savedOrderSql = orderSql;
-                        savedOrderW = orderW;
-                        savedHasOrder = hasOrder;
-                        savedAlias = subAlias;
-                        sql = lt::buf_new();
-                        wsql = lt::buf_new();
-                        orderSql = lt::string("");
-                        orderW = lt::string("");
-                        hasOrder = lt::boolean(false);
-                        subAlias = lt::string("");
-                        lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
-                        subSql = lt::trim(lt::buf_str(sql));
-                        subW = lt::trim(lt::buf_str(wsql));
-                        subAliasText = subAlias;
-                        sql = savedSql;
-                        wsql = savedW;
-                        orderSql = savedOrderSql;
-                        orderW = savedOrderW;
-                        hasOrder = savedHasOrder;
-                        subAlias = savedAlias;
-                        lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
-                        lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
-                        if (!lt::value_equals(subAliasText, lt::string(""))) {
-                          lt::call(__fns, "pushSql", {subAliasText});
-                          lt::call(__fns, "pushW", {subAliasText});
+                    if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("string")))) {
+                      lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
+                    }
+                    else {
+                      if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
+                        tmpRef = lt::call(__fns, "isRef", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")});
+                        if (!lt::value_equals(tmpRef, lt::string(""))) {
+                          lt::call(__fns, "emitIdent", {tmpRef});
+                        }
+                        else if ((lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("select")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("with"))) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("values")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("insert")) || (lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("update")) || lt::value_equals(lt::call(__fns, "firstKind", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values")}), lt::string("delete")))))) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = lt::buf_new();
+                          wsql = lt::buf_new();
+                          orderSql = lt::string("");
+                          orderW = lt::string("");
+                          hasOrder = lt::boolean(false);
+                          subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
+                          subSql = lt::trim(lt::buf_str(sql));
+                          subW = lt::trim(lt::buf_str(wsql));
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
+                          lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
+                          if (!lt::value_equals(subAliasText, lt::string(""))) {
+                            lt::call(__fns, "pushSql", {subAliasText});
+                            lt::call(__fns, "pushW", {subAliasText});
+                          }
+                        }
+                        else {
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                         }
                       }
                       else {
                         lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
                       }
-                    }
-                    else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
                     }
                   }
                   else if (lt::value_equals(nameNorm, lt::string("set"))) {
@@ -2164,12 +2346,14 @@ public:
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = lt::buf_new();
                           wsql = lt::buf_new();
                           orderSql = lt::string("");
                           orderW = lt::string("");
                           hasOrder = lt::boolean(false);
                           subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
                           lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(0)});
                           subSql = lt::trim(lt::buf_str(sql));
                           subW = lt::trim(lt::buf_str(wsql));
@@ -2180,6 +2364,7 @@ public:
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                           lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                           if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2188,7 +2373,7 @@ public:
                           }
                         }
                         else {
-                          lt::call(__fns, "emitParam", {lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "object"), "value"), ak)});
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(1)});
                         }
                       }
                       else {
@@ -2233,12 +2418,14 @@ public:
                               savedOrderW = orderW;
                               savedHasOrder = hasOrder;
                               savedAlias = subAlias;
+                              savedWithFirst = withFirst;
                               sql = lt::buf_new();
                               wsql = lt::buf_new();
                               orderSql = lt::string("");
                               orderW = lt::string("");
                               hasOrder = lt::boolean(false);
                               subAlias = lt::string("");
+                              withFirst = lt::boolean(true);
                               lt::call(__fns, "renderNodes", {lt::get(lt::get(ti, "chain"), "values"), lt::number(0)});
                               subSql = lt::trim(lt::buf_str(sql));
                               subW = lt::trim(lt::buf_str(wsql));
@@ -2249,6 +2436,7 @@ public:
                               orderW = savedOrderW;
                               hasOrder = savedHasOrder;
                               subAlias = savedAlias;
+                              withFirst = savedWithFirst;
                               lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                               lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                               if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2257,7 +2445,7 @@ public:
                               }
                             }
                             else {
-                              lt::call(__fns, "emitParam", {ti});
+                              lt::call(__fns, "renderNodes", {lt::get(lt::get(ti, "chain"), "values"), lt::number(1)});
                             }
                           }
                           else {
@@ -2294,12 +2482,14 @@ public:
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = lt::buf_new();
                             wsql = lt::buf_new();
                             orderSql = lt::string("");
                             orderW = lt::string("");
                             hasOrder = lt::boolean(false);
                             subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
                             lt::call(__fns, "renderNodes", {lt::get(lt::get(ti, "chain"), "values"), lt::number(0)});
                             subSql = lt::trim(lt::buf_str(sql));
                             subW = lt::trim(lt::buf_str(wsql));
@@ -2310,6 +2500,7 @@ public:
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                             lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                             if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2318,7 +2509,7 @@ public:
                             }
                           }
                           else {
-                            lt::call(__fns, "emitParam", {ti});
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(ti, "chain"), "values"), lt::number(1)});
                           }
                         }
                         else {
@@ -2379,12 +2570,14 @@ public:
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = lt::buf_new();
                             wsql = lt::buf_new();
                             orderSql = lt::string("");
                             orderW = lt::string("");
                             hasOrder = lt::boolean(false);
                             subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
                             lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(0)});
                             subSql = lt::trim(lt::buf_str(sql));
                             subW = lt::trim(lt::buf_str(wsql));
@@ -2395,6 +2588,7 @@ public:
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                             lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                             if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2403,7 +2597,7 @@ public:
                             }
                           }
                           else {
-                            lt::call(__fns, "emitParam", {lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak)});
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(1)});
                           }
                         }
                         else {
@@ -2447,12 +2641,14 @@ public:
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = lt::buf_new();
                             wsql = lt::buf_new();
                             orderSql = lt::string("");
                             orderW = lt::string("");
                             hasOrder = lt::boolean(false);
                             subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
                             lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(0)});
                             subSql = lt::trim(lt::buf_str(sql));
                             subW = lt::trim(lt::buf_str(wsql));
@@ -2463,6 +2659,7 @@ public:
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                             lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                             if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2471,7 +2668,7 @@ public:
                             }
                           }
                           else {
-                            lt::call(__fns, "emitParam", {lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak)});
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "object"), "value"), ak), "chain"), "values"), lt::number(1)});
                           }
                         }
                         else {
@@ -2510,12 +2707,12 @@ public:
                   first = lt::boolean(false);
                   if (lt::truthy(hasLeft)) {
                     base = left;
+                    lt::call(__fns, "pushSql", {base});
+                    lt::call(__fns, "pushW", {base});
                   }
                   else {
-                    base = lt::string("?");
+                    throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call(__fns, "pushSql", {base});
-                  lt::call(__fns, "pushW", {base});
                   lt::call(__fns, "pushSql", {op});
                   lt::call(__fns, "pushW", {op});
                   if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
@@ -2530,12 +2727,14 @@ public:
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = lt::buf_new();
                       wsql = lt::buf_new();
                       orderSql = lt::string("");
                       orderW = lt::string("");
                       hasOrder = lt::boolean(false);
                       subAlias = lt::string("");
+                      withFirst = lt::boolean(true);
                       lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                       subSql = lt::trim(lt::buf_str(sql));
                       subW = lt::trim(lt::buf_str(wsql));
@@ -2546,6 +2745,7 @@ public:
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                       lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                       if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2554,7 +2754,7 @@ public:
                       }
                     }
                     else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                     }
                   }
                   else {
@@ -2582,12 +2782,14 @@ public:
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = lt::buf_new();
                       wsql = lt::buf_new();
                       orderSql = lt::string("");
                       orderW = lt::string("");
                       hasOrder = lt::boolean(false);
                       subAlias = lt::string("");
+                      withFirst = lt::boolean(true);
                       lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                       subSql = lt::trim(lt::buf_str(sql));
                       subW = lt::trim(lt::buf_str(wsql));
@@ -2598,6 +2800,7 @@ public:
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                       lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                       if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2606,7 +2809,7 @@ public:
                       }
                     }
                     else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                     }
                   }
                   else {
@@ -2624,12 +2827,12 @@ public:
                       first = lt::boolean(false);
                       if (lt::truthy(hasLeft)) {
                         base = left;
+                        lt::call(__fns, "pushSql", {base});
+                        lt::call(__fns, "pushW", {base});
                       }
                       else {
-                        base = lt::string("?");
+                        throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                       }
-                      lt::call(__fns, "pushSql", {base});
-                      lt::call(__fns, "pushW", {base});
                       lt::call(__fns, "pushSql", {lt::string("IN")});
                       lt::call(__fns, "pushW", {lt::string("IN")});
                       savedSql = sql;
@@ -2638,12 +2841,14 @@ public:
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = lt::buf_new();
                       wsql = lt::buf_new();
                       orderSql = lt::string("");
                       orderW = lt::string("");
                       hasOrder = lt::boolean(false);
                       subAlias = lt::string("");
+                      withFirst = lt::boolean(true);
                       lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                       subSql = lt::trim(lt::buf_str(sql));
                       subW = lt::trim(lt::buf_str(wsql));
@@ -2654,6 +2859,7 @@ public:
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                       lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                       if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2669,12 +2875,12 @@ public:
                       first = lt::boolean(false);
                       if (lt::truthy(hasLeft)) {
                         base = left;
+                        lt::call(__fns, "pushSql", {base});
+                        lt::call(__fns, "pushW", {base});
                       }
                       else {
-                        base = lt::string("?");
+                        throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                       }
-                      lt::call(__fns, "pushSql", {base});
-                      lt::call(__fns, "pushW", {base});
                       lt::call(__fns, "pushSql", {lt::string("IN (")});
                       lt::call(__fns, "pushW", {lt::string("IN (")});
                       lt::Value inFirst = lt::boolean(true);
@@ -2696,12 +2902,14 @@ public:
                             savedOrderW = orderW;
                             savedHasOrder = hasOrder;
                             savedAlias = subAlias;
+                            savedWithFirst = withFirst;
                             sql = lt::buf_new();
                             wsql = lt::buf_new();
                             orderSql = lt::string("");
                             orderW = lt::string("");
                             hasOrder = lt::boolean(false);
                             subAlias = lt::string("");
+                            withFirst = lt::boolean(true);
                             lt::call(__fns, "renderNodes", {lt::get(lt::get(iv, "chain"), "values"), lt::number(0)});
                             subSql = lt::trim(lt::buf_str(sql));
                             subW = lt::trim(lt::buf_str(wsql));
@@ -2712,6 +2920,7 @@ public:
                             orderW = savedOrderW;
                             hasOrder = savedHasOrder;
                             subAlias = savedAlias;
+                            withFirst = savedWithFirst;
                             lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                             lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                             if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2720,7 +2929,7 @@ public:
                             }
                           }
                           else {
-                            lt::call(__fns, "emitParam", {iv});
+                            lt::call(__fns, "renderNodes", {lt::get(lt::get(iv, "chain"), "values"), lt::number(1)});
                           }
                         }
                         else {
@@ -2739,12 +2948,12 @@ public:
                     first = lt::boolean(false);
                     if (lt::truthy(hasLeft)) {
                       base = left;
+                      lt::call(__fns, "pushSql", {base});
+                      lt::call(__fns, "pushW", {base});
                     }
                     else {
-                      base = lt::string("?");
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                     }
-                    lt::call(__fns, "pushSql", {base});
-                    lt::call(__fns, "pushW", {base});
                     lt::call(__fns, "pushSql", {lt::string("IN (")});
                     lt::call(__fns, "pushW", {lt::string("IN (")});
                     lt::Value inFirst = lt::boolean(true);
@@ -2766,12 +2975,14 @@ public:
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = lt::buf_new();
                           wsql = lt::buf_new();
                           orderSql = lt::string("");
                           orderW = lt::string("");
                           hasOrder = lt::boolean(false);
                           subAlias = lt::string("");
+                          withFirst = lt::boolean(true);
                           lt::call(__fns, "renderNodes", {lt::get(lt::get(iv, "chain"), "values"), lt::number(0)});
                           subSql = lt::trim(lt::buf_str(sql));
                           subW = lt::trim(lt::buf_str(wsql));
@@ -2782,6 +2993,7 @@ public:
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                           lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                           if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2790,7 +3002,7 @@ public:
                           }
                         }
                         else {
-                          lt::call(__fns, "emitParam", {iv});
+                          lt::call(__fns, "renderNodes", {lt::get(lt::get(iv, "chain"), "values"), lt::number(1)});
                         }
                       }
                       else {
@@ -2810,12 +3022,12 @@ public:
                   first = lt::boolean(false);
                   if (lt::truthy(hasLeft)) {
                     base = left;
+                    lt::call(__fns, "pushSql", {base});
+                    lt::call(__fns, "pushW", {base});
                   }
                   else {
-                    base = lt::string("?");
+                    throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call(__fns, "pushSql", {base});
-                  lt::call(__fns, "pushW", {base});
                   lt::call(__fns, "pushSql", {lt::string("BETWEEN")});
                   lt::call(__fns, "pushW", {lt::string("BETWEEN")});
                   if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), lt::string("chain")))) {
@@ -2830,12 +3042,14 @@ public:
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = lt::buf_new();
                       wsql = lt::buf_new();
                       orderSql = lt::string("");
                       orderW = lt::string("");
                       hasOrder = lt::boolean(false);
                       subAlias = lt::string("");
+                      withFirst = lt::boolean(true);
                       lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                       subSql = lt::trim(lt::buf_str(sql));
                       subW = lt::trim(lt::buf_str(wsql));
@@ -2846,6 +3060,7 @@ public:
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                       lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                       if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2854,7 +3069,7 @@ public:
                       }
                     }
                     else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))});
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                     }
                   }
                   else {
@@ -2874,12 +3089,14 @@ public:
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = lt::buf_new();
                       wsql = lt::buf_new();
                       orderSql = lt::string("");
                       orderW = lt::string("");
                       hasOrder = lt::boolean(false);
                       subAlias = lt::string("");
+                      withFirst = lt::boolean(true);
                       lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                       subSql = lt::trim(lt::buf_str(sql));
                       subW = lt::trim(lt::buf_str(wsql));
@@ -2890,6 +3107,7 @@ public:
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                       lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                       if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -2898,7 +3116,7 @@ public:
                       }
                     }
                     else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument"))});
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                     }
                   }
                   else {
@@ -2914,12 +3132,12 @@ public:
                   first = lt::boolean(false);
                   if (lt::truthy(hasLeft)) {
                     base = left;
+                    lt::call(__fns, "pushSql", {base});
+                    lt::call(__fns, "pushW", {base});
                   }
                   else {
-                    base = lt::string("?");
+                    throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call(__fns, "pushSql", {base});
-                  lt::call(__fns, "pushW", {base});
                   lt::call(__fns, "pushSql", {lt::string("IS NULL")});
                   lt::call(__fns, "pushW", {lt::string("IS NULL")});
                   hasLeft = lt::boolean(false);
@@ -2932,12 +3150,12 @@ public:
                   first = lt::boolean(false);
                   if (lt::truthy(hasLeft)) {
                     base = left;
+                    lt::call(__fns, "pushSql", {base});
+                    lt::call(__fns, "pushW", {base});
                   }
                   else {
-                    base = lt::string("?");
+                    throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call(__fns, "pushSql", {base});
-                  lt::call(__fns, "pushW", {base});
                   lt::call(__fns, "pushSql", {lt::string("IS NOT NULL")});
                   lt::call(__fns, "pushW", {lt::string("IS NOT NULL")});
                   hasLeft = lt::boolean(false);
@@ -2984,13 +3202,15 @@ public:
                 }
                 else if (lt::value_equals(pn, lt::string("as"))) {
                   if (lt::truthy(hasLeft)) {
-                    base = left;
+                    if (lt::truthy(hasLeft)) {
+                      base = left;
+                      lt::call(__fns, "pushSql", {base});
+                      lt::call(__fns, "pushW", {base});
+                    }
+                    else {
+                      throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
+                    }
                   }
-                  else {
-                    base = lt::string("?");
-                  }
-                  lt::call(__fns, "pushSql", {base});
-                  lt::call(__fns, "pushW", {base});
                   lt::call(__fns, "pushSql", {lt::string("AS")});
                   lt::call(__fns, "pushW", {lt::string("AS")});
                   lt::call(__fns, "emitIdent", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
@@ -3004,12 +3224,12 @@ public:
                   first = lt::boolean(false);
                   if (lt::truthy(hasLeft)) {
                     base = left;
+                    lt::call(__fns, "pushSql", {base});
+                    lt::call(__fns, "pushW", {base});
                   }
                   else {
-                    base = lt::string("?");
+                    throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call(__fns, "pushSql", {base});
-                  lt::call(__fns, "pushW", {base});
                   lt::call(__fns, "pushSql", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
                   lt::call(__fns, "pushW", {lt::call(__fns, "asString", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(0)), lt::string("argument"))})});
                   if (lt::truthy(lt::has(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), lt::string("chain")))) {
@@ -3024,12 +3244,14 @@ public:
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = lt::buf_new();
                       wsql = lt::buf_new();
                       orderSql = lt::string("");
                       orderW = lt::string("");
                       hasOrder = lt::boolean(false);
                       subAlias = lt::string("");
+                      withFirst = lt::boolean(true);
                       lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(0)});
                       subSql = lt::trim(lt::buf_str(sql));
                       subW = lt::trim(lt::buf_str(wsql));
@@ -3040,6 +3262,7 @@ public:
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       lt::call(__fns, "pushSql", {lt::str_concat(lt::string("("), lt::str_concat(subSql, lt::string(")")))});
                       lt::call(__fns, "pushW", {lt::str_concat(lt::string("("), lt::str_concat(subW, lt::string(")")))});
                       if (!lt::value_equals(subAliasText, lt::string(""))) {
@@ -3048,7 +3271,7 @@ public:
                       }
                     }
                     else {
-                      lt::call(__fns, "emitParam", {lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument"))});
+                      lt::call(__fns, "renderNodes", {lt::get(lt::get(lt::get(lt::index(lt::get(lt::get(node, "functionCall"), "arguments"), lt::number(1)), lt::string("argument")), "chain"), "values"), lt::number(1)});
                     }
                   }
                   else {

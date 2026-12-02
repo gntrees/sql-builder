@@ -935,7 +935,11 @@ class SqlBuilder(object):
                       dir = " DESC"
                   elif (onn == "col") or (onn == "table"):
                       ordName = asString(lt.get(lt.get(lt.get(lt.get(on, "functionCall"), "arguments"), 0), "argument"))
-          if ordName != "":
+          elif lt.truthy(lt.has(item, "string")):
+              ordName = asString(item)
+          if ordName == "":
+              raise Exception(lt.to_string("sql-builder parse: order by item is not supported; use col(...) or a string"))
+          else:
               tmp = identStr(ordName)
               orderSql = (orderSql + (tmp + dir))
               orderW = (orderW + (tmp + dir))
@@ -952,7 +956,7 @@ class SqlBuilder(object):
           return None
         def flushOrder():
           nonlocal dialect, quote, sql, wsql, params, orderSql, orderW, hasOrder, tmp, tmp2, tmpRef, subAlias, withFirst, normName, pushSql, pushW, asString, identStr, literalOf, opOf, itemsOf, isRef, emitParam, emitIdent, emitRaw, conflictTarget, firstKind, emitOrderItem, emitOrderList, flushOrder
-          if lt.truthy(hasOrder):
+          if lt.truthy(hasOrder) and (orderSql != ""):
               pushSql("ORDER")
               pushSql("BY")
               pushW("ORDER")
@@ -966,8 +970,9 @@ class SqlBuilder(object):
               hasOrder = False
           return None
         for dialectNode in lt.get(lt.get(lt.get(lt.get(root, "schema"), "chain"), "chain"), "values"):
-            if normName(lt.get(lt.get(dialectNode, "functionCall"), "name")) == "setdialect":
-                dialect = lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(dialectNode, "functionCall"), "arguments"), 0), "argument"), "string"), "value")
+            if lt.truthy(lt.has(dialectNode, "functionCall")):
+                if normName(lt.get(lt.get(dialectNode, "functionCall"), "name")) == "setdialect":
+                    dialect = lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(dialectNode, "functionCall"), "arguments"), 0), "argument"), "string"), "value")
         if dialect == "":
             raise Exception(lt.to_string("sql-builder parse: setDialect(...) must be called before parse()"))
         elif (dialect != "postgres") and (dialect != "mysql"):
@@ -984,6 +989,7 @@ class SqlBuilder(object):
           savedOrderW = ""
           savedHasOrder = False
           savedAlias = ""
+          savedWithFirst = True
           subSql = ""
           subW = ""
           subAliasText = ""
@@ -1003,39 +1009,50 @@ class SqlBuilder(object):
                               tmp = nameNorm.upper()
                               orderSql = (orderSql + (" " + tmp))
                               orderW = (orderW + (" " + tmp))
+                      elif lt.truthy(lt.has(node, "copy")):
+                          raise Exception(lt.to_string("sql-builder parse: copy(...) is not supported; pass the builder directly"))
                       else:
                           if nameNorm == "with":
-                              savedSql = sql
-                              savedW = wsql
-                              savedOrderSql = orderSql
-                              savedOrderW = orderW
-                              savedHasOrder = hasOrder
-                              sql = []
-                              wsql = []
-                              orderSql = ""
-                              orderW = ""
-                              hasOrder = False
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                              subSql = lt.buf_str(sql).strip()
-                              subW = lt.buf_str(wsql).strip()
-                              sql = savedSql
-                              wsql = savedW
-                              orderSql = savedOrderSql
-                              orderW = savedOrderW
-                              hasOrder = savedHasOrder
-                              if withFirst == False:
-                                  sql = (sql + [","])
-                                  wsql = (wsql + [","])
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                  savedSql = sql
+                                  savedW = wsql
+                                  savedOrderSql = orderSql
+                                  savedOrderW = orderW
+                                  savedHasOrder = hasOrder
+                                  savedAlias = subAlias
+                                  savedWithFirst = withFirst
+                                  sql = []
+                                  wsql = []
+                                  orderSql = ""
+                                  orderW = ""
+                                  hasOrder = False
+                                  subAlias = ""
+                                  withFirst = True
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                  subSql = lt.buf_str(sql).strip()
+                                  subW = lt.buf_str(wsql).strip()
+                                  sql = savedSql
+                                  wsql = savedW
+                                  orderSql = savedOrderSql
+                                  orderW = savedOrderW
+                                  hasOrder = savedHasOrder
+                                  subAlias = savedAlias
+                                  withFirst = savedWithFirst
+                                  if withFirst == False:
+                                      sql = (sql + [","])
+                                      wsql = (wsql + [","])
+                                  else:
+                                      withFirst = False
+                                      pushSql("WITH")
+                                      pushW("WITH")
+                                  pushSql(identStr(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))))
+                                  pushW(identStr(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))))
+                                  pushSql("AS")
+                                  pushW("AS")
+                                  pushSql(("(" + (subSql + ")")))
+                                  pushW(("(" + (subW + ")")))
                               else:
-                                  withFirst = False
-                                  pushSql("WITH")
-                                  pushW("WITH")
-                              pushSql(identStr(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))))
-                              pushW(identStr(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))))
-                              pushSql("AS")
-                              pushW("AS")
-                              pushSql(("(" + (subSql + ")")))
-                              pushW(("(" + (subW + ")")))
+                                  raise Exception(lt.to_string("sql-builder parse: with() requires a builder statement"))
                           elif nameNorm == "transaction":
                               pushSql("BEGIN")
                               pushW("BEGIN")
@@ -1064,12 +1081,14 @@ class SqlBuilder(object):
                                               savedOrderW = orderW
                                               savedHasOrder = hasOrder
                                               savedAlias = subAlias
+                                              savedWithFirst = withFirst
                                               sql = []
                                               wsql = []
                                               orderSql = ""
                                               orderW = ""
                                               hasOrder = False
                                               subAlias = ""
+                                              withFirst = True
                                               renderNodes(lt.get(lt.get(txnItem, "chain"), "values"), 0)
                                               subSql = lt.buf_str(sql).strip()
                                               subW = lt.buf_str(wsql).strip()
@@ -1080,13 +1099,14 @@ class SqlBuilder(object):
                                               orderW = savedOrderW
                                               hasOrder = savedHasOrder
                                               subAlias = savedAlias
+                                              withFirst = savedWithFirst
                                               pushSql(("(" + (subSql + ")")))
                                               pushW(("(" + (subW + ")")))
                                               if subAliasText != "":
                                                   pushSql(subAliasText)
                                                   pushW(subAliasText)
                                           else:
-                                              emitParam(txnItem)
+                                              renderNodes(lt.get(lt.get(txnItem, "chain"), "values"), 1)
                                       else:
                                           emitParam(txnItem)
                               if txnFirst == False:
@@ -1098,412 +1118,9 @@ class SqlBuilder(object):
                               flushOrder()
                               pushSql("SELECT")
                               pushW("SELECT")
-                              firstItem = True
-                              for item in itemsOf(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")):
-                                  if firstItem == False:
-                                      sql = (sql + [","])
-                                      wsql = (wsql + [","])
-                                  firstItem = False
-                                  if lt.truthy(lt.has(item, "chain")):
-                                      tmpRef = isRef(lt.get(lt.get(item, "chain"), "values"))
-                                      if tmpRef != "":
-                                          emitIdent(tmpRef)
-                                      elif ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "delete")))):
-                                          savedSql = sql
-                                          savedW = wsql
-                                          savedOrderSql = orderSql
-                                          savedOrderW = orderW
-                                          savedHasOrder = hasOrder
-                                          savedAlias = subAlias
-                                          sql = []
-                                          wsql = []
-                                          orderSql = ""
-                                          orderW = ""
-                                          hasOrder = False
-                                          subAlias = ""
-                                          renderNodes(lt.get(lt.get(item, "chain"), "values"), 0)
-                                          subSql = lt.buf_str(sql).strip()
-                                          subW = lt.buf_str(wsql).strip()
-                                          subAliasText = subAlias
-                                          sql = savedSql
-                                          wsql = savedW
-                                          orderSql = savedOrderSql
-                                          orderW = savedOrderW
-                                          hasOrder = savedHasOrder
-                                          subAlias = savedAlias
-                                          pushSql(("(" + (subSql + ")")))
-                                          pushW(("(" + (subW + ")")))
-                                          if subAliasText != "":
-                                              pushSql(subAliasText)
-                                              pushW(subAliasText)
-                                      else:
-                                          renderNodes(lt.get(lt.get(item, "chain"), "values"), 1)
-                                  else:
-                                      emitParam(item)
-                          elif nameNorm == "from":
-                              flushOrder()
-                              pushSql("FROM")
-                              pushW("FROM")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
-                                  else:
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "object")):
+                                  raise Exception(lt.to_string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)"))
                               else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                          elif nameNorm == "join":
-                              flushOrder()
-                              pushSql("JOIN")
-                              pushW("JOIN")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
-                                  else:
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              pushSql("ON")
-                              pushW("ON")
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "leftjoin":
-                              flushOrder()
-                              pushSql("LEFT JOIN")
-                              pushW("LEFT JOIN")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
-                                  else:
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              pushSql("ON")
-                              pushW("ON")
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "rightjoin":
-                              flushOrder()
-                              pushSql("RIGHT JOIN")
-                              pushW("RIGHT JOIN")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
-                                  else:
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              pushSql("ON")
-                              pushW("ON")
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "innerjoin":
-                              flushOrder()
-                              pushSql("INNER JOIN")
-                              pushW("INNER JOIN")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
-                                  else:
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              pushSql("ON")
-                              pushW("ON")
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "fulljoin":
-                              if dialect == "mysql":
-                                  raise Exception(lt.to_string("sql-builder parse: FULL JOIN is not supported by mysql"))
-                              else:
-                                  flushOrder()
-                                  pushSql("FULL JOIN")
-                                  pushW("FULL JOIN")
-                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                      if tmpRef != "":
-                                          emitIdent(tmpRef)
-                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                          savedSql = sql
-                                          savedW = wsql
-                                          savedOrderSql = orderSql
-                                          savedOrderW = orderW
-                                          savedHasOrder = hasOrder
-                                          savedAlias = subAlias
-                                          sql = []
-                                          wsql = []
-                                          orderSql = ""
-                                          orderW = ""
-                                          hasOrder = False
-                                          subAlias = ""
-                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                          subSql = lt.buf_str(sql).strip()
-                                          subW = lt.buf_str(wsql).strip()
-                                          subAliasText = subAlias
-                                          sql = savedSql
-                                          wsql = savedW
-                                          orderSql = savedOrderSql
-                                          orderW = savedOrderW
-                                          hasOrder = savedHasOrder
-                                          subAlias = savedAlias
-                                          pushSql(("(" + (subSql + ")")))
-                                          pushW(("(" + (subW + ")")))
-                                          if subAliasText != "":
-                                              pushSql(subAliasText)
-                                              pushW(subAliasText)
-                                      else:
-                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                                  else:
-                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                                  pushSql("ON")
-                                  pushW("ON")
-                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "crossjoin":
-                              flushOrder()
-                              pushSql("CROSS JOIN")
-                              pushW("CROSS JOIN")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
-                                  else:
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              pushSql("ON")
-                              pushW("ON")
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "where":
-                              flushOrder()
-                              pushSql("WHERE")
-                              pushW("WHERE")
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "groupby":
-                              flushOrder()
-                              pushSql("GROUP BY")
-                              pushW("GROUP BY")
-                              firstItem = True
-                              for item in itemsOf(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")):
-                                  if firstItem == False:
-                                      sql = (sql + [","])
-                                      wsql = (wsql + [","])
-                                  firstItem = False
-                                  if lt.truthy(lt.has(item, "chain")):
-                                      tmpRef = isRef(lt.get(lt.get(item, "chain"), "values"))
-                                      if tmpRef != "":
-                                          emitIdent(tmpRef)
-                                      elif ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "delete")))):
-                                          savedSql = sql
-                                          savedW = wsql
-                                          savedOrderSql = orderSql
-                                          savedOrderW = orderW
-                                          savedHasOrder = hasOrder
-                                          savedAlias = subAlias
-                                          sql = []
-                                          wsql = []
-                                          orderSql = ""
-                                          orderW = ""
-                                          hasOrder = False
-                                          subAlias = ""
-                                          renderNodes(lt.get(lt.get(item, "chain"), "values"), 0)
-                                          subSql = lt.buf_str(sql).strip()
-                                          subW = lt.buf_str(wsql).strip()
-                                          subAliasText = subAlias
-                                          sql = savedSql
-                                          wsql = savedW
-                                          orderSql = savedOrderSql
-                                          orderW = savedOrderW
-                                          hasOrder = savedHasOrder
-                                          subAlias = savedAlias
-                                          pushSql(("(" + (subSql + ")")))
-                                          pushW(("(" + (subW + ")")))
-                                          if subAliasText != "":
-                                              pushSql(subAliasText)
-                                              pushW(subAliasText)
-                                      else:
-                                          renderNodes(lt.get(lt.get(item, "chain"), "values"), 1)
-                                  else:
-                                      emitParam(item)
-                          elif nameNorm == "having":
-                              flushOrder()
-                              pushSql("HAVING")
-                              pushW("HAVING")
-                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
-                          elif nameNorm == "returning":
-                              if dialect == "mysql":
-                                  raise Exception(lt.to_string("sql-builder parse: RETURNING is not supported by mysql"))
-                              else:
-                                  flushOrder()
-                                  pushSql("RETURNING")
-                                  pushW("RETURNING")
                                   firstItem = True
                                   for item in itemsOf(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")):
                                       if firstItem == False:
@@ -1521,12 +1138,14 @@ class SqlBuilder(object):
                                               savedOrderW = orderW
                                               savedHasOrder = hasOrder
                                               savedAlias = subAlias
+                                              savedWithFirst = withFirst
                                               sql = []
                                               wsql = []
                                               orderSql = ""
                                               orderW = ""
                                               hasOrder = False
                                               subAlias = ""
+                                              withFirst = True
                                               renderNodes(lt.get(lt.get(item, "chain"), "values"), 0)
                                               subSql = lt.buf_str(sql).strip()
                                               subW = lt.buf_str(wsql).strip()
@@ -1537,6 +1156,7 @@ class SqlBuilder(object):
                                               orderW = savedOrderW
                                               hasOrder = savedHasOrder
                                               subAlias = savedAlias
+                                              withFirst = savedWithFirst
                                               pushSql(("(" + (subSql + ")")))
                                               pushW(("(" + (subW + ")")))
                                               if subAliasText != "":
@@ -1546,6 +1166,490 @@ class SqlBuilder(object):
                                               renderNodes(lt.get(lt.get(item, "chain"), "values"), 1)
                                       else:
                                           emitParam(item)
+                          elif nameNorm == "from":
+                              flushOrder()
+                              pushSql("FROM")
+                              pushW("FROM")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                                  else:
+                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                          elif nameNorm == "join":
+                              flushOrder()
+                              pushSql("JOIN")
+                              pushW("JOIN")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                                  else:
+                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                              pushSql("ON")
+                              pushW("ON")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain")):
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "leftjoin":
+                              flushOrder()
+                              pushSql("LEFT JOIN")
+                              pushW("LEFT JOIN")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                                  else:
+                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                              pushSql("ON")
+                              pushW("ON")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain")):
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "rightjoin":
+                              flushOrder()
+                              pushSql("RIGHT JOIN")
+                              pushW("RIGHT JOIN")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                                  else:
+                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                              pushSql("ON")
+                              pushW("ON")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain")):
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "innerjoin":
+                              flushOrder()
+                              pushSql("INNER JOIN")
+                              pushW("INNER JOIN")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                                  else:
+                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                              pushSql("ON")
+                              pushW("ON")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain")):
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "fulljoin":
+                              if dialect == "mysql":
+                                  raise Exception(lt.to_string("sql-builder parse: FULL JOIN is not supported by mysql"))
+                              else:
+                                  flushOrder()
+                                  pushSql("FULL JOIN")
+                                  pushW("FULL JOIN")
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                      emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                                  else:
+                                      if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                          tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                          if tmpRef != "":
+                                              emitIdent(tmpRef)
+                                          elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                              savedSql = sql
+                                              savedW = wsql
+                                              savedOrderSql = orderSql
+                                              savedOrderW = orderW
+                                              savedHasOrder = hasOrder
+                                              savedAlias = subAlias
+                                              savedWithFirst = withFirst
+                                              sql = []
+                                              wsql = []
+                                              orderSql = ""
+                                              orderW = ""
+                                              hasOrder = False
+                                              subAlias = ""
+                                              withFirst = True
+                                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                              subSql = lt.buf_str(sql).strip()
+                                              subW = lt.buf_str(wsql).strip()
+                                              subAliasText = subAlias
+                                              sql = savedSql
+                                              wsql = savedW
+                                              orderSql = savedOrderSql
+                                              orderW = savedOrderW
+                                              hasOrder = savedHasOrder
+                                              subAlias = savedAlias
+                                              withFirst = savedWithFirst
+                                              pushSql(("(" + (subSql + ")")))
+                                              pushW(("(" + (subW + ")")))
+                                              if subAliasText != "":
+                                                  pushSql(subAliasText)
+                                                  pushW(subAliasText)
+                                          else:
+                                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                                      else:
+                                          emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                                  pushSql("ON")
+                                  pushW("ON")
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain")):
+                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
+                                  else:
+                                      raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "crossjoin":
+                              flushOrder()
+                              pushSql("CROSS JOIN")
+                              pushW("CROSS JOIN")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                                  else:
+                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                              pushSql("ON")
+                              pushW("ON")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain")):
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "where":
+                              flushOrder()
+                              pushSql("WHERE")
+                              pushW("WHERE")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "groupby":
+                              flushOrder()
+                              pushSql("GROUP BY")
+                              pushW("GROUP BY")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "object")):
+                                  raise Exception(lt.to_string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)"))
+                              else:
+                                  firstItem = True
+                                  for item in itemsOf(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")):
+                                      if firstItem == False:
+                                          sql = (sql + [","])
+                                          wsql = (wsql + [","])
+                                      firstItem = False
+                                      if lt.truthy(lt.has(item, "chain")):
+                                          tmpRef = isRef(lt.get(lt.get(item, "chain"), "values"))
+                                          if tmpRef != "":
+                                              emitIdent(tmpRef)
+                                          elif ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "delete")))):
+                                              savedSql = sql
+                                              savedW = wsql
+                                              savedOrderSql = orderSql
+                                              savedOrderW = orderW
+                                              savedHasOrder = hasOrder
+                                              savedAlias = subAlias
+                                              savedWithFirst = withFirst
+                                              sql = []
+                                              wsql = []
+                                              orderSql = ""
+                                              orderW = ""
+                                              hasOrder = False
+                                              subAlias = ""
+                                              withFirst = True
+                                              renderNodes(lt.get(lt.get(item, "chain"), "values"), 0)
+                                              subSql = lt.buf_str(sql).strip()
+                                              subW = lt.buf_str(wsql).strip()
+                                              subAliasText = subAlias
+                                              sql = savedSql
+                                              wsql = savedW
+                                              orderSql = savedOrderSql
+                                              orderW = savedOrderW
+                                              hasOrder = savedHasOrder
+                                              subAlias = savedAlias
+                                              withFirst = savedWithFirst
+                                              pushSql(("(" + (subSql + ")")))
+                                              pushW(("(" + (subW + ")")))
+                                              if subAliasText != "":
+                                                  pushSql(subAliasText)
+                                                  pushW(subAliasText)
+                                          else:
+                                              renderNodes(lt.get(lt.get(item, "chain"), "values"), 1)
+                                      else:
+                                          emitParam(item)
+                          elif nameNorm == "having":
+                              flushOrder()
+                              pushSql("HAVING")
+                              pushW("HAVING")
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: where/having/join on requires a builder expression"))
+                          elif nameNorm == "returning":
+                              if dialect == "mysql":
+                                  raise Exception(lt.to_string("sql-builder parse: RETURNING is not supported by mysql"))
+                              else:
+                                  flushOrder()
+                                  pushSql("RETURNING")
+                                  pushW("RETURNING")
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "object")):
+                                      raise Exception(lt.to_string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)"))
+                                  else:
+                                      firstItem = True
+                                      for item in itemsOf(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")):
+                                          if firstItem == False:
+                                              sql = (sql + [","])
+                                              wsql = (wsql + [","])
+                                          firstItem = False
+                                          if lt.truthy(lt.has(item, "chain")):
+                                              tmpRef = isRef(lt.get(lt.get(item, "chain"), "values"))
+                                              if tmpRef != "":
+                                                  emitIdent(tmpRef)
+                                              elif ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(item, "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(item, "chain"), "values")) == "delete")))):
+                                                  savedSql = sql
+                                                  savedW = wsql
+                                                  savedOrderSql = orderSql
+                                                  savedOrderW = orderW
+                                                  savedHasOrder = hasOrder
+                                                  savedAlias = subAlias
+                                                  savedWithFirst = withFirst
+                                                  sql = []
+                                                  wsql = []
+                                                  orderSql = ""
+                                                  orderW = ""
+                                                  hasOrder = False
+                                                  subAlias = ""
+                                                  withFirst = True
+                                                  renderNodes(lt.get(lt.get(item, "chain"), "values"), 0)
+                                                  subSql = lt.buf_str(sql).strip()
+                                                  subW = lt.buf_str(wsql).strip()
+                                                  subAliasText = subAlias
+                                                  sql = savedSql
+                                                  wsql = savedW
+                                                  orderSql = savedOrderSql
+                                                  orderW = savedOrderW
+                                                  hasOrder = savedHasOrder
+                                                  subAlias = savedAlias
+                                                  withFirst = savedWithFirst
+                                                  pushSql(("(" + (subSql + ")")))
+                                                  pushW(("(" + (subW + ")")))
+                                                  if subAliasText != "":
+                                                      pushSql(subAliasText)
+                                                      pushW(subAliasText)
+                                              else:
+                                                  renderNodes(lt.get(lt.get(item, "chain"), "values"), 1)
+                                          else:
+                                              emitParam(item)
                           elif nameNorm == "orderby":
                               hasOrder = True
                               orderSql = ""
@@ -1566,12 +1670,14 @@ class SqlBuilder(object):
                                       savedOrderW = orderW
                                       savedHasOrder = hasOrder
                                       savedAlias = subAlias
+                                      savedWithFirst = withFirst
                                       sql = []
                                       wsql = []
                                       orderSql = ""
                                       orderW = ""
                                       hasOrder = False
                                       subAlias = ""
+                                      withFirst = True
                                       renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
                                       subSql = lt.buf_str(sql).strip()
                                       subW = lt.buf_str(wsql).strip()
@@ -1582,13 +1688,14 @@ class SqlBuilder(object):
                                       orderW = savedOrderW
                                       hasOrder = savedHasOrder
                                       subAlias = savedAlias
+                                      withFirst = savedWithFirst
                                       pushSql(("(" + (subSql + ")")))
                                       pushW(("(" + (subW + ")")))
                                       if subAliasText != "":
                                           pushSql(subAliasText)
                                           pushW(subAliasText)
                                   else:
-                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                               else:
                                   emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                           elif nameNorm == "offset":
@@ -1606,12 +1713,14 @@ class SqlBuilder(object):
                                       savedOrderW = orderW
                                       savedHasOrder = hasOrder
                                       savedAlias = subAlias
+                                      savedWithFirst = withFirst
                                       sql = []
                                       wsql = []
                                       orderSql = ""
                                       orderW = ""
                                       hasOrder = False
                                       subAlias = ""
+                                      withFirst = True
                                       renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
                                       subSql = lt.buf_str(sql).strip()
                                       subW = lt.buf_str(wsql).strip()
@@ -1622,13 +1731,14 @@ class SqlBuilder(object):
                                       orderW = savedOrderW
                                       hasOrder = savedHasOrder
                                       subAlias = savedAlias
+                                      withFirst = savedWithFirst
                                       pushSql(("(" + (subSql + ")")))
                                       pushW(("(" + (subW + ")")))
                                       if subAliasText != "":
                                           pushSql(subAliasText)
                                           pushW(subAliasText)
                                   else:
-                                      emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                               else:
                                   emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                           elif nameNorm == "raw":
@@ -1638,42 +1748,48 @@ class SqlBuilder(object):
                           elif nameNorm == "update":
                               pushSql("UPDATE")
                               pushW("UPDATE")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                                   else:
                                       emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                               pushSql("SET")
                               pushW("SET")
                               assnFirst = True
@@ -1697,12 +1813,14 @@ class SqlBuilder(object):
                                           savedOrderW = orderW
                                           savedHasOrder = hasOrder
                                           savedAlias = subAlias
+                                          savedWithFirst = withFirst
                                           sql = []
                                           wsql = []
                                           orderSql = ""
                                           orderW = ""
                                           hasOrder = False
                                           subAlias = ""
+                                          withFirst = True
                                           renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak), "chain"), "values"), 0)
                                           subSql = lt.buf_str(sql).strip()
                                           subW = lt.buf_str(wsql).strip()
@@ -1713,13 +1831,14 @@ class SqlBuilder(object):
                                           orderW = savedOrderW
                                           hasOrder = savedHasOrder
                                           subAlias = savedAlias
+                                          withFirst = savedWithFirst
                                           pushSql(("(" + (subSql + ")")))
                                           pushW(("(" + (subW + ")")))
                                           if subAliasText != "":
                                               pushSql(subAliasText)
                                               pushW(subAliasText)
                                       else:
-                                          emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak))
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak), "chain"), "values"), 1)
                                   else:
                                       emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak))
                           elif nameNorm == "insert":
@@ -1727,42 +1846,48 @@ class SqlBuilder(object):
                               pushW("INSERT")
                               pushSql("INTO")
                               pushW("INTO")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                                   else:
                                       emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                               pushSql("(")
                               pushW("(")
                               colFirst = True
@@ -1796,12 +1921,14 @@ class SqlBuilder(object):
                                           savedOrderW = orderW
                                           savedHasOrder = hasOrder
                                           savedAlias = subAlias
+                                          savedWithFirst = withFirst
                                           sql = []
                                           wsql = []
                                           orderSql = ""
                                           orderW = ""
                                           hasOrder = False
                                           subAlias = ""
+                                          withFirst = True
                                           renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), vk), "chain"), "values"), 0)
                                           subSql = lt.buf_str(sql).strip()
                                           subW = lt.buf_str(wsql).strip()
@@ -1812,13 +1939,14 @@ class SqlBuilder(object):
                                           orderW = savedOrderW
                                           hasOrder = savedHasOrder
                                           subAlias = savedAlias
+                                          withFirst = savedWithFirst
                                           pushSql(("(" + (subSql + ")")))
                                           pushW(("(" + (subW + ")")))
                                           if subAliasText != "":
                                               pushSql(subAliasText)
                                               pushW(subAliasText)
                                       else:
-                                          emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), vk))
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), vk), "chain"), "values"), 1)
                                   else:
                                       emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), vk))
                               pushSql(")")
@@ -1828,42 +1956,48 @@ class SqlBuilder(object):
                               pushW("DELETE")
                               pushSql("FROM")
                               pushW("FROM")
-                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
-                                  tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
-                                  if tmpRef != "":
-                                      emitIdent(tmpRef)
-                                  elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
-                                      savedSql = sql
-                                      savedW = wsql
-                                      savedOrderSql = orderSql
-                                      savedOrderW = orderW
-                                      savedHasOrder = hasOrder
-                                      savedAlias = subAlias
-                                      sql = []
-                                      wsql = []
-                                      orderSql = ""
-                                      orderW = ""
-                                      hasOrder = False
-                                      subAlias = ""
-                                      renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
-                                      subSql = lt.buf_str(sql).strip()
-                                      subW = lt.buf_str(wsql).strip()
-                                      subAliasText = subAlias
-                                      sql = savedSql
-                                      wsql = savedW
-                                      orderSql = savedOrderSql
-                                      orderW = savedOrderW
-                                      hasOrder = savedHasOrder
-                                      subAlias = savedAlias
-                                      pushSql(("(" + (subSql + ")")))
-                                      pushW(("(" + (subW + ")")))
-                                      if subAliasText != "":
-                                          pushSql(subAliasText)
-                                          pushW(subAliasText)
+                              if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "string")):
+                                  emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
+                              else:
+                                  if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
+                                      tmpRef = isRef(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"))
+                                      if tmpRef != "":
+                                          emitIdent(tmpRef)
+                                      elif ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "select") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "with")) or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "values") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "insert") or ((firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "update") or (firstKind(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values")) == "delete")))):
+                                          savedSql = sql
+                                          savedW = wsql
+                                          savedOrderSql = orderSql
+                                          savedOrderW = orderW
+                                          savedHasOrder = hasOrder
+                                          savedAlias = subAlias
+                                          savedWithFirst = withFirst
+                                          sql = []
+                                          wsql = []
+                                          orderSql = ""
+                                          orderW = ""
+                                          hasOrder = False
+                                          subAlias = ""
+                                          withFirst = True
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
+                                          subSql = lt.buf_str(sql).strip()
+                                          subW = lt.buf_str(wsql).strip()
+                                          subAliasText = subAlias
+                                          sql = savedSql
+                                          wsql = savedW
+                                          orderSql = savedOrderSql
+                                          orderW = savedOrderW
+                                          hasOrder = savedHasOrder
+                                          subAlias = savedAlias
+                                          withFirst = savedWithFirst
+                                          pushSql(("(" + (subSql + ")")))
+                                          pushW(("(" + (subW + ")")))
+                                          if subAliasText != "":
+                                              pushSql(subAliasText)
+                                              pushW(subAliasText)
+                                      else:
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                                   else:
                                       emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
-                              else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                           elif nameNorm == "set":
                               pushSql("SET")
                               pushW("SET")
@@ -1888,12 +2022,14 @@ class SqlBuilder(object):
                                           savedOrderW = orderW
                                           savedHasOrder = hasOrder
                                           savedAlias = subAlias
+                                          savedWithFirst = withFirst
                                           sql = []
                                           wsql = []
                                           orderSql = ""
                                           orderW = ""
                                           hasOrder = False
                                           subAlias = ""
+                                          withFirst = True
                                           renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "object"), "value"), ak), "chain"), "values"), 0)
                                           subSql = lt.buf_str(sql).strip()
                                           subW = lt.buf_str(wsql).strip()
@@ -1904,13 +2040,14 @@ class SqlBuilder(object):
                                           orderW = savedOrderW
                                           hasOrder = savedHasOrder
                                           subAlias = savedAlias
+                                          withFirst = savedWithFirst
                                           pushSql(("(" + (subSql + ")")))
                                           pushW(("(" + (subW + ")")))
                                           if subAliasText != "":
                                               pushSql(subAliasText)
                                               pushW(subAliasText)
                                       else:
-                                          emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "object"), "value"), ak))
+                                          renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "object"), "value"), ak), "chain"), "values"), 1)
                                   else:
                                       emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "object"), "value"), ak))
                           elif nameNorm == "values":
@@ -1946,12 +2083,14 @@ class SqlBuilder(object):
                                                   savedOrderW = orderW
                                                   savedHasOrder = hasOrder
                                                   savedAlias = subAlias
+                                                  savedWithFirst = withFirst
                                                   sql = []
                                                   wsql = []
                                                   orderSql = ""
                                                   orderW = ""
                                                   hasOrder = False
                                                   subAlias = ""
+                                                  withFirst = True
                                                   renderNodes(lt.get(lt.get(ti, "chain"), "values"), 0)
                                                   subSql = lt.buf_str(sql).strip()
                                                   subW = lt.buf_str(wsql).strip()
@@ -1962,13 +2101,14 @@ class SqlBuilder(object):
                                                   orderW = savedOrderW
                                                   hasOrder = savedHasOrder
                                                   subAlias = savedAlias
+                                                  withFirst = savedWithFirst
                                                   pushSql(("(" + (subSql + ")")))
                                                   pushW(("(" + (subW + ")")))
                                                   if subAliasText != "":
                                                       pushSql(subAliasText)
                                                       pushW(subAliasText)
                                               else:
-                                                  emitParam(ti)
+                                                  renderNodes(lt.get(lt.get(ti, "chain"), "values"), 1)
                                           else:
                                               emitParam(ti)
                                       pushSql(")")
@@ -1996,12 +2136,14 @@ class SqlBuilder(object):
                                               savedOrderW = orderW
                                               savedHasOrder = hasOrder
                                               savedAlias = subAlias
+                                              savedWithFirst = withFirst
                                               sql = []
                                               wsql = []
                                               orderSql = ""
                                               orderW = ""
                                               hasOrder = False
                                               subAlias = ""
+                                              withFirst = True
                                               renderNodes(lt.get(lt.get(ti, "chain"), "values"), 0)
                                               subSql = lt.buf_str(sql).strip()
                                               subW = lt.buf_str(wsql).strip()
@@ -2012,13 +2154,14 @@ class SqlBuilder(object):
                                               orderW = savedOrderW
                                               hasOrder = savedHasOrder
                                               subAlias = savedAlias
+                                              withFirst = savedWithFirst
                                               pushSql(("(" + (subSql + ")")))
                                               pushW(("(" + (subW + ")")))
                                               if subAliasText != "":
                                                   pushSql(subAliasText)
                                                   pushW(subAliasText)
                                           else:
-                                              emitParam(ti)
+                                              renderNodes(lt.get(lt.get(ti, "chain"), "values"), 1)
                                       else:
                                           emitParam(ti)
                                   pushSql(")")
@@ -2068,12 +2211,14 @@ class SqlBuilder(object):
                                               savedOrderW = orderW
                                               savedHasOrder = hasOrder
                                               savedAlias = subAlias
+                                              savedWithFirst = withFirst
                                               sql = []
                                               wsql = []
                                               orderSql = ""
                                               orderW = ""
                                               hasOrder = False
                                               subAlias = ""
+                                              withFirst = True
                                               renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak), "chain"), "values"), 0)
                                               subSql = lt.buf_str(sql).strip()
                                               subW = lt.buf_str(wsql).strip()
@@ -2084,13 +2229,14 @@ class SqlBuilder(object):
                                               orderW = savedOrderW
                                               hasOrder = savedHasOrder
                                               subAlias = savedAlias
+                                              withFirst = savedWithFirst
                                               pushSql(("(" + (subSql + ")")))
                                               pushW(("(" + (subW + ")")))
                                               if subAliasText != "":
                                                   pushSql(subAliasText)
                                                   pushW(subAliasText)
                                           else:
-                                              emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak))
+                                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak), "chain"), "values"), 1)
                                       else:
                                           emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak))
                               else:
@@ -2127,12 +2273,14 @@ class SqlBuilder(object):
                                               savedOrderW = orderW
                                               savedHasOrder = hasOrder
                                               savedAlias = subAlias
+                                              savedWithFirst = withFirst
                                               sql = []
                                               wsql = []
                                               orderSql = ""
                                               orderW = ""
                                               hasOrder = False
                                               subAlias = ""
+                                              withFirst = True
                                               renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak), "chain"), "values"), 0)
                                               subSql = lt.buf_str(sql).strip()
                                               subW = lt.buf_str(wsql).strip()
@@ -2143,13 +2291,14 @@ class SqlBuilder(object):
                                               orderW = savedOrderW
                                               hasOrder = savedHasOrder
                                               subAlias = savedAlias
+                                              withFirst = savedWithFirst
                                               pushSql(("(" + (subSql + ")")))
                                               pushW(("(" + (subW + ")")))
                                               if subAliasText != "":
                                                   pushSql(subAliasText)
                                                   pushW(subAliasText)
                                           else:
-                                              emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak))
+                                              renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak), "chain"), "values"), 1)
                                       else:
                                           emitParam(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "object"), "value"), ak))
                           else:
@@ -2175,10 +2324,10 @@ class SqlBuilder(object):
                           first = False
                           if lt.truthy(hasLeft):
                               base = left
+                              pushSql(base)
+                              pushW(base)
                           else:
-                              base = "?"
-                          pushSql(base)
-                          pushW(base)
+                              raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                           pushSql(op)
                           pushW(op)
                           if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
@@ -2192,12 +2341,14 @@ class SqlBuilder(object):
                                   savedOrderW = orderW
                                   savedHasOrder = hasOrder
                                   savedAlias = subAlias
+                                  savedWithFirst = withFirst
                                   sql = []
                                   wsql = []
                                   orderSql = ""
                                   orderW = ""
                                   hasOrder = False
                                   subAlias = ""
+                                  withFirst = True
                                   renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
                                   subSql = lt.buf_str(sql).strip()
                                   subW = lt.buf_str(wsql).strip()
@@ -2208,13 +2359,14 @@ class SqlBuilder(object):
                                   orderW = savedOrderW
                                   hasOrder = savedHasOrder
                                   subAlias = savedAlias
+                                  withFirst = savedWithFirst
                                   pushSql(("(" + (subSql + ")")))
                                   pushW(("(" + (subW + ")")))
                                   if subAliasText != "":
                                       pushSql(subAliasText)
                                       pushW(subAliasText)
                               else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                           else:
                               emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                           hasLeft = False
@@ -2236,12 +2388,14 @@ class SqlBuilder(object):
                                   savedOrderW = orderW
                                   savedHasOrder = hasOrder
                                   savedAlias = subAlias
+                                  savedWithFirst = withFirst
                                   sql = []
                                   wsql = []
                                   orderSql = ""
                                   orderW = ""
                                   hasOrder = False
                                   subAlias = ""
+                                  withFirst = True
                                   renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
                                   subSql = lt.buf_str(sql).strip()
                                   subW = lt.buf_str(wsql).strip()
@@ -2252,13 +2406,14 @@ class SqlBuilder(object):
                                   orderW = savedOrderW
                                   hasOrder = savedHasOrder
                                   subAlias = savedAlias
+                                  withFirst = savedWithFirst
                                   pushSql(("(" + (subSql + ")")))
                                   pushW(("(" + (subW + ")")))
                                   if subAliasText != "":
                                       pushSql(subAliasText)
                                       pushW(subAliasText)
                               else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                           else:
                               emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                           hasLeft = False
@@ -2271,10 +2426,10 @@ class SqlBuilder(object):
                                   first = False
                                   if lt.truthy(hasLeft):
                                       base = left
+                                      pushSql(base)
+                                      pushW(base)
                                   else:
-                                      base = "?"
-                                  pushSql(base)
-                                  pushW(base)
+                                      raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                                   pushSql("IN")
                                   pushW("IN")
                                   savedSql = sql
@@ -2283,12 +2438,14 @@ class SqlBuilder(object):
                                   savedOrderW = orderW
                                   savedHasOrder = hasOrder
                                   savedAlias = subAlias
+                                  savedWithFirst = withFirst
                                   sql = []
                                   wsql = []
                                   orderSql = ""
                                   orderW = ""
                                   hasOrder = False
                                   subAlias = ""
+                                  withFirst = True
                                   renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
                                   subSql = lt.buf_str(sql).strip()
                                   subW = lt.buf_str(wsql).strip()
@@ -2299,6 +2456,7 @@ class SqlBuilder(object):
                                   orderW = savedOrderW
                                   hasOrder = savedHasOrder
                                   subAlias = savedAlias
+                                  withFirst = savedWithFirst
                                   pushSql(("(" + (subSql + ")")))
                                   pushW(("(" + (subW + ")")))
                                   if subAliasText != "":
@@ -2311,10 +2469,10 @@ class SqlBuilder(object):
                                   first = False
                                   if lt.truthy(hasLeft):
                                       base = left
+                                      pushSql(base)
+                                      pushW(base)
                                   else:
-                                      base = "?"
-                                  pushSql(base)
-                                  pushW(base)
+                                      raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                                   pushSql("IN (")
                                   pushW("IN (")
                                   inFirst = True
@@ -2334,12 +2492,14 @@ class SqlBuilder(object):
                                               savedOrderW = orderW
                                               savedHasOrder = hasOrder
                                               savedAlias = subAlias
+                                              savedWithFirst = withFirst
                                               sql = []
                                               wsql = []
                                               orderSql = ""
                                               orderW = ""
                                               hasOrder = False
                                               subAlias = ""
+                                              withFirst = True
                                               renderNodes(lt.get(lt.get(iv, "chain"), "values"), 0)
                                               subSql = lt.buf_str(sql).strip()
                                               subW = lt.buf_str(wsql).strip()
@@ -2350,13 +2510,14 @@ class SqlBuilder(object):
                                               orderW = savedOrderW
                                               hasOrder = savedHasOrder
                                               subAlias = savedAlias
+                                              withFirst = savedWithFirst
                                               pushSql(("(" + (subSql + ")")))
                                               pushW(("(" + (subW + ")")))
                                               if subAliasText != "":
                                                   pushSql(subAliasText)
                                                   pushW(subAliasText)
                                           else:
-                                              emitParam(iv)
+                                              renderNodes(lt.get(lt.get(iv, "chain"), "values"), 1)
                                       else:
                                           emitParam(iv)
                                   pushSql(")")
@@ -2368,10 +2529,10 @@ class SqlBuilder(object):
                               first = False
                               if lt.truthy(hasLeft):
                                   base = left
+                                  pushSql(base)
+                                  pushW(base)
                               else:
-                                  base = "?"
-                              pushSql(base)
-                              pushW(base)
+                                  raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                               pushSql("IN (")
                               pushW("IN (")
                               inFirst = True
@@ -2391,12 +2552,14 @@ class SqlBuilder(object):
                                           savedOrderW = orderW
                                           savedHasOrder = hasOrder
                                           savedAlias = subAlias
+                                          savedWithFirst = withFirst
                                           sql = []
                                           wsql = []
                                           orderSql = ""
                                           orderW = ""
                                           hasOrder = False
                                           subAlias = ""
+                                          withFirst = True
                                           renderNodes(lt.get(lt.get(iv, "chain"), "values"), 0)
                                           subSql = lt.buf_str(sql).strip()
                                           subW = lt.buf_str(wsql).strip()
@@ -2407,13 +2570,14 @@ class SqlBuilder(object):
                                           orderW = savedOrderW
                                           hasOrder = savedHasOrder
                                           subAlias = savedAlias
+                                          withFirst = savedWithFirst
                                           pushSql(("(" + (subSql + ")")))
                                           pushW(("(" + (subW + ")")))
                                           if subAliasText != "":
                                               pushSql(subAliasText)
                                               pushW(subAliasText)
                                       else:
-                                          emitParam(iv)
+                                          renderNodes(lt.get(lt.get(iv, "chain"), "values"), 1)
                                   else:
                                       emitParam(iv)
                               pushSql(")")
@@ -2426,10 +2590,10 @@ class SqlBuilder(object):
                           first = False
                           if lt.truthy(hasLeft):
                               base = left
+                              pushSql(base)
+                              pushW(base)
                           else:
-                              base = "?"
-                          pushSql(base)
-                          pushW(base)
+                              raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                           pushSql("BETWEEN")
                           pushW("BETWEEN")
                           if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain")):
@@ -2443,12 +2607,14 @@ class SqlBuilder(object):
                                   savedOrderW = orderW
                                   savedHasOrder = hasOrder
                                   savedAlias = subAlias
+                                  savedWithFirst = withFirst
                                   sql = []
                                   wsql = []
                                   orderSql = ""
                                   orderW = ""
                                   hasOrder = False
                                   subAlias = ""
+                                  withFirst = True
                                   renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 0)
                                   subSql = lt.buf_str(sql).strip()
                                   subW = lt.buf_str(wsql).strip()
@@ -2459,13 +2625,14 @@ class SqlBuilder(object):
                                   orderW = savedOrderW
                                   hasOrder = savedHasOrder
                                   subAlias = savedAlias
+                                  withFirst = savedWithFirst
                                   pushSql(("(" + (subSql + ")")))
                                   pushW(("(" + (subW + ")")))
                                   if subAliasText != "":
                                       pushSql(subAliasText)
                                       pushW(subAliasText)
                               else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"), "chain"), "values"), 1)
                           else:
                               emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument"))
                           pushSql("AND")
@@ -2481,12 +2648,14 @@ class SqlBuilder(object):
                                   savedOrderW = orderW
                                   savedHasOrder = hasOrder
                                   savedAlias = subAlias
+                                  savedWithFirst = withFirst
                                   sql = []
                                   wsql = []
                                   orderSql = ""
                                   orderW = ""
                                   hasOrder = False
                                   subAlias = ""
+                                  withFirst = True
                                   renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 0)
                                   subSql = lt.buf_str(sql).strip()
                                   subW = lt.buf_str(wsql).strip()
@@ -2497,13 +2666,14 @@ class SqlBuilder(object):
                                   orderW = savedOrderW
                                   hasOrder = savedHasOrder
                                   subAlias = savedAlias
+                                  withFirst = savedWithFirst
                                   pushSql(("(" + (subSql + ")")))
                                   pushW(("(" + (subW + ")")))
                                   if subAliasText != "":
                                       pushSql(subAliasText)
                                       pushW(subAliasText)
                               else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
                           else:
                               emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))
                           hasLeft = False
@@ -2514,10 +2684,10 @@ class SqlBuilder(object):
                           first = False
                           if lt.truthy(hasLeft):
                               base = left
+                              pushSql(base)
+                              pushW(base)
                           else:
-                              base = "?"
-                          pushSql(base)
-                          pushW(base)
+                              raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                           pushSql("IS NULL")
                           pushW("IS NULL")
                           hasLeft = False
@@ -2528,10 +2698,10 @@ class SqlBuilder(object):
                           first = False
                           if lt.truthy(hasLeft):
                               base = left
+                              pushSql(base)
+                              pushW(base)
                           else:
-                              base = "?"
-                          pushSql(base)
-                          pushW(base)
+                              raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                           pushSql("IS NOT NULL")
                           pushW("IS NOT NULL")
                           hasLeft = False
@@ -2569,11 +2739,12 @@ class SqlBuilder(object):
                           hasLeft = False
                       elif pn == "as":
                           if lt.truthy(hasLeft):
-                              base = left
-                          else:
-                              base = "?"
-                          pushSql(base)
-                          pushW(base)
+                              if lt.truthy(hasLeft):
+                                  base = left
+                                  pushSql(base)
+                                  pushW(base)
+                              else:
+                                  raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                           pushSql("AS")
                           pushW("AS")
                           emitIdent(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
@@ -2585,10 +2756,10 @@ class SqlBuilder(object):
                           first = False
                           if lt.truthy(hasLeft):
                               base = left
+                              pushSql(base)
+                              pushW(base)
                           else:
-                              base = "?"
-                          pushSql(base)
-                          pushW(base)
+                              raise Exception(lt.to_string("sql-builder parse: expression is missing a left operand (chained operators are not supported)"))
                           pushSql(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
                           pushW(asString(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 0), "argument")))
                           if lt.truthy(lt.has(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain")):
@@ -2602,12 +2773,14 @@ class SqlBuilder(object):
                                   savedOrderW = orderW
                                   savedHasOrder = hasOrder
                                   savedAlias = subAlias
+                                  savedWithFirst = withFirst
                                   sql = []
                                   wsql = []
                                   orderSql = ""
                                   orderW = ""
                                   hasOrder = False
                                   subAlias = ""
+                                  withFirst = True
                                   renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 0)
                                   subSql = lt.buf_str(sql).strip()
                                   subW = lt.buf_str(wsql).strip()
@@ -2618,13 +2791,14 @@ class SqlBuilder(object):
                                   orderW = savedOrderW
                                   hasOrder = savedHasOrder
                                   subAlias = savedAlias
+                                  withFirst = savedWithFirst
                                   pushSql(("(" + (subSql + ")")))
                                   pushW(("(" + (subW + ")")))
                                   if subAliasText != "":
                                       pushSql(subAliasText)
                                       pushW(subAliasText)
                               else:
-                                  emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))
+                                  renderNodes(lt.get(lt.get(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"), "chain"), "values"), 1)
                           else:
                               emitParam(lt.get(lt.get(lt.get(lt.get(node, "functionCall"), "arguments"), 1), "argument"))
                           hasLeft = False
