@@ -2,9 +2,9 @@ name: playground
 
 on:
   # The playground gate runs three language targets plus real databases and
-  # deploys Pages. The committed evidence depends on the toolchain (Go skips
-  # when absent), so it cannot be a deterministic push gate. Run it manually
-  # (`workflow_dispatch`) or locally with `bun run playground`.
+  # deploys Pages. Go is required (no skipped target), but the database
+  # roundtrip and Pages deploy still keep it out of the push gates; run it
+  # manually (`workflow_dispatch`) or locally with `bun run playground`.
   workflow_dispatch:
 
 permissions:

@@ -10,7 +10,7 @@ package case_delete_row {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q(d: Dialect) -> Str {
+  export fn q(d: Dialect) -> Str {
     let tb = t()
     support.render_built(delete.build(delete.set_dialect(delete.where(delete.create(tb), expr.eq(schema.col(tb, "id"), expr.int(1))), d)))
   }

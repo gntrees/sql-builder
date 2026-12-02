@@ -9,7 +9,7 @@ package case_operators_between {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.between(schema.col(tb, "age"), expr.int(1), expr.int(10)), expr.not_between(schema.col(tb, "age"), expr.int(1), expr.int(10))]))
   }

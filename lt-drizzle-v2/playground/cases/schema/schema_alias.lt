@@ -6,7 +6,7 @@ import support "./support.lt"
 import pg_core "./pg_core.lt"
 
 package case_schema_alias {
-  fn q() -> Sql {
+  export fn q() -> Sql {
     let tb = schema.with_alias("users", "u", [pg_core.serial("id")])
     expr.to_sql(schema.col(tb, "id"))
   }

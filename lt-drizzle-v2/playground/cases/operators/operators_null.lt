@@ -9,7 +9,7 @@ package case_operators_null {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.is_null(schema.col(tb, "age")), expr.is_not_null(schema.col(tb, "name"))]))
   }

@@ -12,7 +12,7 @@ package case_joins_left {
   fn p() -> Table {
     schema.plain("posts", [pg_core.serial("id"), pg_core.integer("user_id"), pg_core.text("title")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     let other = p()
     select.fields(select.left_join(select.from(select.create(), tb), other, expr.eq(schema.col(tb, "id"), schema.col(other, "user_id"))), [schema.field(tb, "id")])

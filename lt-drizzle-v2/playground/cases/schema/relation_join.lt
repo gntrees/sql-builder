@@ -7,7 +7,7 @@ import select { Select } "./select.lt"
 import support "./support.lt"
 
 package case_schema_relation_join {
-  fn q() -> Select {
+  export fn q() -> Select {
     let joined = select.inner_join(select.from(select.create(), users), posts, on(posts_users))
     select.fields(joined, [users.name, posts.title])
   }

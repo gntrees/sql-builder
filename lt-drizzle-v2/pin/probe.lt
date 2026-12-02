@@ -1,0 +1,42 @@
+// Compiler probe for the drizzle-v2 pin. The emitted package is hashed by
+// `lt-drizzle-v2/pin.sh`; edit this file only together with a pin bump.
+package pin_probe {
+  export enum Kind {
+    Plain
+    Named(Str)
+  }
+
+  export struct Base {
+    value: Int
+  }
+
+  /// Embed field plus one-step widening: `Base` is accepted where `Base` is
+  /// expected, and a wrapper is accepted in its place.
+  export struct Wrapped {
+    embed base: Base
+    label: Str
+  }
+
+  export fn unwrap(w: Wrapped) -> Base {
+    w.base
+  }
+
+  export fn label(w: Wrapped) -> Str {
+    w.label
+  }
+
+  export fn kind_name(k: Kind) -> Str {
+    match k {
+      Kind.Plain => "plain"
+      Kind.Named(name) => name
+    }
+  }
+
+  export fn ints(items: List<Int>) -> Int {
+    let mut total: Int = 0
+    for item in items {
+      total = total + item
+    }
+    total
+  }
+}

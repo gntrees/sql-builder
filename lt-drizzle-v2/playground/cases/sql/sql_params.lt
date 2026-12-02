@@ -4,7 +4,7 @@ import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
 
 package case_sql_params {
-  fn q() -> Sql {
+  export fn q() -> Sql {
     sql(
       ["select ", ", ", ", ", ""],
       [Value.Int(1), Value.Bool(true), Value.Str("x")],

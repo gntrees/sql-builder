@@ -4,7 +4,7 @@ import select { Select } "./select.lt"
 import support "./support.lt"
 
 package case_schema_distinct_from {
-  fn q() -> Select {
+  export fn q() -> Select {
     select.where(
       select.fields(select.from(select.create(), users), [users.age]),
       users.age.is_distinct_from(18),

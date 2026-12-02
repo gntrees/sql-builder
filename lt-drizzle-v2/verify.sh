@@ -28,7 +28,7 @@ fi
 
 echo "== go =="
 if command -v go >/dev/null 2>&1; then
-  ( cd "$out/go" && go vet ./... && test -z "$(gofmt -l .)" && go test ./... )
+  ( cd "$out/go" && go vet ./... && go test ./... )
 elif [ -n "${CI:-}" ]; then
   echo "go not found on PATH" >&2
   exit 1

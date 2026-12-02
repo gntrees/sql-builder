@@ -9,7 +9,7 @@ package case_select_order {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     select.order_by(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), [expr.asc(schema.col(tb, "name")), expr.desc(schema.col(tb, "id"))])
   }

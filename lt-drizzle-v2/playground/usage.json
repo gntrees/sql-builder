@@ -19,8 +19,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = $1) select \"id\" from \"active\"\ttext:a",
+          "with `active` as (select `id` from `users` where `users`.`name` = ?) select `id` from `active`\ttext:a",
+          "with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = ?) select \"id\" from \"active\"\ttext:a"
+        ]
       }
     },
     "delete_row": {
@@ -41,8 +45,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "delete from \"users\" where \"users\".\"id\" = $1\tint:1",
+          "delete from `users` where `users`.`id` = ?\tint:1",
+          "delete from \"users\" where \"users\".\"id\" = ?\tint:1"
+        ]
       }
     },
     "insert_conflict": {
@@ -61,8 +69,11 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict do nothing\ttext:a",
+          "insert into \"users\" (\"id\", \"name\", \"age\") values (null, ?, null) on conflict do nothing\ttext:a"
+        ]
       }
     },
     "insert_duplicate": {
@@ -79,8 +90,10 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "insert into `users` (`id`, `name`, `age`) values (default, ?, default) on duplicate key update `name` = ?\ttext:a,text:b"
+        ]
       }
     },
     "insert_returning": {
@@ -97,8 +110,10 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) returning \"id\", \"name\", \"age\"\ttext:a"
+        ]
       }
     },
     "insert_values": {
@@ -119,8 +134,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default)\ttext:a",
+          "insert into `users` (`id`, `name`, `age`) values (default, ?, default)\ttext:a",
+          "insert into \"users\" (\"id\", \"name\", \"age\") values (null, ?, null)\ttext:a"
+        ]
       }
     },
     "update_row": {
@@ -141,8 +160,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "update \"users\" set \"name\" = $1 where \"users\".\"id\" = $2\ttext:x,int:1",
+          "update `users` set `name` = ? where `users`.`id` = ?\ttext:x,int:1",
+          "update \"users\" set \"name\" = ? where \"users\".\"id\" = ?\ttext:x,int:1"
+        ]
       }
     },
     "joins_full": {
@@ -159,8 +182,10 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"users\".\"id\" from \"users\" full join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t"
+        ]
       }
     },
     "joins_inner": {
@@ -181,8 +206,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"users\".\"id\" from \"users\" inner join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t",
+          "select `users`.`id` from `users` inner join `posts` on `users`.`id` = `posts`.`user_id`\t",
+          "select \"users\".\"id\" from \"users\" inner join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t"
+        ]
       }
     },
     "joins_left": {
@@ -203,8 +232,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t",
+          "select `users`.`id` from `users` left join `posts` on `users`.`id` = `posts`.`user_id`\t",
+          "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t"
+        ]
       }
     },
     "joins_order_limit": {
@@ -225,8 +258,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\" order by \"users\".\"id\" asc limit $1\tint:1",
+          "select `users`.`id` from `users` left join `posts` on `users`.`id` = `posts`.`user_id` order by `users`.`id` asc limit ?\tint:1",
+          "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\" order by \"users\".\"id\" asc limit ?\tint:1"
+        ]
       }
     },
     "joins_right": {
@@ -245,8 +282,11 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"users\".\"id\" from \"users\" right join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t",
+          "select `users`.`id` from `users` right join `posts` on `users`.`id` = `posts`.`user_id`\t"
+        ]
       }
     },
     "operators_between": {
@@ -267,8 +307,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where (\"users\".\"age\" between $1 and $2 and \"users\".\"age\" not between $3 and $4)\tint:1,int:10,int:1,int:10",
+          "select `id` from `users` where (`users`.`age` between ? and ? and `users`.`age` not between ? and ?)\tint:1,int:10,int:1,int:10",
+          "select \"id\" from \"users\" where (\"users\".\"age\" between ? and ? and \"users\".\"age\" not between ? and ?)\tint:1,int:10,int:1,int:10"
+        ]
       }
     },
     "operators_comparison": {
@@ -289,8 +333,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where (\"users\".\"id\" <> $1 and \"users\".\"age\" > $2 and \"users\".\"age\" >= $3 and \"users\".\"age\" < $4 and \"users\".\"age\" <= $5)\tint:1,int:18,int:21,int:65,int:64",
+          "select `id` from `users` where (`users`.`id` <> ? and `users`.`age` > ? and `users`.`age` >= ? and `users`.`age` < ? and `users`.`age` <= ?)\tint:1,int:18,int:21,int:65,int:64",
+          "select \"id\" from \"users\" where (\"users\".\"id\" <> ? and \"users\".\"age\" > ? and \"users\".\"age\" >= ? and \"users\".\"age\" < ? and \"users\".\"age\" <= ?)\tint:1,int:18,int:21,int:65,int:64"
+        ]
       }
     },
     "operators_like": {
@@ -311,8 +359,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where (\"users\".\"name\" like $1 and \"users\".\"name\" not like $2 and \"users\".\"name\" ilike $3 and \"users\".\"name\" not ilike $4)\ttext:A%,text:B%,text:a%,text:b%",
+          "select `id` from `users` where (`users`.`name` like ? and `users`.`name` not like ? and `users`.`name` ilike ? and `users`.`name` not ilike ?)\ttext:A%,text:B%,text:a%,text:b%",
+          "select \"id\" from \"users\" where (\"users\".\"name\" like ? and \"users\".\"name\" not like ? and \"users\".\"name\" ilike ? and \"users\".\"name\" not ilike ?)\ttext:A%,text:B%,text:a%,text:b%"
+        ]
       }
     },
     "operators_list": {
@@ -333,8 +385,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where (\"users\".\"id\" in ($1, $2) and \"users\".\"id\" not in ($3))\tint:1,int:2,int:3",
+          "select `id` from `users` where (`users`.`id` in (?, ?) and `users`.`id` not in (?))\tint:1,int:2,int:3",
+          "select \"id\" from \"users\" where (\"users\".\"id\" in (?, ?) and \"users\".\"id\" not in (?))\tint:1,int:2,int:3"
+        ]
       }
     },
     "operators_logical": {
@@ -355,8 +411,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where (\"users\".\"name\" = $1 and (\"users\".\"age\" > $2 or \"users\".\"age\" is null))\ttext:a,int:18",
+          "select `id` from `users` where (`users`.`name` = ? and (`users`.`age` > ? or `users`.`age` is null))\ttext:a,int:18",
+          "select \"id\" from \"users\" where (\"users\".\"name\" = ? and (\"users\".\"age\" > ? or \"users\".\"age\" is null))\ttext:a,int:18"
+        ]
       }
     },
     "operators_null": {
@@ -377,8 +437,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where (\"users\".\"age\" is null and \"users\".\"name\" is not null)\t",
+          "select `id` from `users` where (`users`.`age` is null and `users`.`name` is not null)\t",
+          "select \"id\" from \"users\" where (\"users\".\"age\" is null and \"users\".\"name\" is not null)\t"
+        ]
       }
     },
     "distinct_from": {
@@ -399,8 +463,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"age\" from \"users\" where \"users\".\"age\" is distinct from $1\tint:18",
+          "select `age` from `users` where `users`.`age` is distinct from ?\tint:18",
+          "select \"age\" from \"users\" where \"users\".\"age\" is distinct from ?\tint:18"
+        ]
       }
     },
     "nullable_insert": {
@@ -421,8 +489,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "insert into \"users\" (\"id\", \"name\", \"active\", \"age\", \"email\", \"role\") values (default, $1, default, $2, default, default)\ttext:a,int:18",
+          "insert into `users` (`id`, `name`, `active`, `age`, `email`, `role`) values (default, ?, default, ?, default, default)\ttext:a,int:18",
+          "insert into \"users\" (\"id\", \"name\", \"active\", \"age\", \"email\", \"role\") values (null, ?, null, ?, null, null)\ttext:a,int:18"
+        ]
       }
     },
     "relation_alias": {
@@ -443,8 +515,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"u\".\"name\", \"p\".\"title\" from \"users\" \"u\" inner join \"posts\" \"p\" on \"p\".\"user_id\" = \"u\".\"id\" order by \"p\".\"title\" asc\t",
+          "select `u`.`name`, `p`.`title` from `users` `u` inner join `posts` `p` on `p`.`user_id` = `u`.`id` order by `p`.`title` asc\t",
+          "select \"u\".\"name\", \"p\".\"title\" from \"users\" \"u\" inner join \"posts\" \"p\" on \"p\".\"user_id\" = \"u\".\"id\" order by \"p\".\"title\" asc\t"
+        ]
       }
     },
     "relation_join": {
@@ -465,8 +541,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"users\".\"name\", \"posts\".\"title\" from \"users\" inner join \"posts\" on \"posts\".\"user_id\" = \"users\".\"id\"\t",
+          "select `users`.`name`, `posts`.`title` from `users` inner join `posts` on `posts`.`user_id` = `users`.`id`\t",
+          "select \"users\".\"name\", \"posts\".\"title\" from \"users\" inner join \"posts\" on \"posts\".\"user_id\" = \"users\".\"id\"\t"
+        ]
       }
     },
     "schema_alias": {
@@ -483,8 +563,10 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "\"u\".\"id\"\t"
+        ]
       }
     },
     "schema_column": {
@@ -505,8 +587,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "\"users\".\"id\"\t",
+          "`users`.`id`\t",
+          "\"users\".\"id\"\t"
+        ]
       }
     },
     "schema_namespace": {
@@ -523,8 +609,10 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "\"auth\".\"accounts\".\"account_id\"\t"
+        ]
       }
     },
     "schema_table": {
@@ -545,8 +633,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "\"users\"\t",
+          "`users`\t",
+          "\"users\"\t"
+        ]
       }
     },
     "select_aggregate": {
@@ -567,8 +659,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"age\", count(*) from \"users\" group by \"users\".\"age\" having count(*) > $1\tint:1",
+          "select `age`, count(*) from `users` group by `users`.`age` having count(*) > ?\tint:1",
+          "select \"age\", count(*) from \"users\" group by \"users\".\"age\" having count(*) > ?\tint:1"
+        ]
       }
     },
     "select_distinct": {
@@ -589,8 +685,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select distinct \"id\" from \"users\"\t",
+          "select distinct `id` from `users`\t",
+          "select distinct \"id\" from \"users\"\t"
+        ]
       }
     },
     "select_fields": {
@@ -611,8 +711,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\", \"name\" from \"users\"\t",
+          "select `id`, `name` from `users`\t",
+          "select \"id\", \"name\" from \"users\"\t"
+        ]
       }
     },
     "select_limit": {
@@ -633,8 +737,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" limit $1 offset $2\tint:10,int:5",
+          "select `id` from `users` limit ? offset ?\tint:10,int:5",
+          "select \"id\" from \"users\" limit ? offset ?\tint:10,int:5"
+        ]
       }
     },
     "select_order": {
@@ -655,8 +763,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" order by \"users\".\"name\" asc, \"users\".\"id\" desc\t",
+          "select `id` from `users` order by `users`.`name` asc, `users`.`id` desc\t",
+          "select \"id\" from \"users\" order by \"users\".\"name\" asc, \"users\".\"id\" desc\t"
+        ]
       }
     },
     "select_where": {
@@ -677,8 +789,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where \"users\".\"id\" = $1\tint:1",
+          "select `id` from `users` where `users`.`id` = ?\tint:1",
+          "select \"id\" from \"users\" where \"users\".\"id\" = ?\tint:1"
+        ]
       }
     },
     "set_except": {
@@ -695,8 +811,10 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "(select \"id\" from \"users\") except (select \"id\" from \"posts\")\t"
+        ]
       }
     },
     "set_intersect": {
@@ -713,8 +831,10 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "(select \"id\" from \"users\") intersect (select \"id\" from \"posts\")\t"
+        ]
       }
     },
     "set_union": {
@@ -735,8 +855,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "(select \"id\" from \"users\") union (select \"id\" from \"posts\")\t",
+          "(select `id` from `users`) union (select `id` from `posts`)\t",
+          "select \"id\" from \"users\" union select \"id\" from \"posts\"\t"
+        ]
       }
     },
     "sql_identifier": {
@@ -757,8 +881,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"users\"\t",
+          "select `users`\t",
+          "select \"users\"\t"
+        ]
       }
     },
     "sql_params": {
@@ -779,8 +907,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select $1, $2, $3\tint:1,bool:true,text:x",
+          "select ?, ?, ?\tint:1,bool:true,text:x",
+          "select ?, ?, ?\tint:1,bool:true,text:x"
+        ]
       }
     },
     "sql_raw": {
@@ -801,8 +933,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select 1\t",
+          "select 1\t",
+          "select 1\t"
+        ]
       }
     },
     "subquery_exists": {
@@ -823,8 +959,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where exists (select \"id\" from \"posts\" where \"posts\".\"user_id\" = \"users\".\"id\")\t",
+          "select `id` from `users` where exists (select `id` from `posts` where `posts`.`user_id` = `users`.`id`)\t",
+          "select \"id\" from \"users\" where exists (select \"id\" from \"posts\" where \"posts\".\"user_id\" = \"users\".\"id\")\t"
+        ]
       }
     },
     "subquery_from": {
@@ -845,8 +985,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from (select \"id\", \"name\" from \"users\") \"s\"\t",
+          "select `id` from (select `id`, `name` from `users`) `s`\t",
+          "select \"id\" from (select \"id\", \"name\" from \"users\") \"s\"\t"
+        ]
       }
     },
     "subquery_in": {
@@ -867,8 +1011,12 @@
         ]
       },
       "go": {
-        "status": "skipped",
-        "lines": []
+        "status": "pass",
+        "lines": [
+          "select \"id\" from \"users\" where \"users\".\"id\" in (select \"user_id\" from \"posts\")\t",
+          "select `id` from `users` where `users`.`id` in (select `user_id` from `posts`)\t",
+          "select \"id\" from \"users\" where \"users\".\"id\" in (select \"user_id\" from \"posts\")\t"
+        ]
       }
     }
   }

@@ -28,6 +28,15 @@ tmp="$root/.lt/out-drizzle-v2"
 mkdir -p "$out"
 rm -rf "$tmp"
 
+# `lt` has no version command, so the compiler is pinned by a behavioural
+# fingerprint (see lt-drizzle-v2/pin.ts). A mismatch means the generated
+# packages were produced by another compiler; bump the pin on purpose.
+if ! command -v bun >/dev/null 2>&1; then
+  echo "bun not found: required to check the lt compiler pin" >&2
+  exit 1
+fi
+bun "$root/lt-drizzle-v2/pin.ts" "$lt_bin"
+
 "$lt_bin" build -t ts lt-drizzle-v2/src/index.lt --out "$tmp"
 "$lt_bin" build -t py lt-drizzle-v2/src/index.lt --out "$tmp"
 "$lt_bin" build -t go lt-drizzle-v2/src/index.lt --out "$tmp"

@@ -10,7 +10,7 @@ package case_update_row {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q(d: Dialect) -> Str {
+  export fn q(d: Dialect) -> Str {
     let tb = t()
     support.render_built(update.build(update.set_dialect(update.where(update.set(update.create(tb), [schema.assign("name", expr.str("x"))]), expr.eq(schema.col(tb, "id"), expr.int(1))), d)))
   }

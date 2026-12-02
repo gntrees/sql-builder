@@ -9,7 +9,7 @@ package case_operators_logical {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.eq(schema.col(tb, "name"), expr.str("a")), expr.or([expr.gt(schema.col(tb, "age"), expr.int(18)), expr.is_null(schema.col(tb, "age"))])]))
   }

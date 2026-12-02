@@ -10,7 +10,7 @@ package case_subquery_from {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     let inner = select.fields(select.from(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
     select.fields(select.from_subquery(select.create(), inner, "s"), [expr.raw_sql(sql_core.identifier("id"))])

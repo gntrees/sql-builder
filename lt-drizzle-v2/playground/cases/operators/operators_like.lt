@@ -10,7 +10,7 @@ package case_operators_like {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
 
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.like(schema.col(tb, "name"), expr.str("A%")), expr.not_like(schema.col(tb, "name"), expr.str("B%")), expr.ilike(schema.col(tb, "name"), expr.str("a%")), expr.not_ilike(schema.col(tb, "name"), expr.str("b%"))]))
   }
