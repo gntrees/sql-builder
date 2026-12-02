@@ -150,7 +150,7 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 | Migrasi differential (64 kasus) | selesai | `bun test lt-drizzle-v2/parity/differential.test.ts` 64 pass |
 | Migrasi playground (41 kasus) | berjalan | — |
 | Kolom tabel ber-schema | selesai | `"auth"."audit"."id"` di runtime schema test |
-| Roundtrip DB | belum | `verify-db.sh` belum disesuaikan |
+| Roundtrip DB | selesai | `verify-db.sh`: 20 pass (Postgres + MySQL) |
 
 Gate slice berikutnya:
 
