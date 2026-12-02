@@ -14,8 +14,10 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
   `docs:`, `ci:`, `chore:`.
 - Required checks: `schema` and `parity`. Both workflows run on every pull
   request, including docs-only changes, so neither check can stay "Expected".
-- Manual/advisory: `database (postgres + mysql)` and `playground` are
-  `workflow_dispatch` only.
+- Manual/advisory: `database (postgres + mysql)`, `playground`, and the
+  `rust` workspace check (`fmt`/`clippy`/`test`) are advisory.
+- The gates never run Bun. Bun/TypeScript survive only at the oracle boundary
+  (`tools/oracle/**`) and Prisma (`prisma.config.ts`, `schema/prisma-generator.mjs`).
 
 ## Gates
 

@@ -12,8 +12,8 @@ reviewer round.
 | 4 | Harness and gates | `crates/cli/src/**`, `crates/playground/src/**`, `drizzle/verify.sh`, `drizzle/verify-db.sh`, `tools/oracle/**` | A harness that skips, compares the wrong side, or swallows a failure turns a red tree green. | run the gate the harness wraps |
 
 Behavior pins (read them, do not audit them as the unit target): `crates/schema/tests/**`,
-`schema/test/fixtures/**`, and `schema/playground/**` for unit 1; `drizzle/parity/**` and
-`drizzle/playground/**` for units 2, 3, and 4.
+`schema/test/fixtures/**`, and `schema/playground/**` for unit 1; `drizzle/parity/*.fixtures.json`,
+`drizzle/playground/**`, and `tools/oracle/**` for units 2, 3, and 4.
 
 Out of scope unless the user asks: `node_modules/`, tool caches under `.lt/`,
 and the historical plans in `docs/plans/`.

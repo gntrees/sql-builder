@@ -1,6 +1,6 @@
 import schema_table_users { users } "./generated/schema_table_users.lt"
 import schema_table_posts { posts } "./generated/schema_table_posts.lt"
-import dialect { mysql, postgres } "./dialect.lt"
+import dialect { mysql, postgres, sql_to_query } "./dialect.lt"
 import expr "./expr.lt"
 import schema "./schema.lt"
 import db { create } "./db.lt"
@@ -218,4 +218,69 @@ package api_test {
       }
     }
   }
+
+  test "on duplicate key update is rejected outside mysql" {
+    let q = insert.on_duplicate_key_update(
+      insert.set_dialect(insert.values(insert.create(users), [users.name.assign("a")]), postgres()),
+      [users.name.assign("b")],
+    )
+    match insert.build(q) {
+      Err(error) => match error {
+        Unsupported(clause, dialect_name) => {
+          expect.eq(clause, "on duplicate key update")
+          expect.eq(dialect_name, "postgres")
+        }
+        _ => expect.true(false)
+      }
+      Ok(_) => expect.true(false)
+    }
+  }
+
+  test "returning is rejected on mysql delete" {
+    let q = delete.returning(delete.set_dialect(delete.create(users), mysql()), [users.id])
+    match delete.build(q) {
+      Err(error) => match error {
+        Unsupported(clause, dialect_name) => {
+          expect.eq(clause, "returning")
+          expect.eq(dialect_name, "mysql")
+        }
+        _ => expect.true(false)
+      }
+      Ok(_) => expect.true(false)
+    }
+  }
+
+  test "select without a source is rejected" {
+    let q = create(postgres()).select().fields([users.id])
+    match build(q) {
+      Err(error) => match error {
+        MissingTable => {}
+        _ => expect.true(false)
+      }
+      Ok(_) => expect.true(false)
+    }
+  }
+
+  test "select column from a table outside the query is rejected" {
+    let q = create(postgres()).select().fields([posts.title]).from(users)
+    match build(q) {
+      Err(error) => match error {
+        UnknownTable(_) => {}
+        _ => expect.true(false)
+      }
+      Ok(_) => expect.true(false)
+    }
+  }
+
+  test "public schema is dropped" {
+    let public_users = schema.with_schema("users", "public", users.table_info.columns)
+    let rendered = sql_to_query(postgres(), expr.to_sql(schema.col(public_users, "id")))
+    expect.eq(rendered.sql, `"users"."id"`)
+  }
+
+  test "a single and/or item is not parenthesized" {
+    expect.eq(sql_to_query(postgres(), expr.to_sql(expr.and([expr.raw("a = 1")]))).sql, "a = 1")
+    expect.eq(sql_to_query(postgres(), expr.to_sql(expr.or([expr.raw("a = 1")]))).sql, "a = 1")
+  }
+
 }
