@@ -397,7 +397,7 @@ package schema_tables {
         primary: false,
         unique: false,
         has_default: true,
-        default_sql: "\"user\"",
+        default_sql: "'user'",
       ),
     ],
     indexes: [],

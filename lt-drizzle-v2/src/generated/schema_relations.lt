@@ -27,11 +27,11 @@ package schema_relations {
 
   export let authors_books: RelationMeta = RelationMeta(
     name: "authorsTobooks",
-    from_table: "books",
-    from_column: "author_id",
+    from_table: "authors",
+    from_column: "id",
     from_schema: "public",
-    to_table: "authors",
-    to_column: "id",
+    to_table: "books",
+    to_column: "author_id",
     to_schema: "public",
     on_delete: "NoAction",
     on_update: "NoAction",
@@ -75,11 +75,11 @@ package schema_relations {
 
   export let users_orders: RelationMeta = RelationMeta(
     name: "ordersTousers",
-    from_table: "orders",
-    from_column: "user_id",
+    from_table: "users",
+    from_column: "id",
     from_schema: "public",
-    to_table: "users",
-    to_column: "id",
+    to_table: "orders",
+    to_column: "user_id",
     to_schema: "public",
     on_delete: "NoAction",
     on_update: "NoAction",
@@ -87,11 +87,11 @@ package schema_relations {
 
   export let users_posts: RelationMeta = RelationMeta(
     name: "postsTousers",
-    from_table: "posts",
-    from_column: "user_id",
+    from_table: "users",
+    from_column: "id",
     from_schema: "public",
-    to_table: "users",
-    to_column: "id",
+    to_table: "posts",
+    to_column: "user_id",
     to_schema: "public",
     on_delete: "Cascade",
     on_update: "NoAction",
