@@ -113,22 +113,29 @@ function header(source: string): string {
 `;
 }
 
-function columnTypeFor(column: ColumnIR): string {
+type EnumLookup = Map<string, EnumIR>;
+
+function lookupEnum(column: ColumnIR, enums: EnumLookup | undefined): EnumIR | undefined {
+    if (!column.enum) throw new Error(`column ${column.name}: enum type is missing`);
+    return enums?.get(column.enum);
+}
+
+function columnTypeFor(column: ColumnIR, enums?: EnumLookup): string {
     if (column.type === "Unsupported") return "UnsupportedColumn";
     if (column.type === "Enum") {
-        if (!column.enum) throw new Error(`column ${column.name}: enum type is missing`);
-        const base = enumColumnTypeName(column.enum);
+        const item = lookupEnum(column, enums);
+        const base = enumColumnTypeName(item?.name ?? column.enum!);
         return column.nullable ? `Nullable${base}` : base;
     }
     const base = SCALAR_BY_TYPE.get(column.type)!.columnType;
     return column.nullable ? `Nullable${base}` : base;
 }
 
-function packageFor(column: ColumnIR): string {
+function packageFor(column: ColumnIR, enums?: EnumLookup): string {
     if (column.type === "Unsupported") return "schema_unsupported";
     if (column.type === "Enum") {
-        if (!column.enum) throw new Error(`column ${column.name}: enum type is missing`);
-        const base = enumPackageName(column.enum);
+        const item = lookupEnum(column, enums);
+        const base = item?.package ?? enumPackageName(column.enum!);
         return column.nullable ? `${base}_nullable` : base;
     }
     const base = SCALAR_BY_TYPE.get(column.type)!.packageName;
@@ -297,19 +304,32 @@ function enumPackage(item: EnumIR, nullable = false): EmittedFile {
     const lines: string[] = [];
     const push = (line = "") => lines.push(line);
 
-    push(`export enum ${item.name} {`);
-    for (const value of item.values) push(`  ${value.name}`);
-    push("}");
-    push();
+    const imports = [
+        `import expr { ColumnRef, Expr } "../expr.lt"`,
+        `import schema { Assignment } "../schema.lt"`,
+    ];
 
-    push(`export fn ${valueFn}(value: ${item.name}) -> Str {`);
-    push("  match value {");
-    for (const value of item.values) {
-        push(`    ${item.name}.${value.name} => ${ltString(value.dbName)}`);
+    if (nullable) {
+        // Reuse the canonical enum type and value mapping instead of declaring
+        // a second nominal type; `Role` from two packages is not interchangeable.
+        imports.push(
+            `import ${item.package} { ${item.name}, ${valueFn} } "./${item.package}.lt"`,
+        );
+    } else {
+        push(`export enum ${item.name} {`);
+        for (const value of item.values) push(`  ${value.name}`);
+        push("}");
+        push();
+
+        push(`export fn ${valueFn}(value: ${item.name}) -> Str {`);
+        push("  match value {");
+        for (const value of item.values) {
+            push(`    ${item.name}.${value.name} => ${ltString(value.dbName)}`);
+        }
+        push("  }");
+        push("}");
+        push();
     }
-    push("  }");
-    push("}");
-    push();
 
     push(`export struct ${columnType} {`);
     push("  embed as_expr: Expr");
@@ -409,8 +429,7 @@ function enumPackage(item: EnumIR, nullable = false): EmittedFile {
     push("}");
     push();
 
-    const content = `${header("schema/schema.json")}import expr { ColumnRef, Expr } "../expr.lt"
-import schema { Assignment } "../schema.lt"
+    const content = `${header("schema/schema.json")}${imports.join("\n")}
 
 package ${packageName} {
 ${lines.map((line) => (line.length > 0 ? `  ${line}` : "")).join("\n")}}
@@ -485,12 +504,17 @@ function defaultSql(value: DefaultIR | undefined): string {
     }
 }
 
-function columnValue(column: ColumnIR, tableName = "", schemaName: string | null = null): string {
+function columnValue(
+    column: ColumnIR,
+    tableName = "",
+    schemaName: string | null = null,
+    enums?: EnumLookup,
+): string {
     const schemaValue = schemaName === null ? "None" : `Some(${ltString(schemaName)})`;
     if (column.type === "Unsupported") {
         return `UnsupportedColumn(table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})`;
     }
-    return `${columnTypeFor(column)}(as_expr: expr.column(ColumnRef(schema: ${schemaValue}, table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})), table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, nullable: ${column.nullable})`;
+    return `${columnTypeFor(column, enums)}(as_expr: expr.column(ColumnRef(schema: ${schemaValue}, table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})), table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, nullable: ${column.nullable})`;
 }
 
 function embedFieldName(table: TableIR): string {
@@ -509,16 +533,16 @@ function tablePackageName(table: TableIR): string {
     return `schema_table_${toSnakeCase(table.name)}`;
 }
 
-function tablePackage(table: TableIR): EmittedFile {
+function tablePackage(table: TableIR, enums: EnumLookup): EmittedFile {
     const typeName = tableTypeName(table.name);
     const packageName = tablePackageName(table);
     const embeds = embedFieldName(table);
 
     const imports = new Map<string, Set<string>>();
     for (const column of table.columns) {
-        const pkg = packageFor(column);
+        const pkg = packageFor(column, enums);
         const types = imports.get(pkg) ?? new Set<string>();
-        types.add(columnTypeFor(column));
+        types.add(columnTypeFor(column, enums));
         imports.set(pkg, types);
     }
     const usesExpr = table.columns.some((column) => column.type !== "Unsupported");
@@ -537,7 +561,7 @@ function tablePackage(table: TableIR): EmittedFile {
     push(`export struct ${typeName} {`);
     push(`  embed ${embeds}: Table`);
     for (const column of table.columns) {
-        push(`  ${column.name}: ${columnTypeFor(column)}`);
+        push(`  ${column.name}: ${columnTypeFor(column, enums)}`);
     }
     push("}");
     push();
@@ -556,7 +580,7 @@ function tablePackage(table: TableIR): EmittedFile {
     push("  ),");
     for (const column of table.columns) {
         const schemaName = table.schema === "public" ? null : table.schema;
-        push(`  ${column.name}: ${columnValue(column, table.dbName, schemaName)},`);
+        push(`  ${column.name}: ${columnValue(column, table.dbName, schemaName, enums)},`);
     }
     push(")");
     push();
@@ -574,7 +598,7 @@ function tablePackage(table: TableIR): EmittedFile {
         if (column.type === "Unsupported") {
             push(`    ${field}: UnsupportedColumn(table: name, column: t.${field}.column, sql_type: t.${field}.sql_type, nullable: t.${field}.nullable),`);
         } else {
-            push(`    ${field}: ${columnTypeFor(column)}(`);
+            push(`    ${field}: ${columnTypeFor(column, enums)}(`);
             push(`      as_expr: expr.column(ColumnRef(schema: None, table: name, column: t.${field}.column, sql_type: ${ltString(column.nativeType)}, nullable: t.${field}.nullable)),`);
             push(`      table: name,`);
             push(`      column: t.${field}.column,`);
@@ -595,7 +619,8 @@ ${lines.map((line) => (line.length > 0 ? `  ${line}` : "")).join("\n")}}
 }
 
 function tablePackages(schema: SchemaIR): EmittedFile[] {
-    return schema.tables.map((table) => tablePackage(table));
+    const enums = new Map(schema.enums.map((item) => [item.name, item]));
+    return schema.tables.map((table) => tablePackage(table, enums));
 }
 
 function schemaAllPackage(schema: SchemaIR): EmittedFile | undefined {
@@ -658,8 +683,8 @@ function tablesPackage(schema: SchemaIR): EmittedFile | undefined {
         body.push("");
     }
 
-    if (schema.tables.some((table) => table.name === "all_table_meta")) {
-        throw new Error('table name "all_table_meta" collides with the generated metadata list');
+    if (schema.tables.some((table) => `${table.name}_meta` === "all_table_meta")) {
+        throw new Error('table name "all_table" collides with the generated metadata list');
     }
     body.push("export let all_table_meta: List<TableMeta> = [");
     for (const table of schema.tables) body.push(`  ${table.name}_meta,`);
