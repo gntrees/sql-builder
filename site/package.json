@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "vite",
     "build": "bun run scripts/build.ts",
-    "verify": "tsc --noEmit && bun run build && bun run scripts/verify.ts"
+    "verify": "tsc --noEmit && bun run scripts/demo-check.ts && bun run build && bun run scripts/verify.ts"
   },
   "dependencies": {
     "@solidjs/router": "2.0.1",
@@ -23,6 +23,7 @@
   "devDependencies": {
     "@solidjs/vite-plugin": "3.0.1",
     "@types/node": "22",
+    "drizzle-orm": "0.44.4",
     "gray-matter": "4.0.3",
     "markdown-it": "15.0.3",
     "shiki": "4.6.0",

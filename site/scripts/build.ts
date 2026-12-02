@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -44,6 +44,13 @@ function outputPath(url: string): string {
 }
 
 async function main(): Promise<void> {
+  const generatedEntry = resolve(siteRoot, "../generated/drizzle/typescript/src/db.ts");
+  if (!existsSync(generatedEntry)) {
+    throw new Error(
+      "generated/drizzle/typescript is missing. Run `bun run drizzle:build` (with LT_BIN set or lt on PATH) before building the site; the home demo imports the emitted TypeScript package.",
+    );
+  }
+
   rmSync(dist, { recursive: true, force: true });
 
   console.log("build: client bundle");

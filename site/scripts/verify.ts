@@ -50,6 +50,8 @@ if (existsSync(join(clientDir, "index.html"))) {
   const home = read("index.html");
   check(!home.includes('<div id="app"></div>'), "index.html: home page was not prerendered");
   check(home.includes("Write the query once"), "index.html: home content is missing");
+  check(home.includes("default query"), "index.html: demo preview is missing");
+  check(!home.includes('data-demo-ready="true"'), "index.html: interactive demo should not run during SSR");
 }
 
 if (failures.length > 0) {

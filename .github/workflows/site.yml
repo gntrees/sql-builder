@@ -23,9 +23,36 @@ jobs:
         with:
           bun-version: "1.4.5"
 
+      # The home demo imports the emitted TypeScript package, so the site job
+      # needs the pinned LT compiler and the Rust codegen.
+      - uses: actions/checkout@v4
+        with:
+          repository: gntrees/lingua-tungga
+          ref: 13fe9e6c15eb29517ca78c033db307d52bba0998
+          path: .lt-src
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.96.0"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .lt-src -> target
+            . -> target
+
+      - name: Build the LT compiler
+        run: cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt
+
+      - name: Put LT on PATH
+        run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
+
       - name: Install site dependencies
         working-directory: site
         run: bun install --frozen-lockfile
+
+      - name: Emit the TypeScript port
+        run: cargo run --quiet --bin sql-builder -- build
 
       - name: Verify site
         run: bun run site:verify

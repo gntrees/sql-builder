@@ -1,3 +1,5 @@
+import { DemoIsland } from "~/demo/island";
+
 const DIALECTS = [
   {
     name: "Postgres",
@@ -39,6 +41,18 @@ export default function Home() {
             Source on GitHub
           </a>
         </div>
+      </section>
+
+      <section class="proof" aria-labelledby="proof-title">
+        <div class="proof__head">
+          <h2 id="proof-title">Both engines, in your browser</h2>
+          <p>
+            Change the query. The left side is this repository's TypeScript port; the right side is{" "}
+            <code>drizzle-orm@0.44.4</code>. They should never differ — not by a character, not by a
+            parameter.
+          </p>
+        </div>
+        <DemoIsland />
       </section>
 
       <section class="pipeline" aria-label="The pipeline">

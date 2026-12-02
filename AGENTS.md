@@ -13,7 +13,7 @@ retired.
 | `drizzle/playground/**` | `bun run playground` (butuh Docker + Postgres/MySQL) |
 | `schema/playground/**` | `bun run schema:playground` |
 | `crates/**`, `Cargo.toml` | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
-| `site/**` | `bun run site:verify` |
+| `site/**` | `bun run site:verify` (butuh `generated/drizzle/typescript`; jalankan `bun run drizzle:build` dulu) |
 | Shell script | `bash -n <script>` |
 
 `bun run drizzle:db` menjalankan roundtrip database dan membutuhkan Docker.
