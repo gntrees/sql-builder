@@ -1,4 +1,5 @@
 mod cmd_build;
+mod cmd_parity;
 mod cmd_playground;
 mod cmd_schema;
 mod lt;
@@ -37,6 +38,11 @@ enum Command {
         #[command(subcommand)]
         command: cmd_playground::PlaygroundCommand,
     },
+    /// Frozen-oracle parity gates.
+    Parity {
+        #[command(subcommand)]
+        command: cmd_parity::ParityCommand,
+    },
 }
 
 fn main() -> Result<()> {
@@ -45,5 +51,6 @@ fn main() -> Result<()> {
         Command::Build => cmd_build::run(),
         Command::Schema { command } => cmd_schema::run(command),
         Command::Playground { command } => cmd_playground::run(command),
+        Command::Parity { command } => cmd_parity::run(command),
     }
 }

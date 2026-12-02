@@ -1,0 +1,1059 @@
+{
+  "version": 1,
+  "hash": "6ab07af372b6abe092b16edbd17078a37715d4279e2e99b04250d46e8ad763e1",
+  "cases": [
+    {
+      "name": "raw sql is passed through",
+      "expected": {
+        "sql": "select 1",
+        "params": []
+      },
+      "actual": {
+        "sql": "select 1",
+        "params": []
+      }
+    },
+    {
+      "name": "one parameter is numbered $1",
+      "expected": {
+        "sql": "select $1",
+        "params": [
+          "x"
+        ]
+      },
+      "actual": {
+        "sql": "select $1",
+        "params": [
+          "x"
+        ]
+      }
+    },
+    {
+      "name": "identifiers are quoted and table-qualified",
+      "expected": {
+        "sql": "select \"users\".\"id\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"users\".\"id\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "identifier quotes are not escaped (drizzle quirk)",
+      "expected": {
+        "sql": "select \"we\"ird\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"we\"ird\"",
+        "params": []
+      }
+    },
+    {
+      "name": "mysql identifiers use backticks",
+      "expected": {
+        "sql": "select `users`",
+        "params": []
+      },
+      "actual": {
+        "sql": "select `users`",
+        "params": []
+      }
+    },
+    {
+      "name": "every scalar parameter type keeps its order",
+      "expected": {
+        "sql": "select $1, $2, $3, $4, $5, $6",
+        "params": [
+          1,
+          true,
+          false,
+          null,
+          2.5,
+          "x"
+        ]
+      },
+      "actual": {
+        "sql": "select $1, $2, $3, $4, $5, $6",
+        "params": [
+          1,
+          true,
+          false,
+          null,
+          2.5,
+          "x"
+        ]
+      }
+    },
+    {
+      "name": "parameter factories match the tag",
+      "expected": {
+        "sql": "select $1, $2, $3, $4, $5",
+        "params": [
+          1,
+          2.5,
+          true,
+          null,
+          "x"
+        ]
+      },
+      "actual": {
+        "sql": "select $1, $2, $3, $4, $5",
+        "params": [
+          1,
+          2.5,
+          true,
+          null,
+          "x"
+        ]
+      }
+    },
+    {
+      "name": "column is table-qualified",
+      "expected": {
+        "sql": "\"users\".\"id\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "\"users\".\"id\"",
+        "params": []
+      }
+    },
+    {
+      "name": "table ref has no qualification",
+      "expected": {
+        "sql": "\"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "\"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "aliased column uses the alias",
+      "expected": {
+        "sql": "\"u\".\"id\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "\"u\".\"id\"",
+        "params": []
+      }
+    },
+    {
+      "name": "aliased ref is the alias only",
+      "expected": {
+        "sql": "\"u\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "\"u\"",
+        "params": []
+      }
+    },
+    {
+      "name": "schema-qualified column",
+      "expected": {
+        "sql": "\"auth\".\"accounts\".\"account_id\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "\"auth\".\"accounts\".\"account_id\"",
+        "params": []
+      }
+    },
+    {
+      "name": "schema-qualified table ref",
+      "expected": {
+        "sql": "\"auth\".\"accounts\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "\"auth\".\"accounts\"",
+        "params": []
+      }
+    },
+    {
+      "name": "schema-qualified alias replaces the schema qualification",
+      "expected": {
+        "sql": "select \"account_id\" from \"auth\".\"accounts\" \"a\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"account_id\" from \"auth\".\"accounts\" \"a\"",
+        "params": []
+      }
+    },
+    {
+      "name": "single column is unqualified",
+      "expected": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "empty selection means every column",
+      "expected": {
+        "sql": "select \"id\", \"name\", \"age\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\", \"name\", \"age\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "where equality",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" = $1",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" = $1",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "and/or are parenthesized",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where (\"users\".\"name\" = $1 and (\"users\".\"age\" > $2 or \"users\".\"age\" is null))",
+        "params": [
+          "a",
+          18
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where (\"users\".\"name\" = $1 and (\"users\".\"age\" > $2 or \"users\".\"age\" is null))",
+        "params": [
+          "a",
+          18
+        ]
+      }
+    },
+    {
+      "name": "not has no parentheses",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where not \"users\".\"id\" = $1",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where not \"users\".\"id\" = $1",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "ne uses <>",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" <> $1",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" <> $1",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "in list",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" in ($1, $2, $3)",
+        "params": [
+          1,
+          2,
+          3
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" in ($1, $2, $3)",
+        "params": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "name": "empty in list becomes false",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where false",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where false",
+        "params": []
+      }
+    },
+    {
+      "name": "empty not-in list becomes true",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where true",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where true",
+        "params": []
+      }
+    },
+    {
+      "name": "is not null",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"age\" is not null",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"age\" is not null",
+        "params": []
+      }
+    },
+    {
+      "name": "between",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"age\" between $1 and $2",
+        "params": [
+          1,
+          10
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"age\" between $1 and $2",
+        "params": [
+          1,
+          10
+        ]
+      }
+    },
+    {
+      "name": "not between",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"age\" not between $1 and $2",
+        "params": [
+          1,
+          10
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"age\" not between $1 and $2",
+        "params": [
+          1,
+          10
+        ]
+      }
+    },
+    {
+      "name": "like family",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where (\"users\".\"name\" like $1 and \"users\".\"name\" not like $2 and \"users\".\"name\" ilike $3 and \"users\".\"name\" not ilike $4)",
+        "params": [
+          "A%",
+          "B%",
+          "a%",
+          "b%"
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where (\"users\".\"name\" like $1 and \"users\".\"name\" not like $2 and \"users\".\"name\" ilike $3 and \"users\".\"name\" not ilike $4)",
+        "params": [
+          "A%",
+          "B%",
+          "a%",
+          "b%"
+        ]
+      }
+    },
+    {
+      "name": "order by, limit, and offset",
+      "expected": {
+        "sql": "select \"id\" from \"users\" order by \"users\".\"name\" asc, \"users\".\"id\" desc limit $1 offset $2",
+        "params": [
+          10,
+          5
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" order by \"users\".\"name\" asc, \"users\".\"id\" desc limit $1 offset $2",
+        "params": [
+          10,
+          5
+        ]
+      }
+    },
+    {
+      "name": "aggregates and group by",
+      "expected": {
+        "sql": "select \"age\", count(*) from \"users\" group by \"users\".\"age\" having count(*) > $1",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "select \"age\", count(*) from \"users\" group by \"users\".\"age\" having count(*) > $1",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "sum over an unqualified field",
+      "expected": {
+        "sql": "select sum(\"age\") from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select sum(\"age\") from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "distinct",
+      "expected": {
+        "sql": "select distinct \"id\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select distinct \"id\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "aliased from keeps the original name",
+      "expected": {
+        "sql": "select \"id\" from \"users\" \"u\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" \"u\"",
+        "params": []
+      }
+    },
+    {
+      "name": "left join",
+      "expected": {
+        "sql": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      }
+    },
+    {
+      "name": "inner join",
+      "expected": {
+        "sql": "select \"users\".\"id\" from \"users\" inner join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"users\".\"id\" from \"users\" inner join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      }
+    },
+    {
+      "name": "right join",
+      "expected": {
+        "sql": "select \"users\".\"id\" from \"users\" right join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"users\".\"id\" from \"users\" right join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      }
+    },
+    {
+      "name": "full join",
+      "expected": {
+        "sql": "select \"users\".\"id\" from \"users\" full join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"users\".\"id\" from \"users\" full join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"",
+        "params": []
+      }
+    },
+    {
+      "name": "join with order and limit",
+      "expected": {
+        "sql": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\" order by \"users\".\"id\" asc limit $1",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\" order by \"users\".\"id\" asc limit $1",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "subquery in from",
+      "expected": {
+        "sql": "select \"id\" from (select \"id\", \"name\" from \"users\") \"s\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from (select \"id\", \"name\" from \"users\") \"s\"",
+        "params": []
+      }
+    },
+    {
+      "name": "exists subquery",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where exists (select \"id\" from \"posts\" where \"posts\".\"user_id\" = \"users\".\"id\")",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where exists (select \"id\" from \"posts\" where \"posts\".\"user_id\" = \"users\".\"id\")",
+        "params": []
+      }
+    },
+    {
+      "name": "in subquery",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" in (select \"user_id\" from \"posts\")",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" in (select \"user_id\" from \"posts\")",
+        "params": []
+      }
+    },
+    {
+      "name": "cte",
+      "expected": {
+        "sql": "with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = $1) select \"id\" from \"active\"",
+        "params": [
+          "a"
+        ]
+      },
+      "actual": {
+        "sql": "with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = $1) select \"id\" from \"active\"",
+        "params": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "union",
+      "expected": {
+        "sql": "(select \"id\" from \"users\") union (select \"id\" from \"posts\")",
+        "params": []
+      },
+      "actual": {
+        "sql": "(select \"id\" from \"users\") union (select \"id\" from \"posts\")",
+        "params": []
+      }
+    },
+    {
+      "name": "union all",
+      "expected": {
+        "sql": "(select \"id\" from \"users\") union all (select \"id\" from \"posts\")",
+        "params": []
+      },
+      "actual": {
+        "sql": "(select \"id\" from \"users\") union all (select \"id\" from \"posts\")",
+        "params": []
+      }
+    },
+    {
+      "name": "intersect",
+      "expected": {
+        "sql": "(select \"id\" from \"users\") intersect (select \"id\" from \"posts\")",
+        "params": []
+      },
+      "actual": {
+        "sql": "(select \"id\" from \"users\") intersect (select \"id\" from \"posts\")",
+        "params": []
+      }
+    },
+    {
+      "name": "except",
+      "expected": {
+        "sql": "(select \"id\" from \"users\") except (select \"id\" from \"posts\")",
+        "params": []
+      },
+      "actual": {
+        "sql": "(select \"id\" from \"users\") except (select \"id\" from \"posts\")",
+        "params": []
+      }
+    },
+    {
+      "name": "union with order and limit",
+      "expected": {
+        "sql": "(select \"id\" from \"users\") union (select \"id\" from \"posts\") order by \"id\" asc  limit $1",
+        "params": [
+          2
+        ]
+      },
+      "actual": {
+        "sql": "(select \"id\" from \"users\") union (select \"id\" from \"posts\") order by \"id\" asc  limit $1",
+        "params": [
+          2
+        ]
+      }
+    },
+    {
+      "name": "cte with union",
+      "expected": {
+        "sql": "(with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = $1) select \"id\" from \"users\") union (select \"id\" from \"posts\")",
+        "params": [
+          "a"
+        ]
+      },
+      "actual": {
+        "sql": "(with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = $1) select \"id\" from \"users\") union (select \"id\" from \"posts\")",
+        "params": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "insert fills omitted columns with default",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, $2)",
+        "params": [
+          "a",
+          3
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, $2)",
+        "params": [
+          "a",
+          3
+        ]
+      }
+    },
+    {
+      "name": "multi-row insert",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, $2), (default, $3, $4)",
+        "params": [
+          "a",
+          3,
+          "b",
+          4
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, $2), (default, $3, $4)",
+        "params": [
+          "a",
+          3,
+          "b",
+          4
+        ]
+      }
+    },
+    {
+      "name": "insert returning every column",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) returning \"id\", \"name\", \"age\"",
+        "params": [
+          "a"
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) returning \"id\", \"name\", \"age\"",
+        "params": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "insert returning a column",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) returning \"id\"",
+        "params": [
+          "a"
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) returning \"id\"",
+        "params": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "on conflict do nothing",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict do nothing",
+        "params": [
+          "a"
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict do nothing",
+        "params": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "on conflict target do nothing",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict (\"id\") do nothing",
+        "params": [
+          "a"
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict (\"id\") do nothing",
+        "params": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "on conflict do update",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict (\"id\") do update set \"name\" = $2",
+        "params": [
+          "a",
+          "b"
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict (\"id\") do update set \"name\" = $2",
+        "params": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "name": "update",
+      "expected": {
+        "sql": "update \"users\" set \"name\" = $1 where \"users\".\"id\" = $2",
+        "params": [
+          "x",
+          1
+        ]
+      },
+      "actual": {
+        "sql": "update \"users\" set \"name\" = $1 where \"users\".\"id\" = $2",
+        "params": [
+          "x",
+          1
+        ]
+      }
+    },
+    {
+      "name": "update returning every column",
+      "expected": {
+        "sql": "update \"users\" set \"name\" = $1, \"age\" = $2 where \"users\".\"id\" = $3 returning \"id\", \"name\", \"age\"",
+        "params": [
+          "x",
+          2,
+          1
+        ]
+      },
+      "actual": {
+        "sql": "update \"users\" set \"name\" = $1, \"age\" = $2 where \"users\".\"id\" = $3 returning \"id\", \"name\", \"age\"",
+        "params": [
+          "x",
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "delete",
+      "expected": {
+        "sql": "delete from \"users\" where \"users\".\"id\" = $1",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "delete from \"users\" where \"users\".\"id\" = $1",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "delete returning a column",
+      "expected": {
+        "sql": "delete from \"users\" where \"users\".\"id\" = $1 returning \"id\"",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "delete from \"users\" where \"users\".\"id\" = $1 returning \"id\"",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "select with limit",
+      "expected": {
+        "sql": "select `id` from `users` where `users`.`id` = ? limit ?",
+        "params": [
+          1,
+          2
+        ]
+      },
+      "actual": {
+        "sql": "select `id` from `users` where `users`.`id` = ? limit ?",
+        "params": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "insert on duplicate key update",
+      "expected": {
+        "sql": "insert into `users` (`id`, `name`, `age`) values (default, ?, default) on duplicate key update `name` = ?",
+        "params": [
+          "a",
+          "b"
+        ]
+      },
+      "actual": {
+        "sql": "insert into `users` (`id`, `name`, `age`) values (default, ?, default) on duplicate key update `name` = ?",
+        "params": [
+          "a",
+          "b"
+        ]
+      }
+    },
+    {
+      "name": "update",
+      "expected": {
+        "sql": "update `users` set `name` = ? where `users`.`id` = ?",
+        "params": [
+          "x",
+          1
+        ]
+      },
+      "actual": {
+        "sql": "update `users` set `name` = ? where `users`.`id` = ?",
+        "params": [
+          "x",
+          1
+        ]
+      }
+    },
+    {
+      "name": "delete",
+      "expected": {
+        "sql": "delete from `users` where `users`.`id` = ?",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "delete from `users` where `users`.`id` = ?",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "select with limit",
+      "expected": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" = ? limit ?",
+        "params": [
+          1,
+          2
+        ]
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" where \"users\".\"id\" = ? limit ?",
+        "params": [
+          1,
+          2
+        ]
+      }
+    },
+    {
+      "name": "insert uses null for omitted columns",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\") values (null, ?) on conflict do nothing",
+        "params": [
+          "a"
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\") values (null, ?) on conflict do nothing",
+        "params": [
+          "a"
+        ]
+      }
+    },
+    {
+      "name": "update",
+      "expected": {
+        "sql": "update \"users\" set \"name\" = ? where \"users\".\"id\" = ?",
+        "params": [
+          "x",
+          1
+        ]
+      },
+      "actual": {
+        "sql": "update \"users\" set \"name\" = ? where \"users\".\"id\" = ?",
+        "params": [
+          "x",
+          1
+        ]
+      }
+    },
+    {
+      "name": "delete",
+      "expected": {
+        "sql": "delete from \"users\" where \"users\".\"id\" = ?",
+        "params": [
+          1
+        ]
+      },
+      "actual": {
+        "sql": "delete from \"users\" where \"users\".\"id\" = ?",
+        "params": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "renaming the selection key does not alias the column",
+      "expected": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "chained set operators keep the earlier operand",
+      "expected": {
+        "sql": "((select \"id\" from \"users\") union (select \"id\" from \"posts\")) intersect (select \"id\" from \"users\")",
+        "params": []
+      },
+      "actual": {
+        "sql": "((select \"id\" from \"users\") union (select \"id\" from \"posts\")) intersect (select \"id\" from \"users\")",
+        "params": []
+      }
+    },
+    {
+      "name": "a limit on the left operand stays inside the set operand",
+      "expected": {
+        "sql": "(select \"id\" from \"users\" limit $1) union (select \"id\" from \"posts\")",
+        "params": [
+          5
+        ]
+      },
+      "actual": {
+        "sql": "(select \"id\" from \"users\" limit $1) union (select \"id\" from \"posts\")",
+        "params": [
+          5
+        ]
+      }
+    },
+    {
+      "name": "negative limit is dropped",
+      "expected": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "zero offset is dropped",
+      "expected": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "sqlite nested operand without a dialect",
+      "expected": {
+        "sql": "select \"id\" from \"users\" union select \"id\" from \"users\" union select \"id\" from \"users\"",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" union select \"id\" from \"users\" union select \"id\" from \"users\"",
+        "params": []
+      }
+    },
+    {
+      "name": "update emits assignments in table order",
+      "expected": {
+        "sql": "update \"users\" set \"name\" = $1, \"age\" = $2 where \"users\".\"id\" = $3",
+        "params": [
+          "x",
+          2,
+          1
+        ]
+      },
+      "actual": {
+        "sql": "update \"users\" set \"name\" = $1, \"age\" = $2 where \"users\".\"id\" = $3",
+        "params": [
+          "x",
+          2,
+          1
+        ]
+      }
+    },
+    {
+      "name": "conflict target and set keep drizzle order and separators",
+      "expected": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, $2) on conflict (\"name\",\"age\") do update set \"name\" = $3, \"age\" = $4",
+        "params": [
+          "a",
+          1,
+          "b",
+          2
+        ]
+      },
+      "actual": {
+        "sql": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, $2) on conflict (\"name\",\"age\") do update set \"name\" = $3, \"age\" = $4",
+        "params": [
+          "a",
+          1,
+          "b",
+          2
+        ]
+      }
+    },
+    {
+      "name": "sqlite set order by has no trailing space",
+      "expected": {
+        "sql": "select \"id\" from \"users\" union select \"id\" from \"users\" order by \"id\" asc",
+        "params": []
+      },
+      "actual": {
+        "sql": "select \"id\" from \"users\" union select \"id\" from \"users\" order by \"id\" asc",
+        "params": []
+      }
+    }
+  ]
+}
