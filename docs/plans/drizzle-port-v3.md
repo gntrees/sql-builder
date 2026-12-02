@@ -1,7 +1,7 @@
 # Plan: Port Drizzle v3 (fluent API di atas LT 0.6.0)
 
-Status: **slice 1 selesai** — core fluent + codegen + smoke 3 target hijau;
-migrasi parity/playground belum.
+Status: **selesai** — core fluent, codegen, differential, playground, dan DB roundtrip hijau.
+Gate Go belum dijalankan lokal (toolchain tidak ada di PATH).
 Branch: `experiment/drizzle-port-v3` (base: `playground/schema-cases`)
 Direktori: `lt-drizzle-v2/` (in-place; nama dipertahankan)
 Compiler: **Lingua Tungga v0.6.0**, tag `v0.6.0`, commit `13fe9e6`
@@ -148,9 +148,10 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 | Emit 3 target | selesai | `bash lt-drizzle-v2/build.sh` |
 | `tsc` + `mypy --strict` | selesai | bersih pada paket generated |
 | Migrasi differential (64 kasus) | selesai | `bun test lt-drizzle-v2/parity/differential.test.ts` 64 pass |
-| Migrasi playground (41 kasus) | berjalan | — |
+| Migrasi playground (41 kasus) | selesai | `playground.sh`: 41/41 TS + Py; Go skipped |
 | Kolom tabel ber-schema | selesai | `"auth"."audit"."id"` di runtime schema test |
 | Roundtrip DB | selesai | `verify-db.sh`: 20 pass (Postgres + MySQL) |
+| Gate akhir | selesai | `verify.sh` exit 0; `playground.sh` 41/41; `verify-db.sh` 20/20 |
 
 Gate slice berikutnya:
 
@@ -159,5 +160,7 @@ lt check lt-drizzle-v2/src/index.lt
 bash lt-drizzle-v2/build.sh
 lt test -t ts lt-drizzle-v2/src/api_test.lt
 lt test -t py lt-drizzle-v2/src/api_test.lt
-bun test lt-drizzle-v2/parity/differential.test.ts   # setelah dimigrasikan
+bun test lt-drizzle-v2/parity/differential.test.ts
+bash lt-drizzle-v2/playground.sh
+bash lt-drizzle-v2/verify-db.sh
 ```

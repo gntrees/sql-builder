@@ -62,5 +62,5 @@ if command -v go >/dev/null 2>&1; then
   ( cd .lt/test-v2/go && go test ./... >/dev/null )
 fi
 
-echo "== differential (drizzle vs .lt v2) =="
+echo "== differential (drizzle vs .lt v3) =="
 bun test lt-drizzle-v2/parity/differential.test.ts
