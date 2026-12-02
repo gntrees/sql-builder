@@ -1,13 +1,10 @@
 name: playground
 
 on:
-  # The playground gate runs three language targets plus real databases. It is
-  # intentionally not part of every push/PR; run `bun run playground` locally.
-  push:
-    branches: [main, experiment/drizzle-port-v3]
-    paths:
-      - "lt-drizzle-v2/**"
-      - ".github/workflows/playground.yml"
+  # The playground gate runs three language targets plus real databases and
+  # deploys Pages. The committed evidence depends on the toolchain (Go skips
+  # when absent), so it cannot be a deterministic push gate. Run it manually
+  # (`workflow_dispatch`) or locally with `bun run playground`.
   workflow_dispatch:
 
 permissions:
