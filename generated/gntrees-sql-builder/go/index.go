@@ -1152,6 +1152,7 @@ func (b *SqlBuilder) Parse() any {
 	var hasOrder any = ltBool(false)
 	var tmp any = ltString("")
 	var tmp2 any = ltString("")
+	var litText any = ltString("")
 	var tmpRef any = ltString("")
 	var subAlias any = ltString("")
 	var withFirst any = ltBool(true)
@@ -1185,7 +1186,11 @@ func (b *SqlBuilder) Parse() any {
 	  arg := __a[0]
 	  var outLiteral any = ltString("")
 	  if ltTruthy(ltHas(arg, ltString("string"))) {
-	    outLiteral = ltStrConcat(ltString("'"), ltStrConcat(ltReplace(ltCall(__fns, "asString", arg), ltString("'"), ltString("''")), ltString("'")))
+	    litText = ltCall(__fns, "asString", arg)
+	    if ltValueEquals(quote, ltString("`")) {
+	      litText = ltReplace(litText, ltString("\\"), ltString("\\\\"))
+	    }
+	    outLiteral = ltStrConcat(ltString("'"), ltStrConcat(ltReplace(litText, ltString("'"), ltString("''")), ltString("'")))
 	  } else if ltTruthy(ltHas(arg, ltString("number"))) {
 	    outLiteral = ltToString(ltGet(ltGet(arg, ltString("number")), ltString("value")))
 	  } else if ltTruthy(ltHas(arg, ltString("boolean"))) {
@@ -1278,15 +1283,7 @@ func (b *SqlBuilder) Parse() any {
 	        sql = ltBufAppend(sql, ltCall(__fns, "identStr", tmpRef))
 	        wsql = ltBufAppend(wsql, ltCall(__fns, "identStr", tmpRef))
 	      } else {
-	        params = ltListPush(params, rawVal)
-	        if ltValueEquals(dialect, ltString("postgres")) {
-	          tmp = ltStrConcat(ltString("$"), ltToString(ltListLen(params)))
-	        } else {
-	          tmp = ltString("?")
-	        }
-	        sql = ltBufAppend(sql, tmp)
-	        tmp2 = ltCall(__fns, "literalOf", rawVal)
-	        wsql = ltBufAppend(wsql, tmp2)
+	        panic(ltToString(ltString("sql-builder parse: a raw template expression must be a column or table reference")))
 	      }
 	    } else {
 	      params = ltListPush(params, rawVal)
@@ -2232,6 +2229,7 @@ func (b *SqlBuilder) Parse() any {
 	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	            }
 	          } else if ltValueEquals(nameNorm, ltString("raw")) {
+	            ltCall(__fns, "flushOrder")
 	            ltCall(__fns, "emitRaw", node)
 	          } else if ltValueEquals(nameNorm, ltString("as")) {
 	            subAlias = ltStrConcat(ltString("AS "), ltCall(__fns, "identStr", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))))
@@ -3407,7 +3405,7 @@ func (b *SqlBuilder) Parse() any {
 	        } else if ltValueEquals(pn, ltString("raw")) {
 	          ltCall(__fns, "emitRaw", node)
 	        } else {
-	          panic(ltToString(ltString("sql-builder parse: unsupported predicate")))
+	          panic(ltToString(ltStrConcat(ltString("sql-builder parse: unsupported predicate "), pn)))
 	        }
 	      }
 	    }

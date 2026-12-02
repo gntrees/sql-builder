@@ -675,3 +675,35 @@ test("parse labels a string passed to with", () => {
         /with\(\) requires a builder/,
     );
 });
+
+test("parse escapes backslashes in mysql inline literals", () => {
+    const c = qb();
+    const result = c
+        .select(c.col("id"))
+        .where(c.col("x").eq("a\\b"))
+        .setDialect("mysql")
+        .parse();
+    expect(result.sqlWithParam).toBe("SELECT `id` WHERE `x` = 'a\\\\b'");
+});
+
+test("parse flushes order before a raw clause", () => {
+    const c = qb();
+    const result = c
+        .select(c.col("id"))
+        .from(c.table("t"))
+        .orderBy(c.col("a"))
+        .raw`FOR UPDATE`
+        .setDialect("postgres")
+        .parse();
+    expect(result.sql).toBe('SELECT "id" FROM "t" ORDER BY "a" FOR UPDATE');
+});
+
+test("parse rejects non-reference expressions inside raw templates", () => {
+    const c = qb();
+    expect(() =>
+        c
+            .select(c.raw`${c.col("a").op("+", 1)}`.as("v"))
+            .setDialect("postgres")
+            .parse(),
+    ).toThrow(/raw template expression must be a column/);
+});

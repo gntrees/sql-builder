@@ -790,6 +790,7 @@ class SqlBuilder implements Structure {
     dynamic hasOrder = Lt.boolean(false);
     dynamic tmp = Lt.string("");
     dynamic tmp2 = Lt.string("");
+    dynamic litText = Lt.string("");
     dynamic tmpRef = Lt.string("");
     dynamic subAlias = Lt.string("");
     dynamic withFirst = Lt.boolean(true);
@@ -828,7 +829,11 @@ class SqlBuilder implements Structure {
       final arg = __a[0];
       dynamic outLiteral = Lt.string("");
       if (Lt.truthy(Lt.has(arg, Lt.string("string")))) {
-        outLiteral = Lt.strConcat(Lt.string("'"), Lt.strConcat(Lt.replace(__fns["asString"]!([arg]), Lt.string("'"), Lt.string("''")), Lt.string("'")));
+        litText = __fns["asString"]!([arg]);
+        if (Lt.valueEquals(quote, Lt.string("`"))) {
+          litText = Lt.replace(litText, Lt.string("\\"), Lt.string("\\\\"));
+        }
+        outLiteral = Lt.strConcat(Lt.string("'"), Lt.strConcat(Lt.replace(litText, Lt.string("'"), Lt.string("''")), Lt.string("'")));
       }
       else if (Lt.truthy(Lt.has(arg, Lt.string("number")))) {
         outLiteral = Lt.asString(Lt.get(Lt.get(arg, Lt.string("number")), Lt.string("value")));
@@ -941,16 +946,7 @@ class SqlBuilder implements Structure {
             wsql = Lt.bufAppend(wsql, __fns["identStr"]!([tmpRef]));
           }
           else {
-            params = Lt.listPush(params, rawVal);
-            if (Lt.valueEquals(dialect, Lt.string("postgres"))) {
-              tmp = Lt.strConcat(Lt.string("\$"), Lt.asString(Lt.listLen(params)));
-            }
-            else {
-              tmp = Lt.string("?");
-            }
-            sql = Lt.bufAppend(sql, tmp);
-            tmp2 = __fns["literalOf"]!([rawVal]);
-            wsql = Lt.bufAppend(wsql, tmp2);
+            throw LtError(Lt.asString(Lt.string("sql-builder parse: a raw template expression must be a column or table reference")));
           }
         }
         else {
@@ -1994,6 +1990,7 @@ class SqlBuilder implements Structure {
                 }
               }
               else if (Lt.valueEquals(nameNorm, Lt.string("raw"))) {
+                __fns["flushOrder"]!([]);
                 __fns["emitRaw"]!([node]);
               }
               else if (Lt.valueEquals(nameNorm, Lt.string("as"))) {
@@ -3260,7 +3257,7 @@ class SqlBuilder implements Structure {
               __fns["emitRaw"]!([node]);
             }
             else {
-              throw LtError(Lt.asString(Lt.string("sql-builder parse: unsupported predicate")));
+              throw LtError(Lt.asString(Lt.strConcat(Lt.string("sql-builder parse: unsupported predicate "), pn)));
             }
           }
         }

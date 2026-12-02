@@ -784,6 +784,7 @@ class SqlBuilder implements Structure {
         Object[] hasOrder = new Object[]{ Lt.bool(false) };
         Object[] tmp = new Object[]{ Lt.str("") };
         Object[] tmp2 = new Object[]{ Lt.str("") };
+        Object[] litText = new Object[]{ Lt.str("") };
         Object[] tmpRef = new Object[]{ Lt.str("") };
         Object[] subAlias = new Object[]{ Lt.str("") };
         Object[] withFirst = new Object[]{ Lt.bool(true) };
@@ -817,7 +818,11 @@ class SqlBuilder implements Structure {
           Object[] arg = new Object[]{ __a[0] };
           Object[] outLiteral = new Object[]{ Lt.str("") };
           if (Lt.truthy(Lt.has(arg[0], Lt.str("string")))) {
-            outLiteral[0] = Lt.str_concat(Lt.str("'"), Lt.str_concat(Lt.replace(Lt.call(__fns, "asString", arg[0]), Lt.str("'"), Lt.str("''")), Lt.str("'")));
+            litText[0] = Lt.call(__fns, "asString", arg[0]);
+            if (Lt.value_equals(quote[0], Lt.str("`"))) {
+              litText[0] = Lt.replace(litText[0], Lt.str("\\"), Lt.str("\\\\"));
+            }
+            outLiteral[0] = Lt.str_concat(Lt.str("'"), Lt.str_concat(Lt.replace(litText[0], Lt.str("'"), Lt.str("''")), Lt.str("'")));
           }
           else if (Lt.truthy(Lt.has(arg[0], Lt.str("number")))) {
             outLiteral[0] = Lt.to_string(Lt.get(Lt.get(arg[0], Lt.str("number")), Lt.str("value")));
@@ -927,16 +932,7 @@ class SqlBuilder implements Structure {
                     wsql[0] = Lt.bufAppend(wsql[0], Lt.call(__fns, "identStr", tmpRef[0]));
                   }
                   else {
-                    params[0] = Lt.listPush(params[0], rawVal[0]);
-                    if (Lt.value_equals(dialect[0], Lt.str("postgres"))) {
-                      tmp[0] = Lt.str_concat(Lt.str("$"), Lt.to_string(Lt.listLen(params[0])));
-                    }
-                    else {
-                      tmp[0] = Lt.str("?");
-                    }
-                    sql[0] = Lt.bufAppend(sql[0], tmp[0]);
-                    tmp2[0] = Lt.call(__fns, "literalOf", rawVal[0]);
-                    wsql[0] = Lt.bufAppend(wsql[0], tmp2[0]);
+                    throw new RuntimeException(Lt.to_string(Lt.str("sql-builder parse: a raw template expression must be a column or table reference")));
                   }
                 }
                 else {
@@ -2006,6 +2002,7 @@ class SqlBuilder implements Structure {
                         }
                       }
                       else if (Lt.value_equals(nameNorm[0], Lt.str("raw"))) {
+                        Lt.call(__fns, "flushOrder");
                         Lt.call(__fns, "emitRaw", node[0]);
                       }
                       else if (Lt.value_equals(nameNorm[0], Lt.str("as"))) {
@@ -3324,7 +3321,7 @@ class SqlBuilder implements Structure {
                       Lt.call(__fns, "emitRaw", node[0]);
                     }
                     else {
-                      throw new RuntimeException(Lt.to_string(Lt.str("sql-builder parse: unsupported predicate")));
+                      throw new RuntimeException(Lt.to_string(Lt.str_concat(Lt.str("sql-builder parse: unsupported predicate "), pn[0])));
                     }
                   }
               }

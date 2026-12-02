@@ -591,6 +591,7 @@ let orderW = "";
 let hasOrder = false;
 let tmp = "";
 let tmp2 = "";
+let litText = "";
 let tmpRef = "";
 let subAlias = "";
 let withFirst = true;
@@ -618,7 +619,11 @@ function identStr(name) {
 function literalOf(arg) {
   let outLiteral = "";
   if (!!(Object.prototype.hasOwnProperty.call(arg, "string"))) {
-    outLiteral = ("'" + (asString(arg).replaceAll("'", "''") + "'"));
+    litText = asString(arg);
+    if (quote === "`") {
+      litText = litText.replaceAll("\\", "\\\\");
+    }
+    outLiteral = ("'" + (litText.replaceAll("'", "''") + "'"));
   }
   else if (!!(Object.prototype.hasOwnProperty.call(arg, "number"))) {
     outLiteral = String(arg["number"]["value"]);
@@ -719,16 +724,7 @@ function emitRaw(node) {
         wsql = (wsql.push(identStr(tmpRef)), wsql);
       }
       else {
-        params = (params.push(rawVal), params);
-        if (dialect === "postgres") {
-          tmp = ("$" + String(params.length));
-        }
-        else {
-          tmp = "?";
-        }
-        sql = (sql.push(tmp), sql);
-        tmp2 = literalOf(rawVal);
-        wsql = (wsql.push(tmp2), wsql);
+        throw new Error(String("sql-builder parse: a raw template expression must be a column or table reference"));
       }
     }
     else {
@@ -1760,6 +1756,7 @@ function renderNodes(nodes, mode) {
             }
           }
           else if (nameNorm === "raw") {
+            flushOrder();
             emitRaw(node);
           }
           else if (nameNorm === "as") {
@@ -3026,7 +3023,7 @@ function renderNodes(nodes, mode) {
           emitRaw(node);
         }
         else {
-          throw new Error(String("sql-builder parse: unsupported predicate"));
+          throw new Error(String(("sql-builder parse: unsupported predicate " + pn)));
         }
       }
     }

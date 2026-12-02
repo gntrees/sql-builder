@@ -1035,6 +1035,7 @@ impl SqlBuilder {
         lt::set_var("hasOrder", lt::boolean(false));
         lt::set_var("tmp", lt::string(""));
         lt::set_var("tmp2", lt::string(""));
+        lt::set_var("litText", lt::string(""));
         lt::set_var("tmpRef", lt::string(""));
         lt::set_var("subAlias", lt::string(""));
         lt::set_var("withFirst", lt::boolean(true));
@@ -1073,7 +1074,11 @@ impl SqlBuilder {
           let __scope = lt::scope(&[("arg", __args[0].clone())]);
           let mut outLiteral = lt::string("");
           if (lt::truthy(&lt::has(&lt::get_var("arg"), &lt::string("string")))) {
-            outLiteral = lt::str_concat(&lt::string("'"), &lt::str_concat(&lt::replace(&lt::call_fn("asString", &[lt::get_var("arg")]), &lt::string("'"), &lt::string("''")), &lt::string("'")));
+            lt::set_var("litText", lt::call_fn("asString", &[lt::get_var("arg")]));
+            if (lt::value_equals(&lt::get_var("quote"), &lt::string("`"))) {
+              lt::set_var("litText", lt::replace(&lt::get_var("litText"), &lt::string("\\"), &lt::string("\\\\")));
+            }
+            outLiteral = lt::str_concat(&lt::string("'"), &lt::str_concat(&lt::replace(&lt::get_var("litText"), &lt::string("'"), &lt::string("''")), &lt::string("'")));
           }
           else if (lt::truthy(&lt::has(&lt::get_var("arg"), &lt::string("number")))) {
             outLiteral = lt::to_string(&lt::get_key(&lt::get_key(&lt::get_var("arg"), &lt::string("number")), &lt::string("value")));
@@ -1187,16 +1192,7 @@ impl SqlBuilder {
                 lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::call_fn("identStr", &[lt::get_var("tmpRef")])));
               }
               else {
-                lt::set_var("params", lt::list_push(lt::get_var("params"), rawVal.clone()));
-                if (lt::value_equals(&lt::get_var("dialect"), &lt::string("postgres"))) {
-                  lt::set_var("tmp", lt::str_concat(&lt::string("$"), &lt::to_string(&lt::list_len(&lt::get_var("params")))));
-                }
-                else {
-                  lt::set_var("tmp", lt::string("?"));
-                }
-                lt::set_var("sql", lt::buf_append(lt::get_var("sql"), lt::get_var("tmp")));
-                lt::set_var("tmp2", lt::call_fn("literalOf", &[rawVal.clone()]));
-                lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::get_var("tmp2")));
+                panic!("{}", lt::as_string(&lt::string("sql-builder parse: a raw template expression must be a column or table reference")));
               }
             }
             else {
@@ -2248,6 +2244,7 @@ impl SqlBuilder {
                     }
                   }
                   else if (lt::value_equals(&nameNorm.clone(), &lt::string("raw"))) {
+                    lt::call_fn("flushOrder", &[]);
                     lt::call_fn("emitRaw", &[lt::get_var("node")]);
                   }
                   else if (lt::value_equals(&nameNorm.clone(), &lt::string("as"))) {
@@ -3527,7 +3524,7 @@ impl SqlBuilder {
                   lt::call_fn("emitRaw", &[lt::get_var("node")]);
                 }
                 else {
-                  panic!("{}", lt::as_string(&lt::string("sql-builder parse: unsupported predicate")));
+                  panic!("{}", lt::as_string(&lt::str_concat(&lt::string("sql-builder parse: unsupported predicate "), &pn.clone())));
                 }
               }
             }

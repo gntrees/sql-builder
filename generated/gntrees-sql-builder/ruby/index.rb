@@ -694,6 +694,7 @@ class SqlBuilder
     hasOrder = false
     tmp = ""
     tmp2 = ""
+    litText = ""
     tmpRef = ""
     subAlias = ""
     withFirst = true
@@ -726,7 +727,11 @@ class SqlBuilder
     literalOf = ->(arg) {
       outLiteral = ""
       if lt_truthy(lt_has(arg, "string"))
-        outLiteral = ("'" + (asString(arg).gsub("'", "''") + "'"))
+        litText = asString(arg)
+        if quote == "`"
+          litText = litText.gsub("\\", "\\\\")
+        end
+        outLiteral = ("'" + (litText.gsub("'", "''") + "'"))
       elsif lt_truthy(lt_has(arg, "number"))
         outLiteral = lt_to_string(lt_get(lt_get(arg, "number"), "value"))
       elsif lt_truthy(lt_has(arg, "boolean"))
@@ -819,15 +824,7 @@ class SqlBuilder
             sql = (sql + [identStr(tmpRef)])
             wsql = (wsql + [identStr(tmpRef)])
           else
-            params = (params + [rawVal])
-            if dialect == "postgres"
-              tmp = ("$" + lt_to_string((params).length))
-            else
-              tmp = "?"
-            end
-            sql = (sql + [tmp])
-            tmp2 = literalOf(rawVal)
-            wsql = (wsql + [tmp2])
+            raise lt_to_string("sql-builder parse: a raw template expression must be a column or table reference")
           end
         else
           params = (params + [rawVal])
@@ -1773,6 +1770,7 @@ class SqlBuilder
                   emitParam(lt_get(lt_get(lt_get(lt_get(node, "functionCall"), "arguments"), 0), "argument"))
                 end
               elsif nameNorm == "raw"
+                flushOrder()
                 emitRaw(node)
               elsif nameNorm == "as"
                 subAlias = ("AS " + identStr(asString(lt_get(lt_get(lt_get(lt_get(node, "functionCall"), "arguments"), 0), "argument"))))
@@ -2948,7 +2946,7 @@ class SqlBuilder
             elsif pn == "raw"
               emitRaw(node)
             else
-              raise lt_to_string("sql-builder parse: unsupported predicate")
+              raise lt_to_string(("sql-builder parse: unsupported predicate " + pn))
             end
           end
         end
