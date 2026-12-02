@@ -278,7 +278,7 @@ for (const name of dialects) {
 
       if (name === "postgres") {
         expect(query.sql).toBe(
-          'select "name", "title" from "users" inner join "posts" on "posts"."user_id" = "users"."id" order by "users"."id" asc',
+          'select "users"."name", "posts"."title" from "users" inner join "posts" on "posts"."user_id" = "users"."id" order by "users"."id" asc',
         );
       }
 
@@ -308,7 +308,7 @@ for (const name of dialects) {
 
       if (name === "postgres") {
         expect(query.sql).toBe(
-          'select "name", "title" from "users" "u" inner join "posts" "p" on "p"."user_id" = "u"."id" order by "p"."title" asc',
+          'select "u"."name", "p"."title" from "users" "u" inner join "posts" "p" on "p"."user_id" = "u"."id" order by "p"."title" asc',
         );
       }
 
