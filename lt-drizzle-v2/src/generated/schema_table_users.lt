@@ -31,7 +31,7 @@ package schema_table_users {
         Column(name: "active", sql_type: "Boolean", not_null: true, primary: false, unique: false, has_default: true, default_sql: "false"),
         Column(name: "age", sql_type: "Int", not_null: false, primary: false, unique: false, has_default: false, default_sql: ""),
         Column(name: "email", sql_type: "VarChar", not_null: false, primary: false, unique: true, has_default: false, default_sql: ""),
-        Column(name: "role", sql_type: "user_role", not_null: true, primary: false, unique: false, has_default: true, default_sql: "\"user\""),
+        Column(name: "role", sql_type: "user_role", not_null: true, primary: false, unique: false, has_default: true, default_sql: "'user'"),
       ],
     ),
     id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "users", column: "id", sql_type: "Int", nullable: false)), table: "users", column: "id", nullable: false),

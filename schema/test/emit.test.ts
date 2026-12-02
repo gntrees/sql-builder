@@ -111,6 +111,7 @@ describe("schema IR -> LT", () => {
         expect(meta).toContain("export let users_meta: TableMeta");
         expect(meta).toContain('primary_key: ["id"]');
         expect(meta).toContain('default_sql: "autoincrement"');
+        expect(meta).toContain(`default_sql: "'USER'"`);
         expect(meta).toContain("export let all_table_meta: List<TableMeta>");
         expect(meta).toContain("export let audit_meta: TableMeta");
     });
@@ -144,6 +145,9 @@ describe("schema IR -> LT", () => {
         expect(relations).toContain('from_column: "orgId"');
         expect(relations).toContain('to_table: "organizations"');
         expect(relations).toContain('on_delete: "Cascade"');
+        expect(relations).toContain(
+            'export let organizations_users: RelationMeta = RelationMeta(\n    name: "UserToOrganization",\n    from_table: "organizations",\n    from_column: "id",\n    from_schema: "public",\n    to_table: "users",\n    to_column: "orgId",',
+        );
         expect(relations).toContain("export let all_relations: List<RelationMeta>");
     });
 

@@ -483,6 +483,10 @@ function metaPackage(): EmittedFile {
     return { name: "schema_meta.lt", content };
 }
 
+function sqlLiteral(value: string): string {
+    return `'${value.replace(/'/g, "''")}'`;
+}
+
 function defaultSql(value: DefaultIR | undefined): string {
     if (!value) return "";
     switch (value.kind) {
@@ -497,7 +501,7 @@ function defaultSql(value: DefaultIR | undefined): string {
         case "dbgenerated":
             return value.value;
         case "literal":
-            return typeof value.value === "string" ? ltString(value.value) : String(value.value);
+            return typeof value.value === "string" ? sqlLiteral(value.value) : String(value.value);
         case "function":
             return `${value.name}(${value.args.join(", ")})`;
         case "unknown":
@@ -771,14 +775,25 @@ function relationsPackage(schema: SchemaIR): EmittedFile | undefined {
                 ? [forward]
                 : [forward, toSnakeCase(`${to.name}_${from.name}${suffix}`)];
 
-        for (const name of names) {
+        for (const [index, name] of names.entries()) {
             if (used.has(name)) {
                 throw new Error(
                     `relation binding "${name}" collides with another generated binding`,
                 );
             }
             used.add(name);
-            bindings.push({ name, fk, from, to, fromColumns, toColumns, composite });
+            // The inverse `<to>_<from>` binding must describe the join from the
+            // target side; otherwise `on_alias` swaps the aliases.
+            const inverse = index === 1;
+            bindings.push({
+                name,
+                fk,
+                from: inverse ? to : from,
+                to: inverse ? from : to,
+                fromColumns: inverse ? toColumns : fromColumns,
+                toColumns: inverse ? fromColumns : toColumns,
+                composite,
+            });
         }
     }
 
