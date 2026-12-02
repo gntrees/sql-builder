@@ -17,6 +17,10 @@ retired.
 
 `bun run drizzle:db` menjalankan roundtrip database dan membutuhkan Docker.
 
+Gate tidak menjalankan Bun. Bun/TypeScript hanya ada di boundary oracle
+(`tools/oracle/**`) dan Prisma; re-record dengan `bun run oracle:differential`
+atau `bun run oracle:db`.
+
 ## Umum
 
 - `bun run drizzle:verify` sudah menjalankan `tsc` pada paket hasil generate.
