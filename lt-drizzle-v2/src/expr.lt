@@ -3,6 +3,7 @@ import sql_core "./sql_core.lt"
 package expr {
   /// Rujukan satu kolom: tabel (atau alias), nama kolom, dan metadata tipe.
   export struct ColumnRef {
+    schema: Option<Str>
     table: Str
     column: Str
     sql_type: Str
@@ -240,12 +241,23 @@ package expr {
     items.map(fn(item) => to_sql(item))
   }
 
+  fn column_prefix(ref: ColumnRef) -> sql_core.Sql {
+    let table_ref = sql_core.append(
+      sql_core.identifier(ref.table),
+      sql_core.raw("."),
+    )
+    match ref.schema {
+      Some(name) => sql_core.append(
+        sql_core.append(sql_core.identifier(name), sql_core.raw(".")),
+        table_ref,
+      )
+      None => table_ref
+    }
+  }
+
   export fn to_sql(value: Expr) -> sql_core.Sql {
     match value.node {
-      ExprNode.Column(ref) => sql_core.append(
-        sql_core.append(sql_core.identifier(ref.table), sql_core.raw(".")),
-        sql_core.identifier(ref.column),
-      )
+      ExprNode.Column(ref) => sql_core.append(column_prefix(ref), sql_core.identifier(ref.column))
       ExprNode.Param(item) => sql_core.param(item)
       ExprNode.Eq(left, right) => binary_sql(left, "=", right)
       ExprNode.Ne(left, right) => binary_sql(left, "<>", right)

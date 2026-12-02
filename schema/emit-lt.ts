@@ -484,11 +484,12 @@ function defaultSql(value: DefaultIR | undefined): string {
     }
 }
 
-function columnValue(column: ColumnIR, tableName = ""): string {
+function columnValue(column: ColumnIR, tableName = "", schemaName: string | null = null): string {
+    const schemaValue = schemaName === null ? "None" : `Some(${ltString(schemaName)})`;
     if (column.type === "Unsupported") {
         return `UnsupportedColumn(table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})`;
     }
-    return `${columnTypeFor(column)}(as_expr: expr.column(ColumnRef(table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})), table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, nullable: ${column.nullable})`;
+    return `${columnTypeFor(column)}(as_expr: expr.column(ColumnRef(schema: ${schemaValue}, table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})), table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, nullable: ${column.nullable})`;
 }
 
 function embedFieldName(table: TableIR): string {
@@ -553,7 +554,8 @@ function tablePackage(schema: SchemaIR, table: TableIR): EmittedFile {
     push("    ],");
     push("  ),");
     for (const column of table.columns) {
-        push(`  ${column.name}: ${columnValue(column, table.dbName)},`);
+        const schemaName = table.schema === "public" ? null : table.schema;
+        push(`  ${column.name}: ${columnValue(column, table.dbName, schemaName)},`);
     }
     push(")");
     push();
@@ -572,7 +574,7 @@ function tablePackage(schema: SchemaIR, table: TableIR): EmittedFile {
             push(`    ${field}: UnsupportedColumn(table: name, column: t.${field}.column, sql_type: t.${field}.sql_type, nullable: t.${field}.nullable),`);
         } else {
             push(`    ${field}: ${columnTypeFor(column)}(`);
-            push(`      as_expr: expr.column(ColumnRef(table: name, column: t.${field}.column, sql_type: ${ltString(column.nativeType)}, nullable: t.${field}.nullable)),`);
+            push(`      as_expr: expr.column(ColumnRef(schema: t.${embeds}.schema, table: name, column: t.${field}.column, sql_type: ${ltString(column.nativeType)}, nullable: t.${field}.nullable)),`);
             push(`      table: name,`);
             push(`      column: t.${field}.column,`);
             push(`      nullable: t.${field}.nullable,`);

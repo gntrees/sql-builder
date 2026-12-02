@@ -22,8 +22,8 @@ package schema_table_u {
         Column(name: "b", sql_type: "Int", not_null: false, primary: false, unique: false, has_default: false, default_sql: ""),
       ],
     ),
-    id: IntColumn(as_expr: expr.column(ColumnRef(table: "u", column: "id", sql_type: "Int", nullable: false)), table: "u", column: "id", nullable: false),
-    b: NullableIntColumn(as_expr: expr.column(ColumnRef(table: "u", column: "b", sql_type: "Int", nullable: true)), table: "u", column: "b", nullable: true),
+    id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "u", column: "id", sql_type: "Int", nullable: false)), table: "u", column: "id", nullable: false),
+    b: NullableIntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "u", column: "b", sql_type: "Int", nullable: true)), table: "u", column: "b", nullable: true),
   )
 
   export fn alias(t: UTable, name: Str) -> UTable {
@@ -35,13 +35,13 @@ package schema_table_u {
         columns: t.table_info.columns,
       ),
       id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
         table: name,
         column: t.id.column,
         nullable: t.id.nullable,
       ),
       b: NullableIntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.b.column, sql_type: "Int", nullable: t.b.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.b.column, sql_type: "Int", nullable: t.b.nullable)),
         table: name,
         column: t.b.column,
         nullable: t.b.nullable,

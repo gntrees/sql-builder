@@ -22,8 +22,8 @@ package schema_table_authors {
         Column(name: "name", sql_type: "String", not_null: true, primary: false, unique: false, has_default: false, default_sql: ""),
       ],
     ),
-    id: IntColumn(as_expr: expr.column(ColumnRef(table: "authors", column: "id", sql_type: "Int", nullable: false)), table: "authors", column: "id", nullable: false),
-    name: StrColumn(as_expr: expr.column(ColumnRef(table: "authors", column: "name", sql_type: "String", nullable: false)), table: "authors", column: "name", nullable: false),
+    id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "authors", column: "id", sql_type: "Int", nullable: false)), table: "authors", column: "id", nullable: false),
+    name: StrColumn(as_expr: expr.column(ColumnRef(schema: None, table: "authors", column: "name", sql_type: "String", nullable: false)), table: "authors", column: "name", nullable: false),
   )
 
   export fn alias(t: AuthorsTable, name: Str) -> AuthorsTable {
@@ -35,13 +35,13 @@ package schema_table_authors {
         columns: t.table_info.columns,
       ),
       id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
         table: name,
         column: t.id.column,
         nullable: t.id.nullable,
       ),
       name: StrColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.name.column, sql_type: "String", nullable: t.name.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.name.column, sql_type: "String", nullable: t.name.nullable)),
         table: name,
         column: t.name.column,
         nullable: t.name.nullable,

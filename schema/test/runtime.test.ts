@@ -64,6 +64,7 @@ import schema_enum_role { Role } "./generated/schema_enum_role.lt"
 import schema_relations { users_organizations } "./generated/schema_relations.lt"
 import schema_tables { all_table_meta } "./generated/schema_tables.lt"
 import schema_table_users { users } "./generated/schema_table_users.lt"
+import schema_table_audit { audit } "./generated/schema_table_audit.lt"
 import select { Select } "./select.lt"
 
 package use {
@@ -99,6 +100,10 @@ package use {
     [users.id, users.display_name]
   }
 
+  export fn audit_by_id() -> Expr {
+    audit.id.eq(1)
+  }
+
   export fn query() -> Select {
     create(postgres()).select().fields([users.id]).from(users).where(users.id.eq(1))
   }
@@ -129,10 +134,13 @@ package use {
             pathToFileURL(join(root, "src/generated/schema_relations.ts")).href
         );
         const { LList } = await import(pathToFileURL(join(root, "_lingua_rt.ts")).href);
-        const { byId, distinctFrom, tableCount, relation, aliasedRelation, assignment, admins, columns, query } =
+        const { byId, distinctFrom, tableCount, relation, aliasedRelation, assignment, admins, columns, auditById, query } =
             await import(pathToFileURL(join(root, "src/use.ts")).href);
 
         expect(tableCount()).toBeGreaterThan(0);
+
+        const auditSql = sqlToQuery(postgres(), toSql(auditById()));
+        expect(auditSql.sql).toBe('"auth"."audit"."id" = $1');
 
         const byIdSql = sqlToQuery(postgres(), toSql(byId()));
         expect(byIdSql.sql).toBe('"users"."id" = $1');

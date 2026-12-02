@@ -23,9 +23,9 @@ package schema_table_orders {
         Column(name: "total", sql_type: "Int", not_null: true, primary: false, unique: false, has_default: false, default_sql: ""),
       ],
     ),
-    id: IntColumn(as_expr: expr.column(ColumnRef(table: "orders", column: "id", sql_type: "Int", nullable: false)), table: "orders", column: "id", nullable: false),
-    user_id: IntColumn(as_expr: expr.column(ColumnRef(table: "orders", column: "user_id", sql_type: "Int", nullable: false)), table: "orders", column: "user_id", nullable: false),
-    total: IntColumn(as_expr: expr.column(ColumnRef(table: "orders", column: "total", sql_type: "Int", nullable: false)), table: "orders", column: "total", nullable: false),
+    id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "orders", column: "id", sql_type: "Int", nullable: false)), table: "orders", column: "id", nullable: false),
+    user_id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "orders", column: "user_id", sql_type: "Int", nullable: false)), table: "orders", column: "user_id", nullable: false),
+    total: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "orders", column: "total", sql_type: "Int", nullable: false)), table: "orders", column: "total", nullable: false),
   )
 
   export fn alias(t: OrdersTable, name: Str) -> OrdersTable {
@@ -37,19 +37,19 @@ package schema_table_orders {
         columns: t.table_info.columns,
       ),
       id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
         table: name,
         column: t.id.column,
         nullable: t.id.nullable,
       ),
       user_id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.user_id.column, sql_type: "Int", nullable: t.user_id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.user_id.column, sql_type: "Int", nullable: t.user_id.nullable)),
         table: name,
         column: t.user_id.column,
         nullable: t.user_id.nullable,
       ),
       total: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.total.column, sql_type: "Int", nullable: t.total.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.total.column, sql_type: "Int", nullable: t.total.nullable)),
         table: name,
         column: t.total.column,
         nullable: t.total.nullable,

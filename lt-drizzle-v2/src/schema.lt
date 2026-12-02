@@ -116,6 +116,7 @@ package schema {
 
   fn column_ref(t: Table, column: Column) -> ColumnRef {
     ColumnRef(
+      schema: t.schema,
       table: label(t),
       column: column.name,
       sql_type: column.sql_type,
@@ -134,6 +135,7 @@ package schema {
       }
     }
     expr.column(ColumnRef(
+      schema: t.schema,
       table: label(t),
       column: name,
       sql_type: sql_type,
@@ -152,6 +154,7 @@ package schema {
       }
     }
     expr.column(ColumnRef(
+      schema: t.schema,
       table: label(t),
       column: name,
       sql_type: sql_type,

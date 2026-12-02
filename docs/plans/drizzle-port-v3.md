@@ -147,7 +147,9 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 | Fluent select + DML + alias | selesai | `lt-drizzle-v2/src/api_test.lt` (5 test) |
 | Emit 3 target | selesai | `bash lt-drizzle-v2/build.sh` |
 | `tsc` + `mypy --strict` | selesai | bersih pada paket generated |
-| Migrasi playground + differential | **belum** | kasus lama masih memakai API v2 |
+| Migrasi differential (64 kasus) | selesai | `bun test lt-drizzle-v2/parity/differential.test.ts` 64 pass |
+| Migrasi playground (41 kasus) | berjalan | — |
+| Kolom tabel ber-schema | selesai | `"auth"."audit"."id"` di runtime schema test |
 | Roundtrip DB | belum | `verify-db.sh` belum disesuaikan |
 
 Gate slice berikutnya:

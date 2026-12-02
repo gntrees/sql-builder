@@ -24,9 +24,9 @@ package schema_table_books {
         Column(name: "title", sql_type: "String", not_null: true, primary: false, unique: false, has_default: false, default_sql: ""),
       ],
     ),
-    book_id: IntColumn(as_expr: expr.column(ColumnRef(table: "books", column: "book_id", sql_type: "Int", nullable: false)), table: "books", column: "book_id", nullable: false),
-    author_id: IntColumn(as_expr: expr.column(ColumnRef(table: "books", column: "author_id", sql_type: "Int", nullable: false)), table: "books", column: "author_id", nullable: false),
-    title: StrColumn(as_expr: expr.column(ColumnRef(table: "books", column: "title", sql_type: "String", nullable: false)), table: "books", column: "title", nullable: false),
+    book_id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "books", column: "book_id", sql_type: "Int", nullable: false)), table: "books", column: "book_id", nullable: false),
+    author_id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "books", column: "author_id", sql_type: "Int", nullable: false)), table: "books", column: "author_id", nullable: false),
+    title: StrColumn(as_expr: expr.column(ColumnRef(schema: None, table: "books", column: "title", sql_type: "String", nullable: false)), table: "books", column: "title", nullable: false),
   )
 
   export fn alias(t: BooksTable, name: Str) -> BooksTable {
@@ -38,19 +38,19 @@ package schema_table_books {
         columns: t.table_info.columns,
       ),
       book_id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.book_id.column, sql_type: "Int", nullable: t.book_id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.book_id.column, sql_type: "Int", nullable: t.book_id.nullable)),
         table: name,
         column: t.book_id.column,
         nullable: t.book_id.nullable,
       ),
       author_id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.author_id.column, sql_type: "Int", nullable: t.author_id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.author_id.column, sql_type: "Int", nullable: t.author_id.nullable)),
         table: name,
         column: t.author_id.column,
         nullable: t.author_id.nullable,
       ),
       title: StrColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.title.column, sql_type: "String", nullable: t.title.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.title.column, sql_type: "String", nullable: t.title.nullable)),
         table: name,
         column: t.title.column,
         nullable: t.title.nullable,

@@ -29,11 +29,11 @@ package schema_table_t {
         Column(name: "b", sql_type: "Int", not_null: false, primary: false, unique: false, has_default: false, default_sql: ""),
       ],
     ),
-    id: IntColumn(as_expr: expr.column(ColumnRef(table: "t", column: "id", sql_type: "Int", nullable: false)), table: "t", column: "id", nullable: false),
-    x: NullableIntColumn(as_expr: expr.column(ColumnRef(table: "t", column: "x", sql_type: "Int", nullable: true)), table: "t", column: "x", nullable: true),
-    name: NullableStrColumn(as_expr: expr.column(ColumnRef(table: "t", column: "name", sql_type: "String", nullable: true)), table: "t", column: "name", nullable: true),
-    a: NullableIntColumn(as_expr: expr.column(ColumnRef(table: "t", column: "a", sql_type: "Int", nullable: true)), table: "t", column: "a", nullable: true),
-    b: NullableIntColumn(as_expr: expr.column(ColumnRef(table: "t", column: "b", sql_type: "Int", nullable: true)), table: "t", column: "b", nullable: true),
+    id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "t", column: "id", sql_type: "Int", nullable: false)), table: "t", column: "id", nullable: false),
+    x: NullableIntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "t", column: "x", sql_type: "Int", nullable: true)), table: "t", column: "x", nullable: true),
+    name: NullableStrColumn(as_expr: expr.column(ColumnRef(schema: None, table: "t", column: "name", sql_type: "String", nullable: true)), table: "t", column: "name", nullable: true),
+    a: NullableIntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "t", column: "a", sql_type: "Int", nullable: true)), table: "t", column: "a", nullable: true),
+    b: NullableIntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "t", column: "b", sql_type: "Int", nullable: true)), table: "t", column: "b", nullable: true),
   )
 
   export fn alias(t: TTable, name: Str) -> TTable {
@@ -45,31 +45,31 @@ package schema_table_t {
         columns: t.table_info.columns,
       ),
       id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
         table: name,
         column: t.id.column,
         nullable: t.id.nullable,
       ),
       x: NullableIntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.x.column, sql_type: "Int", nullable: t.x.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.x.column, sql_type: "Int", nullable: t.x.nullable)),
         table: name,
         column: t.x.column,
         nullable: t.x.nullable,
       ),
       name: NullableStrColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.name.column, sql_type: "String", nullable: t.name.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.name.column, sql_type: "String", nullable: t.name.nullable)),
         table: name,
         column: t.name.column,
         nullable: t.name.nullable,
       ),
       a: NullableIntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.a.column, sql_type: "Int", nullable: t.a.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.a.column, sql_type: "Int", nullable: t.a.nullable)),
         table: name,
         column: t.a.column,
         nullable: t.a.nullable,
       ),
       b: NullableIntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.b.column, sql_type: "Int", nullable: t.b.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.b.column, sql_type: "Int", nullable: t.b.nullable)),
         table: name,
         column: t.b.column,
         nullable: t.b.nullable,

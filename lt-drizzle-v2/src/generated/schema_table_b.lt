@@ -22,8 +22,8 @@ package schema_table_b {
         Column(name: "ok", sql_type: "Boolean", not_null: true, primary: false, unique: false, has_default: true, default_sql: "false"),
       ],
     ),
-    id: IntColumn(as_expr: expr.column(ColumnRef(table: "b", column: "id", sql_type: "Int", nullable: false)), table: "b", column: "id", nullable: false),
-    ok: BoolColumn(as_expr: expr.column(ColumnRef(table: "b", column: "ok", sql_type: "Boolean", nullable: false)), table: "b", column: "ok", nullable: false),
+    id: IntColumn(as_expr: expr.column(ColumnRef(schema: None, table: "b", column: "id", sql_type: "Int", nullable: false)), table: "b", column: "id", nullable: false),
+    ok: BoolColumn(as_expr: expr.column(ColumnRef(schema: None, table: "b", column: "ok", sql_type: "Boolean", nullable: false)), table: "b", column: "ok", nullable: false),
   )
 
   export fn alias(t: BTable, name: Str) -> BTable {
@@ -35,13 +35,13 @@ package schema_table_b {
         columns: t.table_info.columns,
       ),
       id: IntColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.id.column, sql_type: "Int", nullable: t.id.nullable)),
         table: name,
         column: t.id.column,
         nullable: t.id.nullable,
       ),
       ok: BoolColumn(
-        as_expr: expr.column(ColumnRef(table: name, column: t.ok.column, sql_type: "Boolean", nullable: t.ok.nullable)),
+        as_expr: expr.column(ColumnRef(schema: t.table_info.schema, table: name, column: t.ok.column, sql_type: "Boolean", nullable: t.ok.nullable)),
         table: name,
         column: t.ok.column,
         nullable: t.ok.nullable,
