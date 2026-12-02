@@ -1,5 +1,5 @@
-import sql { append, identifier, int, param, raw, tag } "./sql.lt"
-import value { SqlArg, Value } "./value.lt"
+import sql_core { append, identifier, param, raw } "./sql_core.lt"
+import sql_tag { sql } "./sql_tag.lt"
 import dialect { mysql, postgres, sql_to_query } "./dialect.lt"
 
 package sql_test {
@@ -12,7 +12,7 @@ package sql_test {
   test "parameters are numbered in order" {
     let rendered = sql_to_query(
       postgres(),
-      append(append(raw("select "), param(Value.Integer(1))), append(raw(", "), param(Value.Text("x")))),
+      append(append(raw("select "), param(Value.Int(1))), append(raw(", "), param(Value.Str("x")))),
     )
     expect.eq(rendered.sql, "select $1, $2")
     expect.eq(rendered.params.len(), 2)
@@ -28,7 +28,7 @@ package sql_test {
   test "tag keeps typed values" {
     let rendered = sql_to_query(
       postgres(),
-      tag([`select `, `, `, ``], [SqlArg.Integer(1), SqlArg.Text("x")]),
+      sql([`select `, `, `, ``], [Value.Int(1), Value.Str("x")]),
     )
     expect.eq(rendered.sql, "select $1, $2")
     expect.eq(rendered.params.len(), 2)

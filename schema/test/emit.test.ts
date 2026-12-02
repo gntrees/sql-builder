@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,6 +18,7 @@ const ltBin =
     process.env.LT_BIN ??
     join(process.cwd(), "..", "gntrees-lingua-tungga", "target", "release", "lt");
 
+const repoRoot = join(import.meta.dir, "../..");
 const temp = mkdtempSync(join(tmpdir(), "lt-schema-"));
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
@@ -27,7 +28,6 @@ describe("schema IR -> LT", () => {
             "schema_bool.lt",
             "schema_decimal.lt",
             "schema_enum_role.lt",
-            "schema_expr.lt",
             "schema_float.lt",
             "schema_int.lt",
             "schema_meta.lt",
@@ -55,7 +55,7 @@ describe("schema IR -> LT", () => {
         expect(tables).toContain('default_sql: "autoincrement"');
         expect(tables).toContain("export let all_table_meta: List<TableMeta>");
         expect(tables).toContain("export let audit_meta: TableMeta");
-        expect(tables).toContain('schema: "auth"');
+        expect(tables).toContain('schema: Some("auth")');
     });
 
     test("emits typed operators and enum value mapping", () => {
@@ -125,10 +125,10 @@ describe("schema IR -> LT", () => {
         const nullableStr = byName.get("schema_nullable_str.lt")!;
         expect(nullableStr).toContain("export struct NullableStrColumn");
         expect(nullableStr).toContain(
-            "export fn assign(c: NullableStrColumn, v: Option<Str>) -> ColumnValue",
+            "export fn assign(c: NullableStrColumn, v: Option<Str>) -> Assignment",
         );
-        expect(nullableStr).toContain("Some(item) => ColumnValue");
-        expect(nullableStr).toContain("None => ColumnValue");
+        expect(nullableStr).toContain("Some(item) => Assignment");
+        expect(nullableStr).toContain("None => Assignment");
         expect(nullableStr).toContain("export fn like(c: NullableStrColumn, v: Str) -> Expr");
         expect(byName.get("schema_nullable_uuid.lt")).toContain(
             "export struct NullableUuidColumn",
@@ -137,27 +137,27 @@ describe("schema IR -> LT", () => {
     });
 
     test("emits typed assignments for insert and update", () => {
-        expect(byName.get("schema_expr.lt")).toContain("export struct ColumnValue");
+        expect(byName.get("schema_int.lt")).toContain("export struct IntColumn");
         expect(byName.get("schema_int.lt")).toContain(
-            "export fn assign(c: IntColumn, v: Int) -> ColumnValue",
+            "export fn assign(c: IntColumn, v: Int) -> Assignment",
         );
         expect(byName.get("schema_str.lt")).toContain(
-            "export fn assign(c: StrColumn, v: Str) -> ColumnValue",
+            "export fn assign(c: StrColumn, v: Str) -> Assignment",
         );
         expect(byName.get("schema_bool.lt")).toContain(
-            "export fn assign(c: BoolColumn, v: Bool) -> ColumnValue",
+            "export fn assign(c: BoolColumn, v: Bool) -> Assignment",
         );
         expect(byName.get("schema_decimal.lt")).toContain(
-            "export fn assign(c: DecimalColumn, v: Str) -> ColumnValue",
+            "export fn assign(c: DecimalColumn, v: Str) -> Assignment",
         );
         expect(byName.get("schema_enum_role.lt")).toContain(
-            "export fn assign(c: RoleColumn, v: Role) -> ColumnValue",
+            "export fn assign(c: RoleColumn, v: Role) -> Assignment",
         );
         expect(byName.get("schema_enum_role.lt")).toContain(
-            "ColumnValue(column: c.column, value: Scalar.Text(role_value(v)))",
+            "Assignment(column: c.column, value: param(v))",
         );
         expect(byName.get("schema_int.lt")).toContain(
-            "export fn assign_null(c: IntColumn) -> ColumnValue",
+            "export fn assign_null(c: IntColumn) -> Assignment",
         );
         expect(byName.get("schema_unsupported.lt")).not.toContain("assign");
     });
@@ -165,13 +165,29 @@ describe("schema IR -> LT", () => {
 
 describe("generated LT compiles", () => {
     test.skipIf(!existsSync(ltBin))(`lt check (${ltBin})`, () => {
-        for (const file of files) writeFileSync(join(temp, file.name), file.content);
+        const generated = join(temp, "generated");
+        mkdirSync(generated, { recursive: true });
+        for (const file of files) writeFileSync(join(generated, file.name), file.content);
+        for (const file of [
+            "core.lt",
+            "sql_core.lt",
+            "sql_tag.lt",
+            "expr.lt",
+            "schema.lt",
+            "dialect.lt",
+            "relations.lt",
+        ]) {
+            writeFileSync(
+                join(temp, file),
+                readFileSync(join(repoRoot, "lt-drizzle-v2/src", file), "utf8"),
+            );
+        }
         writeFileSync(
             join(temp, "use.lt"),
-            `import schema_expr { Expr } "./schema_expr.lt"
-import schema_enum_role { Role } "./schema_enum_role.lt"
-import schema_relations { users_organizations } "./schema_relations.lt"
-import schema_tables { users } "./schema_tables.lt"
+            `import schema_enum_role { Role } "./generated/schema_enum_role.lt"
+import schema_relations { users_organizations } "./generated/schema_relations.lt"
+import schema_tables { users } "./generated/schema_tables.lt"
+import expr { Expr } "./expr.lt"
 
 package use {
   export fn by_id() -> Expr {
@@ -200,6 +216,10 @@ package use {
 
   export fn external() -> Expr {
     users.external_id.eq("00000000-0000-0000-0000-000000000000")
+  }
+
+  export fn columns() -> List<Expr> {
+    [users.id, users.role]
   }
 }
 `,

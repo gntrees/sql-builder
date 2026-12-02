@@ -1,4 +1,5 @@
-import sql { Sql, append, identifier, raw } "./sql.lt"
+import sql_core { Sql, append, identifier, raw } "./sql_core.lt"
+import expr { Expr, ColumnRef } "./expr.lt"
 
 package schema {
   /// Definisi satu kolom.
@@ -23,7 +24,7 @@ package schema {
   /// Satu pasangan kolom = nilai untuk `insert`/`update`.
   export struct Assignment {
     column: Str
-    value: Sql
+    value: Expr
   }
 
   export fn with_not_null(c: Column) -> Column {
@@ -113,22 +114,54 @@ package schema {
     found
   }
 
-  /// Referensi kolom, mis. `"users"."id"` atau `"auth"."users"."id"`.
-  export fn col(t: Table, name: Str) -> Sql {
-    append(append(ref(t), raw(".")), identifier(name))
+  fn column_ref(t: Table, column: Column) -> ColumnRef {
+    ColumnRef(
+      table: label(t),
+      column: column.name,
+      sql_type: column.sql_type,
+      nullable: !column.not_null,
+    )
   }
 
-  /// Field untuk daftar `select`.
-  ///
-  /// Drizzle merender kolom yang dipilih tanpa kualifikasi tabel
-  /// (`select "id" from "users"`), berbeda dari referensi di `where`.
-  export fn field(t: Table, name: Str) -> Sql {
-    identifier(name)
+  /// Referensi kolom bertipe. Dipakai `where`, join, dan order.
+  export fn col(t: Table, name: Str) -> Expr {
+    let mut sql_type = ""
+    let mut nullable = false
+    for column in t.columns {
+      if column.name == name {
+        sql_type = column.sql_type
+        nullable = !column.not_null
+      }
+    }
+    expr.column(ColumnRef(
+      table: label(t),
+      column: name,
+      sql_type: sql_type,
+      nullable: nullable,
+    ))
+  }
+
+  /// Field untuk daftar `select`; dirender tanpa kualifikasi tabel.
+  export fn field(t: Table, name: Str) -> Expr {
+    let mut sql_type = ""
+    let mut nullable = false
+    for column in t.columns {
+      if column.name == name {
+        sql_type = column.sql_type
+        nullable = !column.not_null
+      }
+    }
+    expr.column(ColumnRef(
+      table: label(t),
+      column: name,
+      sql_type: sql_type,
+      nullable: nullable,
+    ))
   }
 
   /// Semua kolom sebagai field `select`, urutan deklarasi.
-  export fn fields(t: Table) -> List<Sql> {
-    t.columns.map(fn(column) => identifier(column.name))
+  export fn fields(t: Table) -> List<Expr> {
+    t.columns.map(fn(column) => expr.column(column_ref(t, column)))
   }
 
   /// Referensi tabel di luar klausa `from`.
@@ -157,11 +190,11 @@ package schema {
     }
   }
 
-  export fn assign(column: Str, value: Sql) -> Assignment {
+  export fn assign(column: Str, value: Expr) -> Assignment {
     Assignment(column: column, value: value)
   }
 
   export fn to_sql(a: Assignment) -> Sql {
-    append(append(identifier(a.column), raw(" = ")), a.value)
+    append(append(identifier(a.column), raw(" = ")), expr.to_sql(a.value))
   }
 }

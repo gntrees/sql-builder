@@ -1,0 +1,313 @@
+import sql_core "./sql_core.lt"
+
+package expr {
+  /// Rujukan satu kolom: tabel (atau alias), nama kolom, dan metadata tipe.
+  export struct ColumnRef {
+    table: Str
+    column: Str
+    sql_type: Str
+    nullable: Bool
+  }
+
+  /// AST query yang bertipe. Varian `Raw` membawa potongan `sql` tag supaya
+  /// query mentah dan ekspresi bertipe bisa dicampur dalam satu AST.
+  export enum ExprNode {
+    Column(ColumnRef)
+    Param(Value)
+    Eq(Expr, Expr)
+    Ne(Expr, Expr)
+    IsDistinct(Expr, Expr)
+    IsNotDistinct(Expr, Expr)
+    Gt(Expr, Expr)
+    Gte(Expr, Expr)
+    Lt(Expr, Expr)
+    Lte(Expr, Expr)
+    IsNull(Expr)
+    IsNotNull(Expr)
+    Like(Expr, Expr)
+    ILike(Expr, Expr)
+    In(Expr, List<Expr>)
+    NotIn(Expr, List<Expr>)
+    Between(Expr, Expr, Expr)
+    NotBetween(Expr, Expr, Expr)
+    And(List<Expr>)
+    Or(List<Expr>)
+    Not(Expr)
+    Asc(Expr)
+    Desc(Expr)
+    Alias(Expr, Str)
+    Raw(sql_core.Sql)
+  }
+
+  /// Pembungkus enum supaya struct kolom bertipe bisa `embed` satu `Expr`
+  /// dan otomatis diterima di posisi `Expr` / `List<Expr>`.
+  export struct Expr {
+    node: ExprNode
+  }
+
+  export fn column(ref: ColumnRef) -> Expr {
+    Expr(node: ExprNode.Column(ref))
+  }
+
+  export fn param(value: Value) -> Expr {
+    Expr(node: ExprNode.Param(value))
+  }
+
+  export fn raw(text: Str) -> Expr {
+    Expr(node: ExprNode.Raw(sql_core.raw(text)))
+  }
+
+  export fn raw_sql(value: sql_core.Sql) -> Expr {
+    Expr(node: ExprNode.Raw(value))
+  }
+
+  export fn all_of(items: List<Expr>) -> Expr {
+    Expr(node: ExprNode.And(items))
+  }
+
+  export fn any_of(items: List<Expr>) -> Expr {
+    Expr(node: ExprNode.Or(items))
+  }
+
+  export fn negate(value: Expr) -> Expr {
+    Expr(node: ExprNode.Not(value))
+  }
+
+  // ---- operator (receiver) ----
+
+  export fn eq(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Eq(left, right))
+  }
+
+  export fn ne(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Ne(left, right))
+  }
+
+  export fn is_distinct_from(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.IsDistinct(left, right))
+  }
+
+  export fn is_not_distinct_from(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.IsNotDistinct(left, right))
+  }
+
+  export fn gt(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Gt(left, right))
+  }
+
+  export fn gte(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Gte(left, right))
+  }
+
+  export fn lt(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Lt(left, right))
+  }
+
+  export fn lte(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Lte(left, right))
+  }
+
+  export fn like(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Like(left, right))
+  }
+
+  export fn not_like(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Not(Expr(node: ExprNode.Like(left, right))))
+  }
+
+  export fn ilike(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.ILike(left, right))
+  }
+
+  export fn not_ilike(left: Expr, right: Expr) -> Expr {
+    Expr(node: ExprNode.Not(Expr(node: ExprNode.ILike(left, right))))
+  }
+
+  export fn in_list(left: Expr, items: List<Expr>) -> Expr {
+    Expr(node: ExprNode.In(left, items))
+  }
+
+  export fn not_in_list(left: Expr, items: List<Expr>) -> Expr {
+    Expr(node: ExprNode.NotIn(left, items))
+  }
+
+  export fn between(left: Expr, low: Expr, high: Expr) -> Expr {
+    Expr(node: ExprNode.Between(left, low, high))
+  }
+
+  export fn not_between(left: Expr, low: Expr, high: Expr) -> Expr {
+    Expr(node: ExprNode.NotBetween(left, low, high))
+  }
+
+  export fn is_null(value: Expr) -> Expr {
+    Expr(node: ExprNode.IsNull(value))
+  }
+
+  export fn is_not_null(value: Expr) -> Expr {
+    Expr(node: ExprNode.IsNotNull(value))
+  }
+
+  export fn asc(value: Expr) -> Expr {
+    Expr(node: ExprNode.Asc(value))
+  }
+
+  export fn desc(value: Expr) -> Expr {
+    Expr(node: ExprNode.Desc(value))
+  }
+
+  export fn as_alias(value: Expr, alias: Str) -> Expr {
+    Expr(node: ExprNode.Alias(value, alias))
+  }
+
+  // ---- agregat ----
+
+  export fn count(value: Expr) -> Expr {
+    Expr(node: ExprNode.Raw(call("count", value)))
+  }
+
+  export fn count_all() -> Expr {
+    Expr(node: ExprNode.Raw(sql_core.raw("count(*)")))
+  }
+
+  export fn sum(value: Expr) -> Expr {
+    Expr(node: ExprNode.Raw(call("sum", value)))
+  }
+
+  export fn avg(value: Expr) -> Expr {
+    Expr(node: ExprNode.Raw(call("avg", value)))
+  }
+
+  export fn min(value: Expr) -> Expr {
+    Expr(node: ExprNode.Raw(call("min", value)))
+  }
+
+  export fn max(value: Expr) -> Expr {
+    Expr(node: ExprNode.Raw(call("max", value)))
+  }
+
+  fn call(name: Str, value: Expr) -> sql_core.Sql {
+    sql_core.append(
+      sql_core.append(
+        sql_core.append(sql_core.raw(name), sql_core.raw("(")),
+        to_sql(value),
+      ),
+      sql_core.raw(")"),
+    )
+  }
+
+  // ---- render ----
+
+  fn binary_sql(left: Expr, operator: Str, right: Expr) -> sql_core.Sql {
+    sql_core.append(
+      sql_core.append(to_sql(left), sql_core.raw(` ${operator} `)),
+      to_sql(right),
+    )
+  }
+
+  fn items_sql(items: List<Expr>) -> List<sql_core.Sql> {
+    items.map(fn(item) => to_sql(item))
+  }
+
+  export fn to_sql(value: Expr) -> sql_core.Sql {
+    match value.node {
+      ExprNode.Column(ref) => sql_core.append(
+        sql_core.append(sql_core.identifier(ref.table), sql_core.raw(".")),
+        sql_core.identifier(ref.column),
+      )
+      ExprNode.Param(item) => sql_core.param(item)
+      ExprNode.Eq(left, right) => binary_sql(left, "=", right)
+      ExprNode.Ne(left, right) => binary_sql(left, "<>", right)
+      ExprNode.IsDistinct(left, right) => binary_sql(left, "is distinct from", right)
+      ExprNode.IsNotDistinct(left, right) => binary_sql(left, "is not distinct from", right)
+      ExprNode.Gt(left, right) => binary_sql(left, ">", right)
+      ExprNode.Gte(left, right) => binary_sql(left, ">=", right)
+      ExprNode.Lt(left, right) => binary_sql(left, "<", right)
+      ExprNode.Lte(left, right) => binary_sql(left, "<=", right)
+      ExprNode.IsNull(item) => sql_core.append(to_sql(item), sql_core.raw(" is null"))
+      ExprNode.IsNotNull(item) => sql_core.append(to_sql(item), sql_core.raw(" is not null"))
+      ExprNode.Like(left, right) => binary_sql(left, "like", right)
+      ExprNode.ILike(left, right) => binary_sql(left, "ilike", right)
+      ExprNode.In(left, items) => {
+        if items.len() == 0 {
+          sql_core.raw("false")
+        } else {
+          sql_core.append(
+            sql_core.append(
+              sql_core.append(to_sql(left), sql_core.raw(" in (")),
+              sql_core.join(items_sql(items), ", "),
+            ),
+            sql_core.raw(")"),
+          )
+        }
+      }
+      ExprNode.NotIn(left, items) => {
+        if items.len() == 0 {
+          sql_core.raw("true")
+        } else {
+          sql_core.append(
+            sql_core.append(
+              sql_core.append(to_sql(left), sql_core.raw(" not in (")),
+              sql_core.join(items_sql(items), ", "),
+            ),
+            sql_core.raw(")"),
+          )
+        }
+      }
+      ExprNode.Between(left, low, high) => sql_core.append(
+        sql_core.append(
+          sql_core.append(sql_core.append(to_sql(left), sql_core.raw(" between ")), to_sql(low)),
+          sql_core.raw(" and "),
+        ),
+        to_sql(high),
+      )
+      ExprNode.NotBetween(left, low, high) => sql_core.append(
+        sql_core.append(
+          sql_core.append(sql_core.append(to_sql(left), sql_core.raw(" not between ")), to_sql(low)),
+          sql_core.raw(" and "),
+        ),
+        to_sql(high),
+      )
+      ExprNode.And(items) => {
+        if items.len() == 0 {
+          sql_core.empty()
+        } else {
+          sql_core.append(
+            sql_core.append(sql_core.raw("("), sql_core.join(items_sql(items), " and ")),
+            sql_core.raw(")"),
+          )
+        }
+      }
+      ExprNode.Or(items) => {
+        if items.len() == 0 {
+          sql_core.empty()
+        } else {
+          sql_core.append(
+            sql_core.append(sql_core.raw("("), sql_core.join(items_sql(items), " or ")),
+            sql_core.raw(")"),
+          )
+        }
+      }
+      ExprNode.Not(item) => sql_core.append(sql_core.raw("not "), to_sql(item))
+      ExprNode.Asc(item) => sql_core.append(to_sql(item), sql_core.raw(" asc"))
+      ExprNode.Desc(item) => sql_core.append(to_sql(item), sql_core.raw(" desc"))
+      ExprNode.Alias(item, alias) => sql_core.append(
+        sql_core.append(to_sql(item), sql_core.raw(" as ")),
+        sql_core.identifier(alias),
+      )
+      ExprNode.Raw(item) => item
+    }
+  }
+
+  /// Daftar `select`/`returning` merender kolom tanpa kualifikasi tabel,
+  /// sama seperti drizzle (`select "id" from "users"`).
+  export fn to_select_sql(value: Expr) -> sql_core.Sql {
+    match value.node {
+      ExprNode.Column(ref) => sql_core.identifier(ref.column)
+      ExprNode.Alias(item, alias) => sql_core.append(
+        sql_core.append(to_select_sql(item), sql_core.raw(" as ")),
+        sql_core.identifier(alias),
+      )
+      _ => to_sql(value)
+    }
+  }
+}

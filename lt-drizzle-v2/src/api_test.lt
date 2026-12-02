@@ -1,0 +1,78 @@
+import schema_tables { users } "./generated/schema_tables.lt"
+import dialect { postgres } "./dialect.lt"
+import db { create } "./db.lt"
+import select { build } "./select.lt"
+import insert "./insert.lt"
+import update "./update.lt"
+import delete "./delete.lt"
+
+package api_test {
+  test "select chain renders like drizzle" {
+    let d = create(postgres())
+    let q = d.select().from(users).where(users.id.eq(1)).order_by([users.name.asc()]).limit(10)
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = $1 order by "users"."name" asc limit $2`,
+        )
+        expect.eq(rendered.params.len(), 2)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "typed fields select subset unqualified" {
+    let d = create(postgres())
+    let q = d.select().fields([users.id, users.name]).from(users)
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `select "id", "name" from "users"`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "insert fills missing columns with default" {
+    let d = create(postgres())
+    let q = d.insert(users).values([users.name.assign("Dan"), users.active.assign(true)])
+    match insert.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `insert into "users" ("id", "name", "active", "age", "email", "role") values (default, $1, $2, default, default, default)`,
+        )
+        expect.eq(rendered.params.len(), 2)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "update and delete render like drizzle" {
+    let d = create(postgres())
+    let updated = d.update(users).set([users.name.assign("X")]).where(users.id.eq(2))
+    match update.build(updated) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `update "users" set "name" = $1 where "users"."id" = $2`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+    let removed = d.delete(users).where(users.id.eq(3)).returning([users.id])
+    match delete.build(removed) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `delete from "users" where "users"."id" = $1 returning "id"`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+}

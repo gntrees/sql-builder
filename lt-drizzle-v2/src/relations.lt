@@ -1,0 +1,59 @@
+import sql_core { Sql, append, identifier, raw } "./sql_core.lt"
+import expr { Expr } "./expr.lt"
+import schema_relations { RelationMeta, CompositeRelationMeta } "./generated/schema_relations.lt"
+
+package relations {
+  fn qualified(schema: Str, table: Str, column: Str) -> Sql {
+    let column_ref = append(
+      identifier(table),
+      append(raw("."), identifier(column)),
+    )
+    if schema == "public" {
+      column_ref
+    } else {
+      append(append(identifier(schema), raw(".")), column_ref)
+    }
+  }
+
+  fn aliased(alias: Str, column: Str) -> Sql {
+    append(append(identifier(alias), raw(".")), identifier(column))
+  }
+
+  fn pair(from_sql: Sql, to_sql: Sql) -> Expr {
+    expr.eq(expr.raw_sql(from_sql), expr.raw_sql(to_sql))
+  }
+
+  /// Join condition generated dari foreign key (kanonik: from = to).
+  export fn on(rel: RelationMeta) -> Expr {
+    pair(
+      qualified(rel.from_schema, rel.from_table, rel.from_column),
+      qualified(rel.to_schema, rel.to_table, rel.to_column),
+    )
+  }
+
+  /// Join condition saat kedua tabel diberi alias.
+  export fn on_alias(rel: RelationMeta, from_alias: Str, to_alias: Str) -> Expr {
+    pair(
+      aliased(from_alias, rel.from_column),
+      aliased(to_alias, rel.to_column),
+    )
+  }
+
+  /// Join condition untuk composite foreign key (gabungan AND).
+  export fn on_composite(rel: CompositeRelationMeta) -> Expr {
+    let mut items: List<Expr> = []
+    let mut index = 0
+    while index < rel.from_columns.len() {
+      let from_column = rel.from_columns.get(index).unwrap()
+      let to_column = rel.to_columns.get(index).unwrap()
+      items = items.push(
+        pair(
+          qualified(rel.from_schema, rel.from_table, from_column),
+          qualified(rel.to_schema, rel.to_table, to_column),
+        ),
+      )
+      index = index + 1
+    }
+    expr.all_of(items)
+  }
+}

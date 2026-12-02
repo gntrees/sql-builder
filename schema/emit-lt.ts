@@ -42,7 +42,7 @@ const SCALAR_SPECS: ScalarSpec[] = [
         columnType: "IntColumn",
         valueType: "Int",
         packageName: "schema_int",
-        param: "Scalar.Int",
+        param: "Value.Int",
         pattern: false,
         ordered: true,
     },
@@ -51,7 +51,7 @@ const SCALAR_SPECS: ScalarSpec[] = [
         columnType: "FloatColumn",
         valueType: "Float",
         packageName: "schema_float",
-        param: "Scalar.Float",
+        param: "Value.Float",
         pattern: false,
         ordered: true,
     },
@@ -60,7 +60,7 @@ const SCALAR_SPECS: ScalarSpec[] = [
         columnType: "StrColumn",
         valueType: "Str",
         packageName: "schema_str",
-        param: "Scalar.Text",
+        param: "Value.Str",
         pattern: true,
         ordered: true,
     },
@@ -69,7 +69,7 @@ const SCALAR_SPECS: ScalarSpec[] = [
         columnType: "BoolColumn",
         valueType: "Bool",
         packageName: "schema_bool",
-        param: "Scalar.Bool",
+        param: "Value.Bool",
         pattern: false,
         ordered: false,
     },
@@ -78,7 +78,7 @@ const SCALAR_SPECS: ScalarSpec[] = [
         columnType: "DecimalColumn",
         valueType: "Str",
         packageName: "schema_decimal",
-        param: "Scalar.Text",
+        param: "Value.Str",
         pattern: false,
         ordered: true,
     },
@@ -87,7 +87,7 @@ const SCALAR_SPECS: ScalarSpec[] = [
         columnType: "UuidColumn",
         valueType: "Str",
         packageName: "schema_uuid",
-        param: "Scalar.Text",
+        param: "Value.Str",
         pattern: false,
         ordered: true,
     },
@@ -96,7 +96,7 @@ const SCALAR_SPECS: ScalarSpec[] = [
         columnType: "TemporalColumn",
         valueType: "Str",
         packageName: "schema_temporal",
-        param: "Scalar.Text",
+        param: "Value.Str",
         pattern: false,
         ordered: true,
     },
@@ -134,77 +134,6 @@ function packageFor(column: ColumnIR): string {
     return column.nullable ? base.replace(/^schema_/, "schema_nullable_") : base;
 }
 
-function exprPackage(): EmittedFile {
-    const content = `${header("schema/schema.json")}package schema_expr {
-  export struct ColumnRef {
-    table: Str
-    column: Str
-    sql_type: Str
-    nullable: Bool
-  }
-
-  export enum Scalar {
-    Null
-    Int(Int)
-    Float(Float)
-    Bool(Bool)
-    Text(Str)
-  }
-
-  /// Nilai untuk INSERT/UPDATE: nama kolom SQL + scalar netral.
-  export struct ColumnValue {
-    column: Str
-    value: Scalar
-  }
-
-  export enum Expr {
-    Column(ColumnRef)
-    Param(Scalar)
-    Eq(Expr, Expr)
-    Ne(Expr, Expr)
-    IsDistinct(Expr, Expr)
-    IsNotDistinct(Expr, Expr)
-    Gt(Expr, Expr)
-    Gte(Expr, Expr)
-    Lt(Expr, Expr)
-    Lte(Expr, Expr)
-    IsNull(Expr)
-    IsNotNull(Expr)
-    Like(Expr, Expr)
-    ILike(Expr, Expr)
-    In(Expr, List<Expr>)
-    NotIn(Expr, List<Expr>)
-    Between(Expr, Expr, Expr)
-    NotBetween(Expr, Expr, Expr)
-    And(List<Expr>)
-    Or(List<Expr>)
-    Not(Expr)
-    Asc(Expr)
-    Desc(Expr)
-    Alias(Expr, Str)
-    Raw(Str)
-  }
-
-  export fn all_of(items: List<Expr>) -> Expr {
-    Expr.And(items)
-  }
-
-  export fn any_of(items: List<Expr>) -> Expr {
-    Expr.Or(items)
-  }
-
-  export fn negate(expr: Expr) -> Expr {
-    Expr.Not(expr)
-  }
-
-  export fn raw(text: Str) -> Expr {
-    Expr.Raw(text)
-  }
-}
-`;
-    return { name: "schema_expr.lt", content };
-}
-
 function scalarPackage(spec: ScalarSpec, nullable = false): EmittedFile {
     const columnType = nullable ? `Nullable${spec.columnType}` : spec.columnType;
     const packageName = nullable
@@ -214,131 +143,143 @@ function scalarPackage(spec: ScalarSpec, nullable = false): EmittedFile {
     const push = (line = "") => lines.push(line);
 
     push(`export struct ${columnType} {`);
+    push("  embed as_expr: Expr");
     push("  table: Str");
     push("  column: Str");
     push("  nullable: Bool");
     push("}");
     push();
 
-    push(`fn ref(c: ${columnType}) -> ColumnRef {`);
-    push(`  ColumnRef(table: c.table, column: c.column, sql_type: ${ltString(spec.type)}, nullable: c.nullable)`);
+    push(`fn col(c: ${columnType}) -> Expr {`);
+    push("  c.as_expr");
     push("}");
     push();
 
-    push(`fn col(c: ${columnType}) -> Expr {`);
-    push("  Expr.Column(ref(c))");
+    push(`export fn to_expr(c: ${columnType}) -> Expr {`);
+    push("  c.as_expr");
     push("}");
     push();
 
     push(`fn param(v: ${spec.valueType}) -> Expr {`);
-    push(`  Expr.Param(${spec.param}(v))`);
+    push(`  expr.param(${spec.param}(v))`);
     push("}");
     push();
 
     if (nullable) {
-        push(`export fn assign(c: ${columnType}, v: Option<${spec.valueType}>) -> ColumnValue {`);
+        push(`export fn assign(c: ${columnType}, v: Option<${spec.valueType}>) -> Assignment {`);
         push("  match v {");
-        push(`    Some(item) => ColumnValue(column: c.column, value: ${spec.param}(item))`);
-        push("    None => ColumnValue(column: c.column, value: Scalar.Null)");
+        push("    Some(item) => Assignment(column: c.column, value: param(item))");
+        push("    None => Assignment(column: c.column, value: expr.param(Value.Null))");
         push("  }");
         push("}");
         push();
     } else {
-        push(`export fn assign(c: ${columnType}, v: ${spec.valueType}) -> ColumnValue {`);
-        push(`  ColumnValue(column: c.column, value: ${spec.param}(v))`);
+        push(`export fn assign(c: ${columnType}, v: ${spec.valueType}) -> Assignment {`);
+        push("  Assignment(column: c.column, value: param(v))");
         push("}");
         push();
     }
 
-    push(`export fn assign_null(c: ${columnType}) -> ColumnValue {`);
-    push("  ColumnValue(column: c.column, value: Scalar.Null)");
+    push(`export fn assign_null(c: ${columnType}) -> Assignment {`);
+    push("  Assignment(column: c.column, value: expr.param(Value.Null))");
     push("}");
     push();
 
     const binary = (name: string, variant: string) => {
         push(`export fn ${name}(c: ${columnType}, v: ${spec.valueType}) -> Expr {`);
-        push(`  Expr.${variant}(col(c), param(v))`);
+        push(`  expr.${variant}(col(c), param(v))`);
         push("}");
         push();
     };
 
-    binary("eq", "Eq");
-    binary("ne", "Ne");
-    binary("is_distinct_from", "IsDistinct");
-    binary("is_not_distinct_from", "IsNotDistinct");
+    binary("eq", "eq");
+    binary("ne", "ne");
+    binary("is_distinct_from", "is_distinct_from");
+    binary("is_not_distinct_from", "is_not_distinct_from");
+
+    push(`export fn eq_col(c: ${columnType}, other: ${columnType}) -> Expr {`);
+    push("  expr.eq(col(c), col(other))");
+    push("}");
+    push();
+
+    push(`export fn ne_col(c: ${columnType}, other: ${columnType}) -> Expr {`);
+    push("  expr.ne(col(c), col(other))");
+    push("}");
+    push();
 
     if (spec.ordered) {
-        binary("gt", "Gt");
-        binary("gte", "Gte");
-        binary("lt", "Lt");
-        binary("lte", "Lte");
+        binary("gt", "gt");
+        binary("gte", "gte");
+        binary("lt", "lt");
+        binary("lte", "lte");
 
         push(`export fn in_list(c: ${columnType}, values: List<${spec.valueType}>) -> Expr {`);
-        push("  Expr.In(col(c), values.map(fn(v) => param(v)))");
+        push("  expr.in_list(col(c), values.map(fn(v) => param(v)))");
         push("}");
         push();
 
         push(`export fn not_in_list(c: ${columnType}, values: List<${spec.valueType}>) -> Expr {`);
-        push("  Expr.NotIn(col(c), values.map(fn(v) => param(v)))");
+        push("  expr.not_in_list(col(c), values.map(fn(v) => param(v)))");
         push("}");
         push();
 
         push(`export fn between(c: ${columnType}, low: ${spec.valueType}, high: ${spec.valueType}) -> Expr {`);
-        push("  Expr.Between(col(c), param(low), param(high))");
+        push("  expr.between(col(c), param(low), param(high))");
         push("}");
         push();
 
         push(`export fn not_between(c: ${columnType}, low: ${spec.valueType}, high: ${spec.valueType}) -> Expr {`);
-        push("  Expr.NotBetween(col(c), param(low), param(high))");
+        push("  expr.not_between(col(c), param(low), param(high))");
         push("}");
         push();
     }
 
     if (spec.pattern) {
         push(`export fn like(c: ${columnType}, v: ${spec.valueType}) -> Expr {`);
-        push("  Expr.Like(col(c), param(v))");
+        push("  expr.like(col(c), param(v))");
         push("}");
         push();
         push(`export fn not_like(c: ${columnType}, v: ${spec.valueType}) -> Expr {`);
-        push("  Expr.Not(Expr.Like(col(c), param(v)))");
+        push("  expr.not_like(col(c), param(v))");
         push("}");
         push();
         push(`export fn ilike(c: ${columnType}, v: ${spec.valueType}) -> Expr {`);
-        push("  Expr.ILike(col(c), param(v))");
+        push("  expr.ilike(col(c), param(v))");
         push("}");
         push();
         push(`export fn not_ilike(c: ${columnType}, v: ${spec.valueType}) -> Expr {`);
-        push("  Expr.Not(Expr.ILike(col(c), param(v)))");
+        push("  expr.not_ilike(col(c), param(v))");
         push("}");
         push();
     }
 
     push(`export fn is_null(c: ${columnType}) -> Expr {`);
-    push("  Expr.IsNull(col(c))");
+    push("  expr.is_null(col(c))");
     push("}");
     push();
 
     push(`export fn is_not_null(c: ${columnType}) -> Expr {`);
-    push("  Expr.IsNotNull(col(c))");
+    push("  expr.is_not_null(col(c))");
     push("}");
     push();
 
     push(`export fn asc(c: ${columnType}) -> Expr {`);
-    push("  Expr.Asc(col(c))");
+    push("  expr.asc(col(c))");
     push("}");
     push();
 
     push(`export fn desc(c: ${columnType}) -> Expr {`);
-    push("  Expr.Desc(col(c))");
+    push("  expr.desc(col(c))");
     push("}");
     push();
 
     push(`export fn as_alias(c: ${columnType}, alias: Str) -> Expr {`);
-    push("  Expr.Alias(col(c), alias)");
+    push("  expr.as_alias(col(c), alias)");
     push("}");
     push();
 
-    const content = `${header("schema/schema.json")}import schema_expr { ColumnValue, Expr, ColumnRef, Scalar } "./schema_expr.lt"
+    const content = `${header("schema/schema.json")}import expr { ColumnRef, Expr } "../expr.lt"
+import schema { Assignment } "../schema.lt"
 
 package ${packageName} {
 ${lines.map((line) => (line.length > 0 ? `  ${line}` : "")).join("\n")}}
@@ -370,93 +311,105 @@ function enumPackage(item: EnumIR, nullable = false): EmittedFile {
     push();
 
     push(`export struct ${columnType} {`);
+    push("  embed as_expr: Expr");
     push("  table: Str");
     push("  column: Str");
     push("  nullable: Bool");
     push("}");
     push();
 
-    push(`fn ref(c: ${columnType}) -> ColumnRef {`);
-    push(`  ColumnRef(table: c.table, column: c.column, sql_type: "Enum", nullable: c.nullable)`);
+    push(`fn col(c: ${columnType}) -> Expr {`);
+    push("  c.as_expr");
     push("}");
     push();
 
-    push(`fn col(c: ${columnType}) -> Expr {`);
-    push("  Expr.Column(ref(c))");
+    push(`export fn to_expr(c: ${columnType}) -> Expr {`);
+    push("  c.as_expr");
     push("}");
     push();
 
     push(`fn param(v: ${item.name}) -> Expr {`);
-    push(`  Expr.Param(Scalar.Text(${valueFn}(v)))`);
+    push(`  expr.param(Value.Str(${valueFn}(v)))`);
     push("}");
     push();
 
     if (nullable) {
-        push(`export fn assign(c: ${columnType}, v: Option<${item.name}>) -> ColumnValue {`);
+        push(`export fn assign(c: ${columnType}, v: Option<${item.name}>) -> Assignment {`);
         push("  match v {");
-        push(`    Some(item) => ColumnValue(column: c.column, value: Scalar.Text(${valueFn}(item)))`);
-        push("    None => ColumnValue(column: c.column, value: Scalar.Null)");
+        push("    Some(item) => Assignment(column: c.column, value: param(item))");
+        push("    None => Assignment(column: c.column, value: expr.param(Value.Null))");
         push("  }");
         push("}");
         push();
     } else {
-        push(`export fn assign(c: ${columnType}, v: ${item.name}) -> ColumnValue {`);
-        push(`  ColumnValue(column: c.column, value: Scalar.Text(${valueFn}(v)))`);
+        push(`export fn assign(c: ${columnType}, v: ${item.name}) -> Assignment {`);
+        push("  Assignment(column: c.column, value: param(v))");
         push("}");
         push();
     }
 
-    push(`export fn assign_null(c: ${columnType}) -> ColumnValue {`);
-    push("  ColumnValue(column: c.column, value: Scalar.Null)");
+    push(`export fn assign_null(c: ${columnType}) -> Assignment {`);
+    push("  Assignment(column: c.column, value: expr.param(Value.Null))");
     push("}");
     push();
 
     push(`export fn eq(c: ${columnType}, v: ${item.name}) -> Expr {`);
-    push("  Expr.Eq(col(c), param(v))");
+    push("  expr.eq(col(c), param(v))");
     push("}");
     push();
 
     push(`export fn ne(c: ${columnType}, v: ${item.name}) -> Expr {`);
-    push("  Expr.Ne(col(c), param(v))");
+    push("  expr.ne(col(c), param(v))");
     push("}");
     push();
 
     push(`export fn is_distinct_from(c: ${columnType}, v: ${item.name}) -> Expr {`);
-    push("  Expr.IsDistinct(col(c), param(v))");
+    push("  expr.is_distinct_from(col(c), param(v))");
     push("}");
     push();
 
     push(`export fn is_not_distinct_from(c: ${columnType}, v: ${item.name}) -> Expr {`);
-    push("  Expr.IsNotDistinct(col(c), param(v))");
+    push("  expr.is_not_distinct_from(col(c), param(v))");
+    push("}");
+    push();
+
+    push(`export fn eq_col(c: ${columnType}, other: ${columnType}) -> Expr {`);
+    push("  expr.eq(col(c), col(other))");
+    push("}");
+    push();
+
+    push(`export fn ne_col(c: ${columnType}, other: ${columnType}) -> Expr {`);
+    push("  expr.ne(col(c), col(other))");
     push("}");
     push();
 
     push(`export fn in_list(c: ${columnType}, values: List<${item.name}>) -> Expr {`);
-    push("  Expr.In(col(c), values.map(fn(v) => param(v)))");
+    push("  expr.in_list(col(c), values.map(fn(v) => param(v)))");
     push("}");
     push();
 
     push(`export fn not_in_list(c: ${columnType}, values: List<${item.name}>) -> Expr {`);
-    push("  Expr.NotIn(col(c), values.map(fn(v) => param(v)))");
+    push("  expr.not_in_list(col(c), values.map(fn(v) => param(v)))");
     push("}");
     push();
 
     push(`export fn is_null(c: ${columnType}) -> Expr {`);
-    push("  Expr.IsNull(col(c))");
+    push("  expr.is_null(col(c))");
     push("}");
     push();
 
     push(`export fn is_not_null(c: ${columnType}) -> Expr {`);
-    push("  Expr.IsNotNull(col(c))");
+    push("  expr.is_not_null(col(c))");
     push("}");
     push();
 
     push(`export fn as_alias(c: ${columnType}, alias: Str) -> Expr {`);
-    push("  Expr.Alias(col(c), alias)");
+    push("  expr.as_alias(col(c), alias)");
     push("}");
     push();
 
-    const content = `${header("schema/schema.json")}import schema_expr { ColumnValue, Expr, ColumnRef, Scalar } "./schema_expr.lt"
+    const content = `${header("schema/schema.json")}import expr { ColumnRef, Expr } "../expr.lt"
+import schema { Assignment } "../schema.lt"
 
 package ${packageName} {
 ${lines.map((line) => (line.length > 0 ? `  ${line}` : "")).join("\n")}}
@@ -531,11 +484,23 @@ function defaultSql(value: DefaultIR | undefined): string {
     }
 }
 
-function columnValue(column: ColumnIR): string {
+function columnValue(column: ColumnIR, tableName = ""): string {
     if (column.type === "Unsupported") {
-        return `UnsupportedColumn(table: ${ltString("")}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})`;
+        return `UnsupportedColumn(table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})`;
     }
-    return `${columnTypeFor(column)}(table: "", column: ${ltString(column.dbName)}, nullable: ${column.nullable})`;
+    return `${columnTypeFor(column)}(as_expr: expr.column(ColumnRef(table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, nullable: ${column.nullable})), table: ${ltString(tableName)}, column: ${ltString(column.dbName)}, nullable: ${column.nullable})`;
+}
+
+function embedFieldName(table: TableIR): string {
+    const used = new Set(table.columns.map((column) => column.name));
+    let name = "table_info";
+    while (used.has(name)) name = `${name}_`;
+    return name;
+}
+
+function tableColumnValue(table: TableIR, column: ColumnIR): string {
+    const primary = table.primaryKey.includes(column.name);
+    return `Column(name: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, not_null: ${!column.nullable}, primary: ${primary}, unique: ${column.unique}, has_default: ${column.default !== undefined}, default_sql: ${ltString(defaultSql(column.default))})`;
 }
 
 function tablesPackage(schema: SchemaIR): EmittedFile | undefined {
@@ -555,6 +520,8 @@ function tablesPackage(schema: SchemaIR): EmittedFile | undefined {
         ...imports.entries()
             .map(([pkg, types]) => `import ${pkg} { ${[...types].sort().join(", ")} } "./${pkg}.lt"`),
         `import schema_meta { ColumnMeta, IndexMeta, TableMeta } "./schema_meta.lt"`,
+        `import schema { Column, Table } "../schema.lt"`,
+        `import expr { ColumnRef } "../expr.lt"`,
     ]
         .sort()
         .join("\n");
@@ -563,6 +530,7 @@ function tablesPackage(schema: SchemaIR): EmittedFile | undefined {
     for (const table of schema.tables) {
         const typeName = tableTypeName(table.name);
         body.push(`export struct ${typeName} {`);
+        body.push(`  embed ${embedFieldName(table)}: Table`);
         for (const column of table.columns) {
             body.push(`  ${column.name}: ${columnTypeFor(column)}`);
         }
@@ -573,10 +541,21 @@ function tablesPackage(schema: SchemaIR): EmittedFile | undefined {
     for (const table of schema.tables) {
         const typeName = tableTypeName(table.name);
         const fields = table.columns.map((column) => {
-            const value = columnValue(column).replace('table: ""', `table: ${ltString(table.dbName)}`);
+            const value = columnValue(column, table.dbName);
             return `  ${column.name}: ${value},`;
         });
         body.push(`export let ${table.name}: ${typeName} = ${typeName}(`);
+        body.push(`  ${embedFieldName(table)}: Table(`);
+        body.push(`    name: ${ltString(table.dbName)},`);
+        const schemaValue = table.schema === "public" ? "None" : `Some(${ltString(table.schema)})`;
+        body.push(`    schema: ${schemaValue},`);
+        body.push("    alias: None,");
+        body.push("    columns: [");
+        for (const column of table.columns) {
+            body.push(`      ${tableColumnValue(table, column)},`);
+        }
+        body.push("    ],");
+        body.push("  ),");
         body.push(...fields);
         body.push(")");
         body.push("");
@@ -803,7 +782,6 @@ ${body.map((line) => (line.length > 0 ? `  ${line}` : "")).join("\n")}}
 
 export function emitLt(schema: SchemaIR): EmittedFile[] {
     const files: EmittedFile[] = [
-        exprPackage(),
         ...SCALAR_SPECS.map((spec) => scalarPackage(spec)),
         unsupportedPackage(),
         metaPackage(),
