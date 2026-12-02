@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "schema/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
       - "prisma/**"
       - "prisma.config.ts"
       - "db/migrations/**"
@@ -74,12 +78,12 @@ jobs:
         run: set -o pipefail; bun run schema:generate:allow 2>&1 | tee codegen.log
 
       - name: codegen unit tests and LT checks
-        run: set -o pipefail; bun test schema/test 2>&1 | tee schema-test.log
+        run: set -o pipefail; cargo test -p sql-builder-schema 2>&1 | tee schema-test.log
 
       # The codegen output is canonical. Formatting it would make the gate
       # depend on the formatter version: the pinned v0.6.0 compiler and newer
-      # local builds disagree about line breaking. `bun run schema:generate`
-      # must therefore reproduce the committed files byte-for-byte.
+      # local builds disagree about line breaking. `schema:generate` must
+      # therefore reproduce the committed files byte-for-byte.
       - name: generated code is current
         run: |
           set -o pipefail

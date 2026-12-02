@@ -8,7 +8,7 @@ retired.
 
 | Perubahan pada | Jalankan |
 |---|---|
-| `schema/**` (IR, emit, codegen) | `bun test schema/test && bun run schema:check` |
+| `crates/schema/**`, `schema/schema.json` | `cargo test -p sql-builder-schema && bun run schema:check` |
 | `drizzle/src/**` | `bun run drizzle:verify` |
 | `drizzle/playground/**` | `bun run playground` (butuh Docker + Postgres/MySQL) |
 | `schema/playground/**` | `bun run schema:playground` |

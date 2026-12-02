@@ -8,7 +8,7 @@ Postgres
   -> prisma/schema.prisma
   -> prisma generate
   -> schema/schema.json + schema/unsupported.json
-  -> schema/codegen.ts
+  -> sql-builder schema generate (crates/schema)
   -> drizzle/src/generated/schema_*.lt
 ```
 
@@ -59,7 +59,7 @@ is used, the `unsupported.json` baseline is what gates the change.
 | `bun run schema:generate:allow` | Same, but emit `UnsupportedColumn`. |
 | `bun run schema:check` | Fail if generated LT is stale. |
 | `bun run schema:check:allow` | Same, for fixture experiments with unsupported columns. |
-| `bun run schema:test` | Unit tests and an LT compile check. |
+| `bun run schema:test` | Rust unit tests and an LT compile check. |
 | `bun run schema:db:up` | Start the fixture Postgres on port 5434. |
 | `bun run schema:db:down` | Stop and remove the fixture database. |
 | `bun run schema:introspect` | `prisma db pull --force && prisma generate`. |
@@ -77,7 +77,7 @@ which applies the application migrations and checks the generated schema against
 Custom output:
 
 ```sh
-bun schema/codegen.ts generate --out path/to/builder/src/generated
+cargo run --quiet --bin sql-builder -- schema generate --out path/to/builder/src/generated
 ```
 
 ## Current schema

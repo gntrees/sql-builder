@@ -1,4 +1,5 @@
 mod cmd_build;
+mod cmd_schema;
 mod lt;
 mod pin;
 
@@ -25,11 +26,17 @@ enum Command {
     },
     /// Emit the TypeScript, Python, and Go packages from the LT source.
     Build,
+    /// DMMF import and LT schema codegen.
+    Schema {
+        #[command(subcommand)]
+        command: cmd_schema::SchemaCommand,
+    },
 }
 
 fn main() -> Result<()> {
     match Cli::parse().command {
         Command::Pin { write } => pin::run(write),
         Command::Build => cmd_build::run(),
+        Command::Schema { command } => cmd_schema::run(command),
     }
 }

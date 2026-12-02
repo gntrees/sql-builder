@@ -112,7 +112,7 @@ drizzle/src/
     schema_relations.lt       # metadata relasi
 ```
 
-Codegen (`schema/emit-lt.ts`) sekarang:
+Codegen (`crates/schema/src/emit.rs`) sekarang:
 
 - mengimpor AST inti (`../expr.lt`, `../schema.lt`) bukan menghasilkan `schema_expr.lt`;
 - menghasilkan struct kolom `{ embed as_expr: Expr, table, column, nullable }`;

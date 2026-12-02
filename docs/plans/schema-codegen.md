@@ -1,5 +1,8 @@
 # Plan: Schema Codegen dari Database ke Lingua Tungga
 
+> Catatan: implementasi sudah pindah ke `crates/schema` (Rust). Path `schema/*.ts`
+> di bawah adalah keadaan saat dokumen ini ditulis.
+
 Status: **locked — slice pertama mulai dieksekusi**
 Repo: `gntrees-sql-builder`
 Konsumen: SQL builder v2 di `drizzle/`
