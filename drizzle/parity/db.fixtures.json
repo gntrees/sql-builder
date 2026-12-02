@@ -1,0 +1,375 @@
+{
+  "version": 1,
+  "hash": "6ab07af372b6abe092b16edbd17078a37715d4279e2e99b04250d46e8ad763e1",
+  "statements": [
+    {
+      "adapter": "postgres",
+      "sql": "drop table if exists lt_drizzle_users",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "\n\ncreate table lt_drizzle_users (\n  id serial primary key,\n  name text not null,\n  age integer\n)",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "insert into \"lt_drizzle_users\" (\"id\", \"name\", \"age\") values (default, $1, $2), (default, $3, $4) returning \"id\", \"name\", \"age\"",
+      "params": [
+        "ana",
+        30,
+        "budi",
+        17
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"name\" from \"lt_drizzle_users\" where \"lt_drizzle_users\".\"age\" >= $1 order by \"lt_drizzle_users\".\"name\" asc",
+      "params": [
+        18
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "update \"lt_drizzle_users\" set \"age\" = $1 where \"lt_drizzle_users\".\"name\" = $2 returning \"id\", \"name\", \"age\"",
+      "params": [
+        18,
+        "budi"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "delete from \"lt_drizzle_users\" where \"lt_drizzle_users\".\"name\" = $1",
+      "params": [
+        "ana"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"name\" from \"lt_drizzle_users\" order by \"name\"",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "drop table if exists lt_drizzle_users",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "\n\ncreate table lt_drizzle_users (\n  id int auto_increment primary key,\n  name varchar(255) not null,\n  age int\n)",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "insert into `lt_drizzle_users` (`id`, `name`, `age`) values (default, ?, ?)",
+      "params": [
+        "ana",
+        30
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `name` from `lt_drizzle_users` where `lt_drizzle_users`.`age` > ?",
+      "params": [
+        18
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "delete from `lt_drizzle_users` where `lt_drizzle_users`.`name` = ?",
+      "params": [
+        "ana"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "TRUNCATE users RESTART IDENTITY CASCADE",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "insert into \"users\" (\"id\", \"name\", \"active\", \"age\", \"email\", \"role\") values (default, $1, $2, $3, $4, $5), (default, $6, $7, $8, default, default)",
+      "params": [
+        "alice",
+        true,
+        30,
+        "alice@example.com",
+        "admin",
+        "bob",
+        false,
+        17
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "insert into \"posts\" (\"id\", \"user_id\", \"title\") values (default, $1, $2), (default, $3, $4)",
+      "params": [
+        1,
+        "hello",
+        2,
+        "world"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"id\", \"name\" from \"users\" where \"users\".\"name\" = $1",
+      "params": [
+        "alice"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"name\" from \"users\" where \"users\".\"role\" = $1",
+      "params": [
+        "admin"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"name\", \"email\", \"role\" from \"users\" where \"users\".\"name\" = $1",
+      "params": [
+        "bob"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"name\" from \"users\" where \"users\".\"email\" is null",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"users\".\"name\", \"posts\".\"title\" from \"users\" inner join \"posts\" on \"posts\".\"user_id\" = \"users\".\"id\" order by \"users\".\"id\" asc",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"u\".\"name\", \"p\".\"title\" from \"users\" \"u\" inner join \"posts\" \"p\" on \"p\".\"user_id\" = \"u\".\"id\" order by \"p\".\"title\" asc",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "insert into \"users\" (\"id\", \"name\", \"active\", \"age\", \"email\", \"role\") values (default, $1, $2, default, default, default)",
+      "params": [
+        "carol",
+        true
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"id\", \"role\" from \"users\" where \"users\".\"name\" = $1",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "update \"users\" set \"age\" = $1, \"role\" = $2 where \"users\".\"name\" = $3",
+      "params": [
+        28,
+        "admin",
+        "carol"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"age\", \"role\" from \"users\" where \"users\".\"name\" = $1",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "delete from \"users\" where \"users\".\"name\" = $1",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"name\" from \"users\" where \"users\".\"name\" = $1",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "update \"users\" set \"age\" = $1 where \"users\".\"name\" = $2",
+      "params": [
+        null,
+        "bob"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"age\" from \"users\" where \"users\".\"name\" = $1",
+      "params": [
+        "bob"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "TRUNCATE users RESTART IDENTITY CASCADE",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "SET FOREIGN_KEY_CHECKS = 0",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "TRUNCATE TABLE posts",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "TRUNCATE TABLE users",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "SET FOREIGN_KEY_CHECKS = 1",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "insert into `users` (`id`, `name`, `active`, `age`, `email`, `role`) values (default, ?, ?, ?, ?, ?), (default, ?, ?, ?, default, default)",
+      "params": [
+        "alice",
+        true,
+        30,
+        "alice@example.com",
+        "admin",
+        "bob",
+        false,
+        17
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "insert into `posts` (`id`, `user_id`, `title`) values (default, ?, ?), (default, ?, ?)",
+      "params": [
+        1,
+        "hello",
+        2,
+        "world"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `id`, `name` from `users` where `users`.`name` = ?",
+      "params": [
+        "alice"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `name` from `users` where `users`.`role` = ?",
+      "params": [
+        "admin"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `name`, `email`, `role` from `users` where `users`.`name` = ?",
+      "params": [
+        "bob"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `name` from `users` where `users`.`email` is null",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `users`.`name`, `posts`.`title` from `users` inner join `posts` on `posts`.`user_id` = `users`.`id` order by `users`.`id` asc",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `u`.`name`, `p`.`title` from `users` `u` inner join `posts` `p` on `p`.`user_id` = `u`.`id` order by `p`.`title` asc",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "insert into `users` (`id`, `name`, `active`, `age`, `email`, `role`) values (default, ?, ?, default, default, default)",
+      "params": [
+        "carol",
+        true
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `id`, `role` from `users` where `users`.`name` = ?",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "update `users` set `age` = ?, `role` = ? where `users`.`name` = ?",
+      "params": [
+        28,
+        "admin",
+        "carol"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `age`, `role` from `users` where `users`.`name` = ?",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "delete from `users` where `users`.`name` = ?",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `name` from `users` where `users`.`name` = ?",
+      "params": [
+        "carol"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "update `users` set `age` = ? where `users`.`name` = ?",
+      "params": [
+        null,
+        "bob"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `age` from `users` where `users`.`name` = ?",
+      "params": [
+        "bob"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "SET FOREIGN_KEY_CHECKS = 0",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "TRUNCATE TABLE posts",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "TRUNCATE TABLE users",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "SET FOREIGN_KEY_CHECKS = 1",
+      "params": []
+    }
+  ]
+}

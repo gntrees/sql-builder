@@ -9,6 +9,7 @@
 // Run through drizzle/verify-db.sh, or manually with DB_TESTS=1 after
 // applying the application migrations.
 import { SQL } from "bun";
+import { flushRecords, recordSql } from "./db-record";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import { LList, Some } from "../../generated/drizzle/typescript/_lingua_rt";
@@ -29,6 +30,8 @@ import * as ltins from "../../generated/drizzle/typescript/src/insert";
 import * as ltsch from "../../generated/drizzle/typescript/src/schema";
 import * as ltsel from "../../generated/drizzle/typescript/src/select";
 import * as ltupd from "../../generated/drizzle/typescript/src/update";
+
+afterAll(flushRecords);
 
 const enabled = process.env.DB_TESTS === "1";
 const describeDb = enabled ? describe : describe.skip;
@@ -117,7 +120,7 @@ function relationOn(
 
 for (const name of dialects) {
   describeDb(`${name}: generated schema against the application database`, () => {
-    const sql = new SQL({ url: urls[name], allowPublicKeyRetrieval: true, max: 1 } as any);
+    const sql = recordSql(new SQL({ url: urls[name], allowPublicKeyRetrieval: true, max: 1 } as any));
 
     async function reset(): Promise<void> {
       if (name === "postgres") {

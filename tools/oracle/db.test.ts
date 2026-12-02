@@ -3,6 +3,7 @@
 //
 // Run through drizzle/verify-db.sh (starts Postgres + MySQL via docker).
 import { SQL } from "bun";
+import { flushRecords, recordSql } from "./db-record";
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { LList } from "../../generated/drizzle/typescript/_lingua_rt";
@@ -17,6 +18,8 @@ import * as ltsch from "../../generated/drizzle/typescript/src/schema";
 import * as ltsel from "../../generated/drizzle/typescript/src/select";
 import * as ltupd from "../../generated/drizzle/typescript/src/update";
 import type { Value } from "../../generated/drizzle/typescript/src/value";
+
+afterAll(flushRecords);
 
 const enabled = process.env.DB_TESTS === "1";
 const describeDb = enabled ? describe : describe.skip;
@@ -95,7 +98,7 @@ function insertRows(db: ltdb.Db, table: ltsch.Table, rows: [string, number][]) {
 }
 
 describeDb("postgres roundtrip", () => {
-  const sql = new SQL({ url: PG_URL, max: 1 } as any);
+  const sql = recordSql(new SQL({ url: PG_URL, max: 1 } as any));
   const db = ltdb.create(postgresDialect());
 
   afterAll(async () => {
@@ -168,7 +171,7 @@ describeDb("postgres roundtrip", () => {
 });
 
 describeDb("mysql roundtrip", () => {
-  const sql = new SQL({ url: MYSQL_URL, allowPublicKeyRetrieval: true, max: 1 } as any);
+  const sql = recordSql(new SQL({ url: MYSQL_URL, allowPublicKeyRetrieval: true, max: 1 } as any));
   const db = ltdb.create(mysqlDialect());
 
   afterAll(async () => {
