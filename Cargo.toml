@@ -1,0 +1,17 @@
+[workspace]
+resolver = "3"
+members = ["crates/cli", "crates/playground", "crates/schema"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "MIT"
+
+[workspace.dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+sha2 = "0.10"
+tempfile = "3"
+sql-builder-playground = { path = "crates/playground" }
+sql-builder-schema = { path = "crates/schema" }

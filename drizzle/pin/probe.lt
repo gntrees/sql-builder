@@ -1,5 +1,5 @@
 // Compiler probe for the drizzle pin. The emitted package is hashed by
-// `drizzle/pin.ts`; edit this file only together with a pin bump.
+// `sql-builder pin`; edit this file only together with a pin bump.
 package pin_probe {
   export enum Kind {
     Plain

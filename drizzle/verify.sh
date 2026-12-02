@@ -10,7 +10,7 @@ cd "$root"
 
 out="generated/drizzle"
 
-./drizzle/build.sh
+cargo run --quiet --bin sql-builder -- build
 
 echo "== typescript =="
 if [ -x node_modules/.bin/tsc ]; then

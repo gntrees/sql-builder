@@ -25,11 +25,12 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 | Drizzle port (`drizzle/**`) | `bun run drizzle:verify` |
 | Database roundtrip | `bun run drizzle:db` (needs Docker) |
 | Playground / evidence | `bun run playground`, `bun run schema:playground` |
+| Rust workspace (`crates/**`) | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
 | Before a release | `bun run verify:local` |
 
-The LT compiler is pinned to v0.6.0 (`13fe9e6`). The scripts resolve
-`.lt/bin/lt`, then a sibling `gntrees-lingua-tungga` checkout, then `lt` on
-`PATH`.
+The LT compiler is pinned to v0.6.0 (`13fe9e6`). The Rust CLI resolves
+`LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a sibling
+`gntrees-lingua-tungga` checkout.
 
 Generated schema files are canonical codegen output, not `lt fmt` output. The
 pinned v0.6.0 formatter and newer local builds disagree on line breaking, so

@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-./drizzle/build.sh
+cargo run --quiet --bin sql-builder -- build
 
 cleanup() {
   docker compose -f docker-compose.test.yml down -v >/dev/null 2>&1 || true
