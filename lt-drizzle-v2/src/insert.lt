@@ -101,6 +101,8 @@ package insert {
       } else {
         check_columns(s, table)
       }
+    } else if s.conflict_action == "duplicate" {
+      Some(BuildError.Unsupported("on duplicate key update", d.kind))
     } else {
       check_columns(s, table)
     }

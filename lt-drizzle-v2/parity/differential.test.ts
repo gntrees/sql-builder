@@ -888,3 +888,112 @@ describe("selection shortcuts", () => {
     fromLt(result.values[0]),
   );
 });
+
+describe("set operators and dialect guards", () => {
+  const users = pgTable("users", { id: serial("id"), name: text("name") });
+  const posts = pgTable("posts", { id: serial("id") });
+  const pgdb = new (PgDatabase as any)(new PgDialect(), {});
+  const pgLt = ltdb.create(postgres());
+  const tu = plain("users", list([ltSerial("id"), ltText("name")]));
+  const tp = plain("posts", list([ltSerial("id")]));
+
+  const left = () => ltsel.fields(ltsel.from(ltdb.select(pgLt), tu), list([ltsch.field(tu, "id")]));
+  const right = () => ltsel.fields(ltsel.from(ltdb.select(pgLt), tp), list([ltsch.field(tp, "id")]));
+  const unwrap = (result: any): Outcome => {
+    if (result.tag === "err") throw new Error(`build failed: ${result.values[0]?.tag}`);
+    return fromLt(result.values[0]);
+  };
+  const check = (name: string, expected: Outcome, result: any) => diff(name, expected, unwrap(result));
+
+  check(
+    "chained set operators keep the earlier operand",
+    fromDrizzle(
+      pgdb
+        .select({ id: users.id })
+        .from(users)
+        .union(pgdb.select({ id: posts.id }).from(posts))
+        .intersect(pgdb.select({ id: users.id }).from(users))
+        .toSQL(),
+    ),
+    ltsel.build(ltsel.intersect(ltsel.union(left(), right()), left())),
+  );
+
+  check(
+    "a limit on the left operand stays inside the set operand",
+    fromDrizzle(
+      pgdb
+        .select({ id: users.id })
+        .from(users)
+        .limit(5)
+        .union(pgdb.select({ id: posts.id }).from(posts))
+        .toSQL(),
+    ),
+    ltsel.build(ltsel.union(ltsel.limit(left(), 5n), right())),
+  );
+
+  check(
+    "negative limit is dropped",
+    fromDrizzle(pgdb.select({ id: users.id }).from(users).limit(-1).toSQL()),
+    ltsel.build(ltsel.limit(left(), -1n)),
+  );
+
+  check(
+    "zero offset is dropped",
+    fromDrizzle(pgdb.select({ id: users.id }).from(users).offset(0).toSQL()),
+    ltsel.build(ltsel.offset(left(), 0n)),
+  );
+
+  test("on duplicate key update is rejected outside mysql", () => {
+    const result = ltins.build(
+      ltins.onDuplicateKeyUpdate(
+        ltins.values(ltdb.insert(pgLt, tu), list([ltsch.assign("name", ltexpr.str("a"))])),
+        list([ltsch.assign("name", ltexpr.str("b"))]),
+      ),
+    );
+    expect(result.tag).toBe("err");
+    expect((result as any).values[0]?.tag).toBe("Unsupported");
+  });
+
+  test("returning is rejected on mysql delete", () => {
+    const result = ltdel.build(
+      ltdel.returning(ltdel.setDialect(ltdel.create(tu), mysqlDialect()), list([ltsch.field(tu, "id")])),
+    );
+    expect(result.tag).toBe("err");
+    expect((result as any).values[0]?.tag).toBe("Unsupported");
+  });
+
+  const sqUsers = sqliteTable("users", { id: sqInt("id") });
+  const sqdb = new (BaseSQLiteDatabase as any)("sync", new SQLiteSyncDialect(), {});
+  const sqLt = ltdb.create(sqliteDialect());
+  const sqT = plain("users", list([ltSqInt("id")]));
+  const sqLeft = () => ltsel.fields(ltsel.from(ltdb.select(sqLt), sqT), list([ltsch.field(sqT, "id")]));
+  const sqNoDialect = () => ltsel.fields(ltsel.from(ltsel.create(), sqT), list([ltsch.field(sqT, "id")]));
+
+  check(
+    "sqlite nested operand without a dialect",
+    fromDrizzle(
+      sqdb
+        .select({ id: sqUsers.id })
+        .from(sqUsers)
+        .union(sqdb.select({ id: sqUsers.id }).from(sqUsers))
+        .union(sqdb.select({ id: sqUsers.id }).from(sqUsers))
+        .toSQL(),
+    ),
+    ltsel.build(ltsel.union(sqLeft(), ltsel.union(sqNoDialect(), sqNoDialect()))),
+  );
+
+  check(
+    "sqlite set order by has no trailing space",
+    fromDrizzle(
+      sqdb
+        .select({ id: sqUsers.id })
+        .from(sqUsers)
+        .union(sqdb.select({ id: sqUsers.id }).from(sqUsers))
+        .orderBy(asc(sqUsers.id))
+        .toSQL(),
+    ),
+    ltsel.build(
+      ltsel.orderBy(ltsel.union(sqLeft(), sqLeft()), list([ltexpr.asc(ltsch.field(sqT, "id"))])),
+    ),
+  );
+});

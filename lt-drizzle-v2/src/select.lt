@@ -32,6 +32,7 @@ package select {
     offset_value: Option<Int>
     distinct_rows: Bool
     dialect: Option<Dialect>
+    set_left: Option<Select>
     set_operator: Str
     set_query: Option<Select>
   }
@@ -53,6 +54,7 @@ package select {
       offset_value: None,
       distinct_rows: false,
       dialect: None,
+      set_left: None,
       set_operator: "",
       set_query: None,
     )
@@ -77,6 +79,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -99,6 +102,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -137,6 +141,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -159,6 +164,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -181,6 +187,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -203,6 +210,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -225,6 +233,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -247,6 +256,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -269,6 +279,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -291,6 +302,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -313,6 +325,7 @@ package select {
       offset_value: Some(value),
       distinct_rows: s.distinct_rows,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -335,6 +348,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: true,
       dialect: s.dialect,
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -357,6 +371,7 @@ package select {
       offset_value: s.offset_value,
       distinct_rows: s.distinct_rows,
       dialect: Some(d),
+      set_left: s.set_left,
       set_operator: s.set_operator,
       set_query: s.set_query,
     )
@@ -379,22 +394,26 @@ package select {
   }
 
   fn with_set(s: Select, operator: Str, query: Select) -> Select {
+    // Freeze the current select (body and modifiers) as the left operand. A
+    // later `.limit()` then applies to the whole set expression, while an
+    // earlier one stays inside the operand, matching drizzle.
     Select(
-      table: s.table,
-      subquery: s.subquery,
-      subquery_alias: s.subquery_alias,
-      joins: s.joins,
-      cte_names: s.cte_names,
-      cte_queries: s.cte_queries,
-      select_fields: s.select_fields,
-      where_clause: s.where_clause,
-      group_fields: s.group_fields,
-      having_clause: s.having_clause,
-      order_fields: s.order_fields,
-      limit_value: s.limit_value,
-      offset_value: s.offset_value,
-      distinct_rows: s.distinct_rows,
+      table: None,
+      subquery: None,
+      subquery_alias: "",
+      joins: [],
+      cte_names: [],
+      cte_queries: [],
+      select_fields: [],
+      where_clause: None,
+      group_fields: [],
+      having_clause: None,
+      order_fields: [],
+      limit_value: None,
+      offset_value: None,
+      distinct_rows: false,
       dialect: s.dialect,
+      set_left: Some(s),
       set_operator: operator,
       set_query: Some(query),
     )
@@ -430,36 +449,44 @@ package select {
   }
 
   export fn to_sql(s: Select) -> Sql {
-    let body = with_cte_sql(s, body_sql(s))
-    let mut wrap = true
-    match s.dialect {
-      Some(d) => {
-        if d.kind == "sqlite" {
-          wrap = false
-        }
-      }
-      None => {}
+    to_sql_with(s, s.dialect)
+  }
+
+  fn wraps_set(dialect: Option<Dialect>) -> Bool {
+    match dialect {
+      Some(d) => d.kind != "sqlite"
+      None => true
     }
-    let result = match s.set_query {
+  }
+
+  /// The outer query's dialect decides set-operand wrapping, so an operand
+  /// built without its own dialect still renders correctly for SQLite.
+  fn to_sql_with(s: Select, dialect: Option<Dialect>) -> Sql {
+    let mut result = match s.set_query {
       Some(query) => {
-        if wrap {
+        let left = s.set_left.unwrap()
+        if wraps_set(dialect) {
           append(
             append(
               append(
-                append(append(raw("("), body), raw(")")),
+                append(append(raw("("), to_sql_with(left, dialect)), raw(")")),
                 raw(` ${s.set_operator} `),
               ),
               raw("("),
             ),
-            append(to_sql(query), raw(")")),
+            append(to_sql_with(query, dialect), raw(")")),
           )
         } else {
-          append(append(body, raw(` ${s.set_operator} `)), to_sql(query))
+          append(
+            append(to_sql_with(left, dialect), raw(` ${s.set_operator} `)),
+            to_sql_with(query, dialect),
+          )
         }
       }
-      None => body
+      None => body_sql(s, dialect)
     }
-    append(result, modifiers_sql(s, is_set_query(s)))
+    result = append(with_cte_sql(s, result, dialect), modifiers_sql(s, is_set_query(s)))
+    result
   }
 
   fn is_set_query(s: Select) -> Bool {
@@ -469,7 +496,7 @@ package select {
     }
   }
 
-  fn with_cte_sql(s: Select, body: Sql) -> Sql {
+  fn with_cte_sql(s: Select, body: Sql, dialect: Option<Dialect>) -> Sql {
     if s.cte_names.len() == 0 {
       body
     } else {
@@ -479,7 +506,7 @@ package select {
         let query = s.cte_queries.get(index).unwrap()
         parts = parts.push(
           append(
-            append(append(identifier(name), raw(" as (")), to_sql(query)),
+            append(append(identifier(name), raw(" as (")), to_sql_with(query, dialect)),
             raw(")"),
           ),
         )
@@ -505,20 +532,33 @@ package select {
       }
       query = append(append(query, raw(" order by ")), join(items, ", "))
       if set_query {
-        query = append(query, raw(" "))
+        match s.dialect {
+          Some(d) => {
+            if d.kind != "sqlite" {
+              query = append(query, raw(" "))
+            }
+          }
+          None => {
+            query = append(query, raw(" "))
+          }
+        }
       }
     }
 
     match s.limit_value {
       Some(value) => {
-        query = append(append(query, raw(" limit ")), int(value))
+        if value >= 0 {
+          query = append(append(query, raw(" limit ")), int(value))
+        }
       }
       None => {}
     }
 
     match s.offset_value {
       Some(value) => {
-        query = append(append(query, raw(" offset ")), int(value))
+        if value != 0 {
+          query = append(append(query, raw(" offset ")), int(value))
+        }
       }
       None => {}
     }
@@ -526,7 +566,7 @@ package select {
     query
   }
 
-  fn body_sql(s: Select) -> Sql {
+  fn body_sql(s: Select, dialect: Option<Dialect>) -> Sql {
     let mut query = raw("select ")
     if s.distinct_rows {
       query = append(query, raw("distinct "))
@@ -560,7 +600,7 @@ package select {
         match s.subquery {
           Some(query_select) => {
             query = append(
-              append(append(append(query, raw("(")), to_sql(query_select)), raw(") ")),
+              append(append(append(query, raw("(")), to_sql_with(query_select, dialect)), raw(") ")),
               identifier(s.subquery_alias),
             )
           }
