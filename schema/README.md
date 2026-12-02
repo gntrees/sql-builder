@@ -170,8 +170,8 @@ every column pair with AND.
 INSERT and UPDATE values use the same generated columns:
 
 ```lt
-let row = [to_assignment(users.name.assign("ana")), to_assignment(users.active.assign(true))]
-let query = insert.values(insert.create(to_table(users_meta)), [row])
+let row = [users.name.assign("ana"), users.active.assign(true)]
+let query = insert.values(insert.create(users), row)
 ```
 
 Omitted columns fall back to the database default (INSERT) or stay unchanged (UPDATE).

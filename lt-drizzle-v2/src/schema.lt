@@ -114,9 +114,16 @@ package schema {
     found
   }
 
+  fn ref_schema(t: Table) -> Option<Str> {
+    match t.alias {
+      Some(_) => None
+      None => t.schema
+    }
+  }
+
   fn column_ref(t: Table, column: Column) -> ColumnRef {
     ColumnRef(
-      schema: t.schema,
+      schema: ref_schema(t),
       table: label(t),
       column: column.name,
       sql_type: column.sql_type,
@@ -135,7 +142,7 @@ package schema {
       }
     }
     expr.column(ColumnRef(
-      schema: t.schema,
+      schema: ref_schema(t),
       table: label(t),
       column: name,
       sql_type: sql_type,
@@ -154,7 +161,7 @@ package schema {
       }
     }
     expr.column(ColumnRef(
-      schema: t.schema,
+      schema: ref_schema(t),
       table: label(t),
       column: name,
       sql_type: sql_type,
@@ -188,7 +195,13 @@ package schema {
   /// alias), berbeda dari `ref`.
   export fn from_ref(t: Table) -> Sql {
     match t.alias {
-      Some(value) => append(append(identifier(t.name), raw(" ")), identifier(value))
+      Some(value) => {
+        let base = match t.schema {
+          Some(name) => append(append(identifier(name), raw(".")), identifier(t.name))
+          None => identifier(t.name)
+        }
+        append(append(base, raw(" ")), identifier(value))
+      }
       None => ref(t)
     }
   }

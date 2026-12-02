@@ -1,6 +1,8 @@
 import schema_table_users { users } "./generated/schema_table_users.lt"
 import schema_table_posts { posts } "./generated/schema_table_posts.lt"
-import dialect { postgres } "./dialect.lt"
+import dialect { mysql, postgres } "./dialect.lt"
+import expr "./expr.lt"
+import schema "./schema.lt"
 import db { create } "./db.lt"
 import select { build } "./select.lt"
 import insert "./insert.lt"
@@ -138,6 +140,81 @@ package api_test {
       }
       Err(error) => {
         expect.true(false)
+      }
+    }
+  }
+
+  test "aggregate renders unqualified without a join and qualified with a join" {
+    let d = create(postgres())
+    let plain = d.select().fields([expr.sum(users.age)]).from(users)
+    match select.build(plain) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `select sum("age") from "users"`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+
+    let joined = d.select()
+      .fields([expr.sum(users.age)])
+      .from(users)
+      .left_join(posts, posts.user_id.eq_col(users.id))
+    match select.build(joined) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select sum("users"."age") from "users" left join "posts" on "posts"."user_id" = "users"."id"`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "single-element and or has no parentheses" {
+    let d = create(postgres())
+    let q = d.select().from(users).where(expr.and([users.id.eq(1)]))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = $1`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "insert rejects unknown columns and mysql returning" {
+    let pg = create(postgres())
+    let bad = pg.insert(users).values([schema.assign("typo", expr.int(1))])
+    match insert.build(bad) {
+      Ok(rendered) => {
+        expect.true(false)
+      }
+      Err(error) => {
+        match error {
+          BuildError.UnknownColumn(_, _) => {}
+          _ => expect.true(false)
+        }
+      }
+    }
+
+    let my = create(mysql())
+    let returning = my.insert(users).values([users.id.assign(1)]).returning([users.id])
+    match insert.build(returning) {
+      Ok(rendered) => {
+        expect.true(false)
+      }
+      Err(error) => {
+        match error {
+          BuildError.Unsupported(_, _) => {}
+          _ => expect.true(false)
+        }
       }
     }
   }

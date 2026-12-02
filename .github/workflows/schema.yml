@@ -2,13 +2,13 @@ name: schema
 
 on:
   push:
-    branches: [main, experiment/drizzle-port-v2]
+    branches: [main, experiment/drizzle-port-v2, experiment/drizzle-port-v3]
     paths:
       - "schema/**"
       - "prisma/**"
       - "prisma.config.ts"
       - "db/migrations/**"
-      - "lt-drizzle-v2/src/schema_adapter.lt"
+      - "lt-drizzle-v2/src/**"
       - "lt-drizzle-v2/src/generated/**"
       - "lt-drizzle-v2/src/index.lt"
       - "package.json"
@@ -20,7 +20,7 @@ on:
       - "prisma/**"
       - "prisma.config.ts"
       - "db/migrations/**"
-      - "lt-drizzle-v2/src/schema_adapter.lt"
+      - "lt-drizzle-v2/src/**"
       - "lt-drizzle-v2/src/generated/**"
       - "lt-drizzle-v2/src/index.lt"
       - "package.json"
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gntrees/lingua-tungga
-          ref: d11a4c99b77f1792cedc66e442cfce5a204ef27c
+          ref: 13fe9e6c15eb29517ca78c033db307d52bba0998
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -92,7 +92,7 @@ jobs:
       - name: generated code is formatted and current
         run: |
           set -o pipefail
-          lt fmt --check lt-drizzle-v2/src/generated/*.lt lt-drizzle-v2/src/schema_adapter.lt
+          lt fmt --check lt-drizzle-v2/src/generated/*.lt
           bun run schema:check:allow
           git diff --exit-code -- prisma/schema.prisma schema/schema.json schema/unsupported.json lt-drizzle-v2/src/generated
 

@@ -65,4 +65,4 @@ lt-drizzle-v2/playground/out/
 # schema codegen playground
 schema/playground/out/
 .lt/schema-playground/
-package-lock.json
+/package-lock.json

@@ -51,7 +51,8 @@ Bukan tujuan: driver/IO, relational query, type-level inference.
 ```lt
 import db { create } "./db.lt"
 import dialect { postgres } "./dialect.lt"
-import schema_tables { users, posts } "./generated/schema_tables.lt"
+import schema_table_users { users } "./generated/schema_table_users.lt"
+import schema_table_posts { posts } "./generated/schema_table_posts.lt"
 import insert "./insert.lt"
 import update "./update.lt"
 import delete "./delete.lt"
@@ -144,13 +145,14 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 |---|---|---|
 | Core (`core`/`sql_core`/`sql_tag`/`expr`/`schema`) | selesai | `lt check src/index.lt` |
 | Codegen baru (`embed`, `Expr`, `eq_col`) | selesai | `bun run schema:generate` |
-| Fluent select + DML + alias | selesai | `lt-drizzle-v2/src/api_test.lt` (5 test) |
+| Fluent select + DML + alias | selesai | `lt-drizzle-v2/src/api_test.lt` (10 test) |
 | Emit 3 target | selesai | `bash lt-drizzle-v2/build.sh` |
 | `tsc` + `mypy --strict` | selesai | bersih pada paket generated |
-| Migrasi differential (64 kasus) | selesai | `bun test lt-drizzle-v2/parity/differential.test.ts` 64 pass |
-| Migrasi playground (41 kasus) | selesai | `playground.sh`: 41/41 TS + Py; Go skipped |
+| Migrasi differential (64 kasus + 3 regresi) | selesai | `bun test lt-drizzle-v2/parity/differential.test.ts` 67 pass |
+| Migrasi playground (41 kasus) | selesai | `playground.sh`: 41/41; output TS/Py/Go dibandingkan; Go skipped lokal |
 | Kolom tabel ber-schema | selesai | `"auth"."audit"."id"` di runtime schema test |
 | Roundtrip DB | selesai | `verify-db.sh`: 20 pass (Postgres + MySQL) |
+| Review independen | selesai | set-op/CTE/alias-schema, aggregate, and/or, CI pin, validasi |
 | Gate akhir | selesai | `verify.sh` exit 0; `playground.sh` 41/41; `verify-db.sh` 20/20 |
 
 Gate slice berikutnya:

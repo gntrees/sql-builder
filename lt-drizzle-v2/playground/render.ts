@@ -54,7 +54,7 @@ const SPECS: Record<string, Spec> = {
     str: STRING,
     num: NUMBER,
     kw: String.raw`\b(?:import|export|from|const|let|var|function|return|if|else|for|of|in|new|class|extends|implements|interface|type|as|async|await|throw|switch|case|default|readonly|static|void|unknown|never|any|string|number|boolean|bigint|null|undefined|true|false)\b`,
-    typ: String.raw`\b(?:Error|Array|Promise|Record|Partial|Readonly|LList|LMap|Value|Sql|Select|Insert|Update|Delete|Table|Column|Dialect|Rendered|BuildError|SqlArg|SqlChunk)\b`,
+    typ: String.raw`\b(?:Error|Array|Promise|Record|Partial|Readonly|LList|LMap|Value|Sql|Select|Insert|Update|Delete|Table|Column|Dialect|Rendered|BuildError|Expr|ExprNode|SqlChunk)\b`,
     fn: FN,
   }),
   py: spec({
@@ -374,7 +374,7 @@ export function render(results: CaseResult[], features: string[], evidence: unkn
     <p class="lede">
       ${results.length} cases, ${features.length} features, ${failing} failing. Every value below
       comes from a real run — <code>lt test --usage</code> on TypeScript, Python, and Go — compared
-      with <code>drizzle-orm@0.44.4</code>. The compiler is pinned to Lingua Tungga v0.3.0.
+      with <code>drizzle-orm@0.44.4</code>. The compiler is pinned to Lingua Tungga v0.6.0.
     </p>
     <div class="stats">
       <span class="stat"><strong>${results.length}</strong> cases</span>

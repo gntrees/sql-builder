@@ -36,6 +36,7 @@ package expr {
     And(List<Expr>)
     Or(List<Expr>)
     Not(Expr)
+    Aggregate(Str, Expr)
     Asc(Expr)
     Desc(Expr)
     Alias(Expr, Str)
@@ -197,7 +198,7 @@ package expr {
   // ---- agregat ----
 
   export fn count(value: Expr) -> Expr {
-    Expr(node: ExprNode.Raw(call("count", value)))
+    Expr(node: ExprNode.Aggregate("count", value))
   }
 
   export fn count_all() -> Expr {
@@ -205,29 +206,19 @@ package expr {
   }
 
   export fn sum(value: Expr) -> Expr {
-    Expr(node: ExprNode.Raw(call("sum", value)))
+    Expr(node: ExprNode.Aggregate("sum", value))
   }
 
   export fn avg(value: Expr) -> Expr {
-    Expr(node: ExprNode.Raw(call("avg", value)))
+    Expr(node: ExprNode.Aggregate("avg", value))
   }
 
   export fn min(value: Expr) -> Expr {
-    Expr(node: ExprNode.Raw(call("min", value)))
+    Expr(node: ExprNode.Aggregate("min", value))
   }
 
   export fn max(value: Expr) -> Expr {
-    Expr(node: ExprNode.Raw(call("max", value)))
-  }
-
-  fn call(name: Str, value: Expr) -> sql_core.Sql {
-    sql_core.append(
-      sql_core.append(
-        sql_core.append(sql_core.raw(name), sql_core.raw("(")),
-        to_sql(value),
-      ),
-      sql_core.raw(")"),
-    )
+    Expr(node: ExprNode.Aggregate("max", value))
   }
 
   // ---- render ----
@@ -318,6 +309,8 @@ package expr {
       ExprNode.And(items) => {
         if items.len() == 0 {
           sql_core.empty()
+        } else if items.len() == 1 {
+          to_sql(items.get(0).unwrap())
         } else {
           sql_core.append(
             sql_core.append(sql_core.raw("("), sql_core.join(items_sql(items), " and ")),
@@ -328,6 +321,8 @@ package expr {
       ExprNode.Or(items) => {
         if items.len() == 0 {
           sql_core.empty()
+        } else if items.len() == 1 {
+          to_sql(items.get(0).unwrap())
         } else {
           sql_core.append(
             sql_core.append(sql_core.raw("("), sql_core.join(items_sql(items), " or ")),
@@ -336,6 +331,10 @@ package expr {
         }
       }
       ExprNode.Not(item) => sql_core.append(sql_core.raw("not "), to_sql(item))
+      ExprNode.Aggregate(name, item) => sql_core.append(
+        sql_core.append(sql_core.append(sql_core.raw(name), sql_core.raw("(")), to_sql(item)),
+        sql_core.raw(")"),
+      )
       ExprNode.Asc(item) => sql_core.append(to_sql(item), sql_core.raw(" asc"))
       ExprNode.Desc(item) => sql_core.append(to_sql(item), sql_core.raw(" desc"))
       ExprNode.Alias(item, alias) => sql_core.append(
@@ -343,6 +342,16 @@ package expr {
         sql_core.identifier(alias),
       )
       ExprNode.Raw(item) => item
+    }
+  }
+
+  /// `order by` pada hasil set operation memakai nama output tanpa kualifikasi.
+  export fn to_order_sql(value: Expr) -> sql_core.Sql {
+    match value.node {
+      ExprNode.Column(ref) => sql_core.identifier(ref.column)
+      ExprNode.Asc(item) => sql_core.append(to_order_sql(item), sql_core.raw(" asc"))
+      ExprNode.Desc(item) => sql_core.append(to_order_sql(item), sql_core.raw(" desc"))
+      _ => to_sql(value)
     }
   }
 
@@ -354,6 +363,10 @@ package expr {
       ExprNode.Alias(item, alias) => sql_core.append(
         sql_core.append(to_select_sql(item), sql_core.raw(" as ")),
         sql_core.identifier(alias),
+      )
+      ExprNode.Aggregate(name, item) => sql_core.append(
+        sql_core.append(sql_core.append(sql_core.raw(name), sql_core.raw("(")), to_select_sql(item)),
+        sql_core.raw(")"),
       )
       _ => to_sql(value)
     }

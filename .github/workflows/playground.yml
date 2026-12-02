@@ -4,7 +4,7 @@ on:
   # The playground gate runs three language targets plus real databases. It is
   # intentionally not part of every push/PR; run `bun run playground` locally.
   push:
-    branches: [main]
+    branches: [main, experiment/drizzle-port-v3]
     paths:
       - "lt-drizzle-v2/**"
       - ".github/workflows/playground.yml"
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gntrees/lingua-tungga
-          ref: d11a4c99b77f1792cedc66e442cfce5a204ef27c
+          ref: 13fe9e6c15eb29517ca78c033db307d52bba0998
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         with:

@@ -1,4 +1,4 @@
-import sql_core { Sql, append, identifier, int, is_empty, join, raw } "./sql_core.lt"
+import sql_core { Sql, append, empty, identifier, int, is_empty, join, raw } "./sql_core.lt"
 import expr { Expr } "./expr.lt"
 import schema { Table, from_ref } "./schema.lt"
 import dialect { Dialect, sql_to_query } "./dialect.lt"
@@ -430,7 +430,7 @@ package select {
   }
 
   export fn to_sql(s: Select) -> Sql {
-    let body = body_sql(s)
+    let body = with_cte_sql(s, body_sql(s))
     let mut wrap = true
     match s.dialect {
       Some(d) => {
@@ -440,7 +440,7 @@ package select {
       }
       None => {}
     }
-    let mut result = match s.set_query {
+    let result = match s.set_query {
       Some(query) => {
         if wrap {
           append(
@@ -459,7 +459,20 @@ package select {
       }
       None => body
     }
-    if s.cte_names.len() > 0 {
+    append(result, modifiers_sql(s, is_set_query(s)))
+  }
+
+  fn is_set_query(s: Select) -> Bool {
+    match s.set_query {
+      Some(_) => true
+      None => false
+    }
+  }
+
+  fn with_cte_sql(s: Select, body: Sql) -> Sql {
+    if s.cte_names.len() == 0 {
+      body
+    } else {
       let mut parts: List<Sql> = []
       let mut index = 0
       for name in s.cte_names {
@@ -472,12 +485,45 @@ package select {
         )
         index = index + 1
       }
-      result = append(
+      append(
         append(append(raw("with "), join(parts, ", ")), raw(" ")),
-        result,
+        body,
       )
     }
-    result
+  }
+
+  /// `order by`/`limit`/`offset` selalu menempel pada hasil akhir, bukan pada
+  /// operand kiri set operation. Order pada set operation memakai nama output
+  /// tanpa kualifikasi, sama seperti drizzle.
+  fn modifiers_sql(s: Select, set_query: Bool) -> Sql {
+    let mut query = empty()
+    if s.order_fields.len() > 0 {
+      let items = if set_query {
+        s.order_fields.map(fn(item) => expr.to_order_sql(item))
+      } else {
+        s.order_fields.map(fn(item) => expr.to_sql(item))
+      }
+      query = append(append(query, raw(" order by ")), join(items, ", "))
+      if set_query {
+        query = append(query, raw(" "))
+      }
+    }
+
+    match s.limit_value {
+      Some(value) => {
+        query = append(append(query, raw(" limit ")), int(value))
+      }
+      None => {}
+    }
+
+    match s.offset_value {
+      Some(value) => {
+        query = append(append(query, raw(" offset ")), int(value))
+      }
+      None => {}
+    }
+
+    query
   }
 
   fn body_sql(s: Select) -> Sql {
@@ -556,27 +602,6 @@ package select {
         if !is_empty(rendered) {
           query = append(append(query, raw(" having ")), rendered)
         }
-      }
-      None => {}
-    }
-
-    if s.order_fields.len() > 0 {
-      query = append(
-        append(query, raw(" order by ")),
-        join(s.order_fields.map(fn(item) => expr.to_sql(item)), ", "),
-      )
-    }
-
-    match s.limit_value {
-      Some(value) => {
-        query = append(append(query, raw(" limit ")), int(value))
-      }
-      None => {}
-    }
-
-    match s.offset_value {
-      Some(value) => {
-        query = append(append(query, raw(" offset ")), int(value))
       }
       None => {}
     }

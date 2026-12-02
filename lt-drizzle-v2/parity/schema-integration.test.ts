@@ -19,8 +19,8 @@ import * as ltexpr from "../../generated/lt-drizzle-v2/typescript/src/expr";
 import { assign as assignBool } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_bool";
 import { assign as assignRole, eq as eqRole, UserRole } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_enum_user_role";
 import { asc, assign as assignInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_int";
-import { assign as assignNullableInt, assignNull as assignNullInt, isNull as isNullNullableInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_int";
-import { assign as assignNullableStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_str";
+import { assign as assignNullableInt, assignNull as assignNullInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_int";
+import { assign as assignNullableStr, isNull as isNullNullableStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_str";
 import { postsUsers } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_relations";
 import { assign as assignStr, eq as eqStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_str";
 import { alias as aliasPosts, posts } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_table_posts";
@@ -253,7 +253,7 @@ for (const name of dialects) {
       const query = selectQuery(
         ltsel.where(
           ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["name"])),
-          isNullNullableInt(users.email),
+          isNullNullableStr(users.email),
         ),
       );
 

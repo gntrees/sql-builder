@@ -92,13 +92,48 @@ package insert {
     copy(s, s.rows, s.conflict_action, s.conflict_target, s.conflict_set, s.returning_fields, s.returning_all, Some(d))
   }
 
+  fn validate(s: Insert, table: Table, d: Dialect) -> Option<BuildError> {
+    if d.kind == "mysql" {
+      if s.conflict_action == "nothing" || s.conflict_action == "update" {
+        Some(BuildError.Unsupported("on conflict", "mysql"))
+      } else if s.returning_all || s.returning_fields.len() > 0 {
+        Some(BuildError.Unsupported("returning", "mysql"))
+      } else {
+        check_columns(s, table)
+      }
+    } else {
+      check_columns(s, table)
+    }
+  }
+
+  fn check_columns(s: Insert, table: Table) -> Option<BuildError> {
+    for row in s.rows {
+      for item in row {
+        if !schema.has_column(table, item.column) {
+          return Some(BuildError.UnknownColumn(table.name, item.column))
+        }
+      }
+    }
+    for item in s.conflict_set {
+      if !schema.has_column(table, item.column) {
+        return Some(BuildError.UnknownColumn(table.name, item.column))
+      }
+    }
+    None
+  }
+
   export fn build(s: Insert) -> Result<Rendered, BuildError> {
     match s.dialect {
       None => Err(BuildError.MissingDialect)
       Some(d) => {
         match s.table {
           None => Err(BuildError.MissingTable)
-          Some(table) => Ok(sql_to_query(d, to_sql(s, table, d)))
+          Some(table) => {
+            match validate(s, table, d) {
+              Some(error) => Err(error)
+              None => Ok(sql_to_query(d, to_sql(s, table, d)))
+            }
+          }
         }
       }
     }

@@ -27,7 +27,7 @@ import * as ltins from "../../generated/lt-drizzle-v2/typescript/src/insert";
 import * as ltupd from "../../generated/lt-drizzle-v2/typescript/src/update";
 import * as ltdel from "../../generated/lt-drizzle-v2/typescript/src/delete";
 import * as ltdb from "../../generated/lt-drizzle-v2/typescript/src/db";
-import { col, plain, ref, withAlias, withSchema } from "../../generated/lt-drizzle-v2/typescript/src/schema";
+import { col, plain, ref, withAlias, withSchema, withSchemaAlias } from "../../generated/lt-drizzle-v2/typescript/src/schema";
 import { integer as pgInteger, serial as ltSerial, text as ltText } from "../../generated/lt-drizzle-v2/typescript/src/pg_core";
 import { int as ltMyInt, varchar as ltMyVarchar } from "../../generated/lt-drizzle-v2/typescript/src/mysql_core";
 import { integer as ltSqInt, text as ltSqText } from "../../generated/lt-drizzle-v2/typescript/src/sqlite_core";
@@ -190,13 +190,31 @@ describe("schema references", () => {
   diff(
     "schema-qualified column",
     fromDrizzle(pg.sqlToQuery(drizzleSql`${accounts.id}`)),
-    fromLt(sqlToQuery(postgres(), cat(ref(accountsTable), raw("."), identifier("account_id")))),
+    fromLt(sqlToQuery(postgres(), ltexpr.toSql(col(accountsTable, "account_id")))),
   );
 
   diff(
     "schema-qualified table ref",
     fromDrizzle(pg.sqlToQuery(drizzleSql`${accounts}`)),
     fromLt(sqlToQuery(postgres(), ref(accountsTable))),
+  );
+
+  const aliasedAccounts = withSchemaAlias("accounts", "auth", "a", list([pgInteger("account_id")]));
+  const schemaDb = new (PgDatabase as any)(new PgDialect(), {});
+  diff(
+    "schema-qualified alias replaces the schema qualification",
+    fromDrizzle(schemaDb.select({ id: alias(accounts, "a").id }).from(alias(accounts, "a")).toSQL()),
+    fromLt(
+      sqlToQuery(
+        postgres(),
+        ltsel.toSql(
+          ltsel.fields(
+            ltsel.from(ltdb.select(ltdb.create(postgres())), aliasedAccounts),
+            list([ltsch.field(aliasedAccounts, "account_id")]),
+          ),
+        ),
+      ),
+    ),
   );
 });
 
@@ -328,9 +346,9 @@ describe("select", () => {
       ltexpr.and(
         list([
           ltexpr.like(c("name"), ltexpr.str("A%")),
-          ltexpr.rawSql(ltsql.notLike(ltexpr.toSql(c("name")), ltexpr.toSql(ltexpr.str("B%")))),
+          ltexpr.notLike(c("name"), ltexpr.str("B%")),
           ltexpr.ilike(c("name"), ltexpr.str("a%")),
-          ltexpr.rawSql(ltsql.notIlike(ltexpr.toSql(c("name")), ltexpr.toSql(ltexpr.str("b%")))),
+          ltexpr.notIlike(c("name"), ltexpr.str("b%")),
         ]),
       ),
     ),
@@ -381,7 +399,7 @@ describe("select", () => {
   check(
     "sum over an unqualified field",
     fromDrizzle(db.select({ s: sum(users.age) }).from(users).toSQL()),
-    ltsel.fields(q(), list([ltexpr.rawSql(ltsql.sum(ltexpr.toSelectSql(f("age"))))])),
+    ltsel.fields(q(), list([ltexpr.sum(f("age"))])),
   );
 
   check(
@@ -426,25 +444,25 @@ describe("joins, subqueries, ctes, and set operations", () => {
   check(
     "left join",
     fromDrizzle(db.select({ id: users.id }).from(users).leftJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.leftJoin(ltsel.fields(base(tu), list([ltexpr.rawSql(ltexpr.toSql(ltsch.col(tu, "id")))])), tp, on()),
+    ltsel.leftJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
   );
 
   check(
     "inner join",
     fromDrizzle(db.select({ id: users.id }).from(users).innerJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.innerJoin(ltsel.fields(base(tu), list([ltexpr.rawSql(ltexpr.toSql(ltsch.col(tu, "id")))])), tp, on()),
+    ltsel.innerJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
   );
 
   check(
     "right join",
     fromDrizzle(db.select({ id: users.id }).from(users).rightJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.rightJoin(ltsel.fields(base(tu), list([ltexpr.rawSql(ltexpr.toSql(ltsch.col(tu, "id")))])), tp, on()),
+    ltsel.rightJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
   );
 
   check(
     "full join",
     fromDrizzle(db.select({ id: users.id }).from(users).fullJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.fullJoin(ltsel.fields(base(tu), list([ltexpr.rawSql(ltexpr.toSql(ltsch.col(tu, "id")))])), tp, on()),
+    ltsel.fullJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
   );
 
   check(
@@ -460,7 +478,7 @@ describe("joins, subqueries, ctes, and set operations", () => {
     ),
     ltsel.limit(
       ltsel.orderBy(
-        ltsel.leftJoin(ltsel.fields(base(tu), list([ltexpr.rawSql(ltexpr.toSql(ltsch.col(tu, "id")))])), tp, on()),
+        ltsel.leftJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
         list([ltexpr.asc(ltsch.col(tu, "id"))]),
       ),
       1n,
@@ -558,6 +576,46 @@ describe("joins, subqueries, ctes, and set operations", () => {
     "except",
     fromDrizzle(db.select({ id: users.id }).from(users).except(db.select({ id: posts.id }).from(posts)).toSQL()),
     ltsel.exceptQuery(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), other()),
+  );
+
+  check(
+    "union with order and limit",
+    fromDrizzle(
+      db
+        .select({ id: users.id })
+        .from(users)
+        .union(db.select({ id: posts.id }).from(posts))
+        .orderBy(asc(users.id))
+        .limit(2)
+        .toSQL(),
+    ),
+    ltsel.limit(
+      ltsel.orderBy(
+        ltsel.union(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), other()),
+        list([ltexpr.asc(ltsch.field(tu, "id"))]),
+      ),
+      2n,
+    ),
+  );
+
+  check(
+    "cte with union",
+    fromDrizzle(
+      db
+        .with(cte)
+        .select({ id: users.id })
+        .from(users)
+        .union(db.select({ id: posts.id }).from(posts))
+        .toSQL(),
+    ),
+    ltsel.union(
+      ltsel.withCte(
+        ltsel.fields(base(tu), list([ltsch.field(tu, "id")])),
+        "active",
+        cteQuery(),
+      ),
+      other(),
+    ),
   );
 });
 

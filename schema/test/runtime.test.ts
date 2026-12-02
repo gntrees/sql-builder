@@ -104,6 +104,11 @@ package use {
     audit.id.eq(1)
   }
 
+  export fn audit_alias() -> Select {
+    let a = audit.alias("a")
+    create(postgres()).select().fields([a.id]).from(a).where(a.id.eq(1))
+  }
+
   export fn query() -> Select {
     create(postgres()).select().fields([users.id]).from(users).where(users.id.eq(1))
   }
@@ -134,13 +139,19 @@ package use {
             pathToFileURL(join(root, "src/generated/schema_relations.ts")).href
         );
         const { LList } = await import(pathToFileURL(join(root, "_lingua_rt.ts")).href);
-        const { byId, distinctFrom, tableCount, relation, aliasedRelation, assignment, admins, columns, auditById, query } =
+        const { byId, distinctFrom, tableCount, relation, aliasedRelation, assignment, admins, columns, auditById, auditAlias, query } =
             await import(pathToFileURL(join(root, "src/use.ts")).href);
 
         expect(tableCount()).toBeGreaterThan(0);
 
         const auditSql = sqlToQuery(postgres(), toSql(auditById()));
         expect(auditSql.sql).toBe('"auth"."audit"."id" = $1');
+
+        const auditAliasResult = build(auditAlias());
+        expect(auditAliasResult.tag).toBe("ok");
+        expect(auditAliasResult.values[0].sql).toBe(
+            'select "id" from "auth"."audit" "a" where "a"."id" = $1',
+        );
 
         const byIdSql = sqlToQuery(postgres(), toSql(byId()));
         expect(byIdSql.sql).toBe('"users"."id" = $1');
