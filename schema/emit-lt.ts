@@ -681,9 +681,11 @@ function relationsPackage(schema: SchemaIR): EmittedFile | undefined {
 
     // Two foreign keys between the same pair of tables would produce the same
     // binding name, so the owning column is appended to disambiguate them.
+    // Direction is ignored: `a -> b` and `b -> a` share the same pair of
+    // generated names, and a self reference only needs one binding.
     const pairCount = new Map<string, number>();
     for (const fk of schema.foreignKeys) {
-        const key = `${fk.fromTable}\u0000${fk.toTable}`;
+        const key = [fk.fromTable, fk.toTable].sort().join("\u0000");
         pairCount.set(key, (pairCount.get(key) ?? 0) + 1);
     }
 
@@ -726,15 +728,19 @@ function relationsPackage(schema: SchemaIR): EmittedFile | undefined {
         });
 
         const composite = fromColumns.length > 1;
-        const ambiguous = (pairCount.get(`${fk.fromTable}\u0000${fk.toTable}`) ?? 0) > 1;
+        const ambiguous =
+            (pairCount.get([fk.fromTable, fk.toTable].sort().join("\u0000")) ?? 0) > 1;
         const suffixName = composite
             ? fromColumns.map((column) => column.name).join("_")
             : fromColumns[0]!.name;
         const suffix = ambiguous ? `_${suffixName}` : "";
-        const names = [
-            toSnakeCase(`${from.name}_${to.name}${suffix}`),
-            toSnakeCase(`${to.name}_${from.name}${suffix}`),
-        ];
+        const forward = toSnakeCase(`${from.name}_${to.name}${suffix}`);
+        // A self reference has no distinct inverse: both sides are the same
+        // table, so one binding carries the whole relation.
+        const names =
+            from.name === to.name
+                ? [forward]
+                : [forward, toSnakeCase(`${to.name}_${from.name}${suffix}`)];
 
         for (const name of names) {
             if (used.has(name)) {

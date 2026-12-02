@@ -3,9 +3,43 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { buildSchemaIR, type DmmfDocument } from "../dmmf.ts";
+import { buildSchemaIR, type DmmfDocument, type DmmfField } from "../dmmf.ts";
 import { emitLt } from "../emit-lt.ts";
 import { readFileSync } from "node:fs";
+
+function scalarField(name: string, options: Partial<DmmfField> = {}): DmmfField {
+    return {
+        name,
+        kind: "scalar",
+        type: "Int",
+        isList: false,
+        isRequired: true,
+        isUnique: false,
+        isId: false,
+        hasDefaultValue: false,
+        ...options,
+    };
+}
+
+function objectField(
+    name: string,
+    type: string,
+    from: string[],
+    to: string[],
+): DmmfField {
+    return {
+        name,
+        kind: "object",
+        type,
+        isList: false,
+        isRequired: false,
+        isUnique: false,
+        isId: false,
+        hasDefaultValue: false,
+        relationFromFields: from,
+        relationToFields: to,
+    };
+}
 
 const fixture = JSON.parse(
     readFileSync(join(import.meta.dir, "fixtures/dmmf.json"), "utf8"),
@@ -171,6 +205,96 @@ describe("schema IR -> LT", () => {
         expect(byName.get("schema_unsupported.lt")).not.toContain("assign");
         expect(byName.get("schema_table_users.lt")).toContain("export fn alias(t: UsersTable, name: Str) -> UsersTable");
         expect(byName.get("schema_table_users.lt")).toContain("alias: Some(name)");
+    });
+
+    test("emits one binding for a self-referential foreign key", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [],
+                models: [
+                    {
+                        name: "Category",
+                        fields: [
+                            scalarField("id", { isId: true }),
+                            scalarField("parent_id", { isRequired: false }),
+                            objectField("parent", "Category", ["parent_id"], ["id"]),
+                        ],
+                    },
+                ],
+            },
+        };
+        const { schema, unsupported } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        const relations = emitLt(schema).find((file) => file.name === "schema_relations.lt")!;
+
+        expect(unsupported.entries.some((entry) => entry.kind === "foreign-key")).toBe(false);
+        expect(relations.content.match(/export let category_category:/g) ?? []).toHaveLength(1);
+        expect(relations.content).toContain("export let category_category: RelationMeta");
+    });
+
+    test("disambiguates two self-referential foreign keys", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [],
+                models: [
+                    {
+                        name: "Category",
+                        fields: [
+                            scalarField("id", { isId: true }),
+                            scalarField("parent_id", { isRequired: false }),
+                            scalarField("mentor_id", { isRequired: false }),
+                            objectField("parent", "Category", ["parent_id"], ["id"]),
+                            objectField("mentor", "Category", ["mentor_id"], ["id"]),
+                        ],
+                    },
+                ],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        const relations = emitLt(schema).find((file) => file.name === "schema_relations.lt")!;
+
+        expect(relations.content).toContain(
+            "export let category_category_parent_id: RelationMeta",
+        );
+        expect(relations.content).toContain(
+            "export let category_category_mentor_id: RelationMeta",
+        );
+    });
+
+    test("disambiguates foreign keys that point in opposite directions", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [],
+                models: [
+                    {
+                        name: "User",
+                        fields: [
+                            scalarField("id", { isId: true }),
+                            scalarField("deal_id", { isRequired: false }),
+                            objectField("deal", "Deal", ["deal_id"], ["id"]),
+                        ],
+                    },
+                    {
+                        name: "Deal",
+                        fields: [
+                            scalarField("id", { isId: true }),
+                            scalarField("user_id", { isRequired: false }),
+                            objectField("user", "User", ["user_id"], ["id"]),
+                        ],
+                    },
+                ],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        const relations = emitLt(schema).find((file) => file.name === "schema_relations.lt")!;
+
+        for (const name of [
+            "user_deal_deal_id",
+            "deal_user_deal_id",
+            "deal_user_user_id",
+            "user_deal_user_id",
+        ]) {
+            expect(relations.content).toContain(`export let ${name}: RelationMeta`);
+        }
     });
 });
 
