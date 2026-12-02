@@ -89,10 +89,13 @@ jobs:
       - name: codegen unit tests and LT checks
         run: set -o pipefail; bun test schema/test 2>&1 | tee schema-test.log
 
-      - name: generated code is formatted and current
+      # The codegen output is canonical. Formatting it would make the gate
+      # depend on the formatter version: the pinned v0.6.0 compiler and newer
+      # local builds disagree about line breaking. `bun run schema:generate`
+      # must therefore reproduce the committed files byte-for-byte.
+      - name: generated code is current
         run: |
           set -o pipefail
-          lt fmt --check lt-drizzle-v2/src/generated/*.lt
           bun run schema:check:allow
           git diff --exit-code -- prisma/schema.prisma schema/schema.json schema/unsupported.json lt-drizzle-v2/src/generated
 
