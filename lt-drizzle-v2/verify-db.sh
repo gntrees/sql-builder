@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Roundtrip gate for the v2 port: start Postgres + MySQL, apply the fixture
+# Roundtrip gate for the v3 port: start Postgres + MySQL, apply the fixture
 # DDL, and run the SQL the port generates against the real servers.
 set -euo pipefail
 

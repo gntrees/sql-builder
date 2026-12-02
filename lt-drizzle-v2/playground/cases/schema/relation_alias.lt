@@ -1,18 +1,17 @@
 import dialect { Dialect } "./dialect.lt"
-import schema { Table, col, with_alias } "./schema.lt"
-import schema_adapter { on_alias, to_table } "./schema_adapter.lt"
 import schema_relations { posts_users } "./generated/schema_relations.lt"
-import schema_tables { posts_meta, users_meta } "./generated/schema_tables.lt"
+import schema_table_posts { posts } "./generated/schema_table_posts.lt"
+import schema_table_users { users } "./generated/schema_table_users.lt"
+import relations { on_alias } "./relations.lt"
 import select { Select } "./select.lt"
-import sql { Sql } "./sql.lt"
 import support "./support.lt"
 
 package case_schema_relation_alias {
   fn q() -> Select {
-    let u = with_alias("users", "u", to_table(users_meta).columns)
-    let p = with_alias("posts", "p", to_table(posts_meta).columns)
-    let joined = select.inner_join(select.from_table(select.create(), u), p, on_alias(posts_users, "p", "u"))
-    select.order_by(select.fields(joined, [col(u, "name"), col(p, "title")]), [sql.asc(col(p, "title"))])
+    let u = users.alias("u")
+    let p = posts.alias("p")
+    let joined = select.inner_join(select.from(select.create(), u), p, on_alias(posts_users, "p", "u"))
+    select.order_by(select.fields(joined, [u.name, p.title]), [p.title.asc()])
   }
 
   test "postgres" {

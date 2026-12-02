@@ -1,4 +1,3 @@
-import sql { Sql } "./sql.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -11,7 +10,7 @@ package case_select_fields {
   }
   fn q() -> Select {
     let tb = t()
-    select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
+    select.fields(select.from(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
   }
 
   test "postgres" {

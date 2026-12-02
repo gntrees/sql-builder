@@ -1,0 +1,15 @@
+package core {
+  /// Hasil deparse satu query.
+  export struct Rendered {
+    sql: Str
+    params: List<Value>
+  }
+
+  /// Kegagalan build yang harus dilaporkan, bukan ditelan.
+  export enum BuildError {
+    MissingDialect
+    MissingTable
+    Unsupported(Str, Str)
+    UnknownColumn(Str, Str)
+  }
+}

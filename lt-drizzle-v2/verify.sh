@@ -2,7 +2,7 @@
 # Gate for the drizzle port on Lingua Tungga v2: emit, native checkers,
 # differential. The database roundtrip lives in verify-db.sh.
 #
-# Compiler pin: v0.3.0 (`d11a4c9`), see docs/plans/drizzle-port-v2.md (V1).
+# Compiler pin: v0.6.0 (`13fe9e6`), see docs/plans/drizzle-port-v2.md (V1).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -46,9 +46,9 @@ if [ -z "$lt_bin" ]; then
   exit 1
 fi
 rm -rf .lt/test-v2
-"$lt_bin" test -t ts lt-drizzle-v2/src/sql_test.lt --out .lt/test-v2 >/dev/null
-"$lt_bin" test -t py lt-drizzle-v2/src/sql_test.lt --out .lt/test-v2 >/dev/null
-"$lt_bin" test -t go lt-drizzle-v2/src/sql_test.lt --out .lt/test-v2 >/dev/null
+"$lt_bin" test -t ts lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
+"$lt_bin" test -t py lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
+"$lt_bin" test -t go lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
 (
   cd .lt/test-v2/ts
   npm install --no-audit --no-fund --silent >/dev/null
@@ -62,5 +62,5 @@ if command -v go >/dev/null 2>&1; then
   ( cd .lt/test-v2/go && go test ./... >/dev/null )
 fi
 
-echo "== differential (drizzle vs .lt v2) =="
+echo "== differential (drizzle vs .lt v3) =="
 bun test lt-drizzle-v2/parity/differential.test.ts

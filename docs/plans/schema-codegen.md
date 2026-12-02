@@ -75,9 +75,13 @@ Codegen LT menerima `--out` agar v3 bisa menulis ke tree-nya sendiri.
 1. `prisma db pull --force`
 2. `prisma generate` — custom generator menulis `schema.json` dan `unsupported.json`
 3. `bun schema/codegen.ts generate --allow-unsupported`
-4. `lt fmt` pada file generated
-5. `lt build -t ts|py|go`
-6. Adapter mengubah `Expr` menjadi `Sql` v2
+4. `lt build -t ts|py|go`
+5. Adapter mengubah `Expr` menjadi `Sql` v2
+
+Output codegen adalah bentuk kanonik: file generated tidak dijalankan lewat `lt fmt`.
+Formatter berbeda versi memecah baris secara berbeda (compiler v0.6.0 yang di-pin
+vs build lokal yang lebih baru), jadi gate membandingkan hasil codegen byte-for-byte
+lewat `git diff`.
 
 Custom generator Prisma dijalankan sebagai `bun schema/prisma-generator.mjs`.
 Jika handshake Prisma gagal di Bun, fallback ke Node tanpa mengubah logika converter.
@@ -271,7 +275,7 @@ Job `schema` sengaja dibuat ringan:
 3. `prisma generate`;
 4. `bun schema/codegen.ts generate`;
 5. `bun test schema/test` + `lt check`;
-6. `lt fmt --check` dan `git diff --exit-code`;
+6. `git diff --exit-code` setelah codegen (output kanonik, tanpa formatter);
 7. gagal jika ada entri `unsupported.json` baru.
 
 Job juga terpicu ketika `db/migrations/**` berubah, karena migrasi aplikasi adalah
@@ -310,7 +314,7 @@ Schema yang di-commit memakai database aplikasi dari `db/migrations/postgres`.
 3. `users.id.eq(...)` bekerja di source `.lt` dan menghasilkan `Expr`.
 4. Adapter v2 mengubah `Expr` menjadi `Sql` dan query bisa di-build.
 5. Build TS/Py/Go hijau.
-6. `lt fmt` + `--check` deterministik.
+6. Codegen deterministik: dua kali generate menghasilkan byte yang identik.
 7. CI `schema` gagal pada drift dan entri unsupported baru.
 8. Blind spot DMMF terdokumentasi.
 

@@ -237,6 +237,24 @@ for (const item of cases) {
   });
 
   let ok = true;
+  // The same usage program runs on every target; its canonical output must be
+  // identical, not merely exit 0.
+  for (const target of ["py", "go"] as const) {
+    const run = usage[target];
+    if (!run || run.status === "skipped") continue;
+    if (run.status === "fail") {
+      ok = false;
+      console.error(`case ${item.id} [${target}] usage program failed`);
+      console.error(run.stderr);
+      continue;
+    }
+    if (JSON.stringify(run.lines) !== JSON.stringify(lines)) {
+      ok = false;
+      console.error(`case ${item.id} [${target}] output differs from typescript`);
+      console.error(`  ts: ${JSON.stringify(lines)}`);
+      console.error(`  ${target}: ${JSON.stringify(run.lines)}`);
+    }
+  }
   for (const dialect of item.meta.dialects) {
     const want = expected[dialect] ?? null;
     const got = actual[dialect] ?? null;

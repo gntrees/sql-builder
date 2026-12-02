@@ -1,5 +1,5 @@
-import value { Value, Rendered } "./value.lt"
-import sql { Sql, SqlChunk } "./sql.lt"
+import core { Rendered } "./core.lt"
+import sql_core { Sql, SqlChunk } "./sql_core.lt"
 
 package dialect {
   /// Aturan per-target yang harus persis mengikuti drizzle 0.44.4.

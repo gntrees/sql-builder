@@ -1,0 +1,221 @@
+import schema_table_users { users } "./generated/schema_table_users.lt"
+import schema_table_posts { posts } "./generated/schema_table_posts.lt"
+import dialect { mysql, postgres } "./dialect.lt"
+import expr "./expr.lt"
+import schema "./schema.lt"
+import db { create } "./db.lt"
+import select { build } "./select.lt"
+import insert "./insert.lt"
+import update "./update.lt"
+import delete "./delete.lt"
+
+package api_test {
+  test "select chain renders like drizzle" {
+    let d = create(postgres())
+    let q = d.select().from(users).where(users.id.eq(1)).order_by([users.name.asc()]).limit(10)
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = $1 order by "users"."name" asc limit $2`,
+        )
+        expect.eq(rendered.params.len(), 2)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "typed fields select subset unqualified" {
+    let d = create(postgres())
+    let q = d.select().fields([users.id, users.name]).from(users)
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `select "id", "name" from "users"`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "insert fills missing columns with default" {
+    let d = create(postgres())
+    let q = d.insert(users).values([users.name.assign("Dan"), users.active.assign(true)])
+    match insert.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `insert into "users" ("id", "name", "active", "age", "email", "role") values (default, $1, $2, default, default, default)`,
+        )
+        expect.eq(rendered.params.len(), 2)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "update and delete render like drizzle" {
+    let d = create(postgres())
+    let updated = d.update(users).set([users.name.assign("X")]).where(users.id.eq(2))
+    match update.build(updated) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `update "users" set "name" = $1 where "users"."id" = $2`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+    let removed = d.delete(users).where(users.id.eq(3)).returning([users.id])
+    match delete.build(removed) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `delete from "users" where "users"."id" = $1 returning "id"`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "table alias requalifies typed columns" {
+    let d = create(postgres())
+    let u = users.alias("u")
+    let q = d.select().fields([u.id, u.name]).from(u).where(u.id.eq(1))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id", "name" from "users" "u" where "u"."id" = $1`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "not like renders infix like drizzle" {
+    let d = create(postgres())
+    let q = d.select().fields([users.id]).from(users).where(users.name.not_like("a%"))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id" from "users" where "users"."name" not like $1`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "joins qualify selected columns and select-all" {
+    let d = create(postgres())
+    let q = d.select()
+      .fields([users.id, posts.title])
+      .from(users)
+      .left_join(posts, posts.user_id.eq_col(users.id))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "users"."id", "posts"."title" from "users" left join "posts" on "posts"."user_id" = "users"."id"`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+
+    let all = d.select().from(users).left_join(posts, posts.user_id.eq_col(users.id))
+    match select.build(all) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "users"."id", "users"."name", "users"."active", "users"."age", "users"."email", "users"."role", "posts"."id", "posts"."user_id", "posts"."title" from "users" left join "posts" on "posts"."user_id" = "users"."id"`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "aggregate renders unqualified without a join and qualified with a join" {
+    let d = create(postgres())
+    let plain = d.select().fields([expr.sum(users.age)]).from(users)
+    match select.build(plain) {
+      Ok(rendered) => {
+        expect.eq(rendered.sql, `select sum("age") from "users"`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+
+    let joined = d.select()
+      .fields([expr.sum(users.age)])
+      .from(users)
+      .left_join(posts, posts.user_id.eq_col(users.id))
+    match select.build(joined) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select sum("users"."age") from "users" left join "posts" on "posts"."user_id" = "users"."id"`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "single-element and or has no parentheses" {
+    let d = create(postgres())
+    let q = d.select().from(users).where(expr.and([users.id.eq(1)]))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = $1`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "insert rejects unknown columns and mysql returning" {
+    let pg = create(postgres())
+    let bad = pg.insert(users).values([schema.assign("typo", expr.int(1))])
+    match insert.build(bad) {
+      Ok(rendered) => {
+        expect.true(false)
+      }
+      Err(error) => {
+        match error {
+          BuildError.UnknownColumn(_, _) => {}
+          _ => expect.true(false)
+        }
+      }
+    }
+
+    let my = create(mysql())
+    let returning = my.insert(users).values([users.id.assign(1)]).returning([users.id])
+    match insert.build(returning) {
+      Ok(rendered) => {
+        expect.true(false)
+      }
+      Err(error) => {
+        match error {
+          BuildError.Unsupported(_, _) => {}
+          _ => expect.true(false)
+        }
+      }
+    }
+  }
+}

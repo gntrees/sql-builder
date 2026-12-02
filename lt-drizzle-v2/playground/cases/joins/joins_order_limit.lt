@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -15,7 +15,7 @@ package case_joins_order_limit {
   fn q() -> Select {
     let tb = t()
     let other = p()
-    select.limit(select.order_by(select.fields(select.left_join(select.from_table(select.create(), tb), other, sql.eq(schema.col(tb, "id"), schema.col(other, "user_id"))), [schema.col(tb, "id")]), [sql.asc(schema.col(tb, "id"))]), 1)
+    select.limit(select.order_by(select.fields(select.left_join(select.from(select.create(), tb), other, expr.eq(schema.col(tb, "id"), schema.col(other, "user_id"))), [schema.field(tb, "id")]), [expr.asc(schema.col(tb, "id"))]), 1)
   }
 
   test "postgres" {

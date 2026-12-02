@@ -1,14 +1,15 @@
-import sql { Sql, append } "./sql.lt"
-import schema { Table } "./schema.lt"
+import sql_core { Sql, append } "./sql_core.lt"
+import expr { Expr } "./expr.lt"
+import schema { Table, from_ref } "./schema.lt"
 import dialect { Dialect, sql_to_query } "./dialect.lt"
-import value { Rendered, BuildError } "./value.lt"
+import core { Rendered, BuildError } "./core.lt"
 
 package delete {
   /// Builder DELETE.
   export struct Delete {
     table: Option<Table>
-    where_clause: Option<Sql>
-    returning_fields: List<Sql>
+    where_clause: Option<Expr>
+    returning_fields: List<Expr>
     returning_all: Bool
     dialect: Option<Dialect>
   }
@@ -25,8 +26,8 @@ package delete {
 
   fn copy(
     s: Delete,
-    where_clause: Option<Sql>,
-    returning_fields: List<Sql>,
+    where_clause: Option<Expr>,
+    returning_fields: List<Expr>,
     returning_all: Bool,
     dialect: Option<Dialect>,
   ) -> Delete {
@@ -39,11 +40,11 @@ package delete {
     )
   }
 
-  export fn where(s: Delete, expr: Sql) -> Delete {
-    copy(s, Some(expr), s.returning_fields, s.returning_all, s.dialect)
+  export fn where(s: Delete, value: Expr) -> Delete {
+    copy(s, Some(value), s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn returning(s: Delete, fields_list: List<Sql>) -> Delete {
+  export fn returning(s: Delete, fields_list: List<Expr>) -> Delete {
     copy(s, s.where_clause, fields_list, false, s.dialect)
   }
 
@@ -68,24 +69,25 @@ package delete {
   }
 
   fn to_sql(s: Delete, table: Table) -> Sql {
-    let mut q = append(sql.raw("delete from "), schema.from_ref(table))
+    let mut q = append(sql_core.raw("delete from "), from_ref(table))
 
     match s.where_clause {
-      Some(expr) => {
-        if !sql.is_empty(expr) {
-          q = append(append(q, sql.raw(" where ")), expr)
+      Some(value) => {
+        let rendered = expr.to_sql(value)
+        if !sql_core.is_empty(rendered) {
+          q = append(append(q, sql_core.raw(" where ")), rendered)
         }
       }
       None => {}
     }
 
     let returned = if s.returning_all {
-      table.columns.map(fn(column) => sql.identifier(column.name))
+      table.columns.map(fn(column) => sql_core.identifier(column.name))
     } else {
-      s.returning_fields
+      s.returning_fields.map(fn(item) => expr.to_select_sql(item))
     }
     if returned.len() > 0 {
-      q = append(append(q, sql.raw(" returning ")), sql.join(returned, ", "))
+      q = append(append(q, sql_core.raw(" returning ")), sql_core.join(returned, ", "))
     }
 
     q

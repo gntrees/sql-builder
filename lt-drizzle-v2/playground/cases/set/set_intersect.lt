@@ -1,4 +1,3 @@
-import sql { Sql } "./sql.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -15,7 +14,7 @@ package case_set_intersect {
   fn q() -> Select {
     let tb = t()
     let other = p()
-    select.intersect(select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id")]), select.fields(select.from_table(select.create(), other), [schema.field(other, "id")]))
+    select.intersect(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), select.fields(select.from(select.create(), other), [schema.field(other, "id")]))
   }
 
   test "postgres" {

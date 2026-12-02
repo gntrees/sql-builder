@@ -1,4 +1,5 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
+import sql_core { Sql } "./sql_core.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -11,8 +12,8 @@ package case_subquery_from {
   }
   fn q() -> Select {
     let tb = t()
-    let inner = select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
-    select.fields(select.from_subquery(select.create(), inner, "s"), [sql.identifier("id")])
+    let inner = select.fields(select.from(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
+    select.fields(select.from_subquery(select.create(), inner, "s"), [expr.raw_sql(sql_core.identifier("id"))])
   }
 
   test "postgres" {

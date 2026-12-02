@@ -1,0 +1,34 @@
+import schema { Table } "./schema.lt"
+import dialect { Dialect } "./dialect.lt"
+import select as sel "./select.lt"
+import insert as ins "./insert.lt"
+import update as upd "./update.lt"
+import delete as del "./delete.lt"
+
+package db {
+  /// Pabrik query murni. Tidak ada koneksi/IO; dialect hanya menentukan
+  /// placeholder dan quoting.
+  export struct Db {
+    dialect: Dialect
+  }
+
+  export fn create(d: Dialect) -> Db {
+    Db(dialect: d)
+  }
+
+  export fn select(db: Db) -> sel.Select {
+    sel.set_dialect(sel.create(), db.dialect)
+  }
+
+  export fn insert(db: Db, table: Table) -> ins.Insert {
+    ins.set_dialect(ins.create(table), db.dialect)
+  }
+
+  export fn update(db: Db, table: Table) -> upd.Update {
+    upd.set_dialect(upd.create(table), db.dialect)
+  }
+
+  export fn delete(db: Db, table: Table) -> del.Delete {
+    del.set_dialect(del.create(table), db.dialect)
+  }
+}

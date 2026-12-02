@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -11,7 +11,7 @@ package case_operators_list {
   }
   fn q() -> Select {
     let tb = t()
-    select.where(select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id")]), sql.and([sql.in_list(schema.col(tb, "id"), [sql.int(1), sql.int(2)]), sql.not_in_list(schema.col(tb, "id"), [sql.int(3)])]))
+    select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.in_list(schema.col(tb, "id"), [expr.int(1), expr.int(2)]), expr.not_in_list(schema.col(tb, "id"), [expr.int(3)])]))
   }
 
   test "postgres" {

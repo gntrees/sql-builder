@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -12,7 +12,7 @@ package case_insert_duplicate {
   }
   fn q(d: Dialect) -> Str {
     let tb = t()
-    support.render_built(insert.build(insert.set_dialect(insert.on_duplicate_key_update(insert.values(insert.create(tb), [[schema.assign("name", sql.str("a"))]]), [schema.assign("name", sql.str("b"))]), d)))
+    support.render_built(insert.build(insert.set_dialect(insert.on_duplicate_key_update(insert.values(insert.create(tb), [schema.assign("name", expr.str("a"))]), [schema.assign("name", expr.str("b"))]), d)))
   }
 
   test "mysql" {

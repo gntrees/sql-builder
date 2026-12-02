@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -15,7 +15,7 @@ package case_joins_inner {
   fn q() -> Select {
     let tb = t()
     let other = p()
-    select.fields(select.inner_join(select.from_table(select.create(), tb), other, sql.eq(schema.col(tb, "id"), schema.col(other, "user_id"))), [schema.col(tb, "id")])
+    select.fields(select.inner_join(select.from(select.create(), tb), other, expr.eq(schema.col(tb, "id"), schema.col(other, "user_id"))), [schema.field(tb, "id")])
   }
 
   test "postgres" {
