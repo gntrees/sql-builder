@@ -1,22 +1,22 @@
 // Roundtrip gate for the v3 port: the SQL must also be accepted by a real
 // server and return the expected rows.
 //
-// Run through lt-drizzle-v2/verify-db.sh (starts Postgres + MySQL via docker).
+// Run through drizzle/verify-db.sh (starts Postgres + MySQL via docker).
 import { SQL } from "bun";
 import { afterAll, describe, expect, test } from "bun:test";
 
-import { LList } from "../../generated/lt-drizzle-v2/typescript/_lingua_rt";
-import * as ltdb from "../../generated/lt-drizzle-v2/typescript/src/db";
-import * as ltdel from "../../generated/lt-drizzle-v2/typescript/src/delete";
-import { mysql as mysqlDialect, postgres as postgresDialect } from "../../generated/lt-drizzle-v2/typescript/src/dialect";
-import * as ltexpr from "../../generated/lt-drizzle-v2/typescript/src/expr";
-import * as ltins from "../../generated/lt-drizzle-v2/typescript/src/insert";
-import { int as myInt, varchar as myVarchar } from "../../generated/lt-drizzle-v2/typescript/src/mysql_core";
-import { integer as pgInteger, serial, text } from "../../generated/lt-drizzle-v2/typescript/src/pg_core";
-import * as ltsch from "../../generated/lt-drizzle-v2/typescript/src/schema";
-import * as ltsel from "../../generated/lt-drizzle-v2/typescript/src/select";
-import * as ltupd from "../../generated/lt-drizzle-v2/typescript/src/update";
-import type { Value } from "../../generated/lt-drizzle-v2/typescript/src/value";
+import { LList } from "../../generated/drizzle/typescript/_lingua_rt";
+import * as ltdb from "../../generated/drizzle/typescript/src/db";
+import * as ltdel from "../../generated/drizzle/typescript/src/delete";
+import { mysql as mysqlDialect, postgres as postgresDialect } from "../../generated/drizzle/typescript/src/dialect";
+import * as ltexpr from "../../generated/drizzle/typescript/src/expr";
+import * as ltins from "../../generated/drizzle/typescript/src/insert";
+import { int as myInt, varchar as myVarchar } from "../../generated/drizzle/typescript/src/mysql_core";
+import { integer as pgInteger, serial, text } from "../../generated/drizzle/typescript/src/pg_core";
+import * as ltsch from "../../generated/drizzle/typescript/src/schema";
+import * as ltsel from "../../generated/drizzle/typescript/src/select";
+import * as ltupd from "../../generated/drizzle/typescript/src/update";
+import type { Value } from "../../generated/drizzle/typescript/src/value";
 
 const enabled = process.env.DB_TESTS === "1";
 const describeDb = enabled ? describe : describe.skip;
@@ -103,7 +103,7 @@ describeDb("postgres roundtrip", () => {
   });
 
   test("insert, select, update, delete", async () => {
-    await applyDdl(sql, "lt-drizzle-v2/parity/ddl/postgres.sql");
+    await applyDdl(sql, "drizzle/parity/ddl/postgres.sql");
 
     const inserted = unwrap(
       ltins.build(
@@ -176,7 +176,7 @@ describeDb("mysql roundtrip", () => {
   });
 
   test("insert, select, delete", async () => {
-    await applyDdl(sql, "lt-drizzle-v2/parity/ddl/mysql.sql");
+    await applyDdl(sql, "drizzle/parity/ddl/mysql.sql");
 
     const inserted = unwrap(insertRows(db, myTable, [["ana", 30]]));
     await sql.unsafe(inserted.sql, inserted.params);

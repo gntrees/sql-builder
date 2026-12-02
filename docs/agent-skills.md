@@ -22,8 +22,8 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 | Change | Run |
 |---|---|
 | Schema pipeline (`schema/**`) | `bun test schema/test` and `bun run schema:check` |
-| Drizzle port (`lt-drizzle-v2/**`) | `bun run lt-drizzle-v2:verify` |
-| Database roundtrip | `bun run lt-drizzle-v2:db` (needs Docker) |
+| Drizzle port (`drizzle/**`) | `bun run drizzle:verify` |
+| Database roundtrip | `bun run drizzle:db` (needs Docker) |
 | Playground / evidence | `bun run playground`, `bun run schema:playground` |
 | Before a release | `bun run verify:local` |
 

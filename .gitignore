@@ -48,8 +48,7 @@ __pycache__/
 
 # lt toolchain cache and venv
 .lt/out/
-.lt/out-drizzle-v2/
-.lt/test-v2/
+.lt/out-drizzle/
 .lt/test-*/
 .lt/playground/
 .lt/venv/
@@ -59,10 +58,11 @@ __pycache__/
 .lt/test-out/
 
 # drizzle port build output
-generated/lt-drizzle-v2/
-lt-drizzle-v2/playground/out/
+generated/drizzle/
+drizzle/playground/out/
 
 # schema codegen playground
 schema/playground/out/
 .lt/schema-playground/
+.mypy_cache/
 /package-lock.json

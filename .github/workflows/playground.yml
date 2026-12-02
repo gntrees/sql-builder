@@ -59,10 +59,10 @@ jobs:
           mv .playground-deps/node_modules ./node_modules
           rm -rf .playground-deps
       - name: playground gate
-        run: bash lt-drizzle-v2/playground.sh
+        run: bash drizzle/playground.sh
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: lt-drizzle-v2/playground/out
+          path: drizzle/playground/out
 
   pages:
     needs: gate

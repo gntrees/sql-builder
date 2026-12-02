@@ -49,7 +49,7 @@ describe("generated schema runtime", () => {
         ]) {
             writeFileSync(
                 join(temp, file),
-                readFileSync(join(repoRoot, "lt-drizzle-v2/src", file), "utf8"),
+                readFileSync(join(repoRoot, "drizzle/src", file), "utf8"),
             );
         }
 

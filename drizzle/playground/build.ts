@@ -1,7 +1,7 @@
 // Playground builder: stage the port + cases, run them on three targets,
 // compare the real output with drizzle, and render one static HTML page.
 //
-// Run from the repository root: `bun lt-drizzle-v2/playground/build.ts`.
+// Run from the repository root: `bun drizzle/playground/build.ts`.
 import { Glob } from "bun";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, basename, relative } from "node:path";
@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { line } from "./line";
 
 const root = process.cwd();
-const playground = join(root, "lt-drizzle-v2/playground");
+const playground = join(root, "drizzle/playground");
 const work = join(root, ".lt/playground");
 const staged = join(work, "src");
 const outDir = join(work, "out");
@@ -132,7 +132,7 @@ for (const feature of features) {
 
 sh(["rm", "-rf", work]);
 sh(["mkdir", "-p", staged]);
-const srcDir = join(root, "lt-drizzle-v2/src");
+const srcDir = join(root, "drizzle/src");
 for (const name of readdirSync(srcDir)) {
   if (!name.endsWith(".lt")) continue;
   if (name.endsWith("_test.lt")) continue;

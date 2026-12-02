@@ -6,15 +6,15 @@
 // that produces different output fails the gate until the pin is bumped on
 // purpose.
 //
-//   bun lt-drizzle-v2/pin.ts [lt-binary]           verify
-//   bun lt-drizzle-v2/pin.ts --write [lt-binary]   record a new pin
+//   bun drizzle/pin.ts [lt-binary]           verify
+//   bun drizzle/pin.ts --write [lt-binary]   record a new pin
 import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 
 const root = join(import.meta.dir, "..");
-const pinDir = join(root, "lt-drizzle-v2", "pin");
+const pinDir = join(root, "drizzle", "pin");
 const probe = join(pinDir, "probe.lt");
 const pinFile = join(pinDir, "probe.sha256");
 
@@ -78,14 +78,14 @@ try {
         try {
             expected = readFileSync(pinFile, "utf8").trim();
         } catch {
-            console.error(`pin: ${relative(root, pinFile)} is missing; run \`bun lt-drizzle-v2/pin.ts --write\``);
+            console.error(`pin: ${relative(root, pinFile)} is missing; run \`bun drizzle/pin.ts --write\``);
             process.exit(1);
         }
         if (digest !== expected) {
             console.error(`pin: ${ltBin} does not match the pinned compiler`);
-            console.error(`  expected ${expected} (lt-drizzle-v2/pin/probe.sha256)`);
+            console.error(`  expected ${expected} (drizzle/pin/probe.sha256)`);
             console.error(`  actual   ${digest}`);
-            console.error("  bump the pin deliberately: bun lt-drizzle-v2/pin.ts --write");
+            console.error("  bump the pin deliberately: bun drizzle/pin.ts --write");
             process.exit(1);
         }
         console.log(`pin: ${ltBin} matches ${digest.slice(0, 12)}`);

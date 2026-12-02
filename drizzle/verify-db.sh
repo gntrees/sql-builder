@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-./lt-drizzle-v2/build.sh
+./drizzle/build.sh
 
 cleanup() {
   docker compose -f docker-compose.test.yml down -v >/dev/null 2>&1 || true
@@ -16,4 +16,4 @@ trap cleanup EXIT
 docker compose -f docker-compose.test.yml up -d --wait postgres mysql
 docker compose -f docker-compose.test.yml run --rm migrate-postgres >/dev/null
 docker compose -f docker-compose.test.yml run --rm migrate-mysql >/dev/null
-DB_TESTS=1 bun test lt-drizzle-v2/parity/*.test.ts
+DB_TESTS=1 bun test drizzle/parity/*.test.ts

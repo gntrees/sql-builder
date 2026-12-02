@@ -5,7 +5,7 @@
 //   bun schema/playground/build.ts --update   # rewrite expected snapshots
 //
 // The playground is intentionally database-free: every case is a small DMMF
-// fixture. SQL and DB roundtrips live in lt-drizzle-v2/playground.
+// fixture. SQL and DB roundtrips live in drizzle/playground.
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
@@ -73,7 +73,7 @@ const ltBin = findLt();
 // directory; stage them once so `lt check` can resolve the imports.
 mkdirSync(stagingRoot, { recursive: true });
 for (const dependency of ["expr.lt", "schema.lt", "sql_core.lt"]) {
-    copyFileSync(join(repoRoot, "lt-drizzle-v2/src", dependency), join(stagingRoot, dependency));
+    copyFileSync(join(repoRoot, "drizzle/src", dependency), join(stagingRoot, dependency));
 }
 const results: CaseRun[] = [];
 

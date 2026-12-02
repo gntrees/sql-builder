@@ -3,7 +3,7 @@
 Status: **selesai** — core fluent, codegen, differential, playground, dan DB roundtrip hijau.
 Gate Go belum dijalankan lokal (toolchain tidak ada di PATH).
 Branch: `experiment/drizzle-port-v3` (base: `playground/schema-cases`)
-Direktori: `lt-drizzle-v2/` (in-place; nama dipertahankan)
+Direktori: `drizzle/` (in-place; nama dipertahankan)
 Compiler: **Lingua Tungga v0.6.0**, tag `v0.6.0`, commit `13fe9e6`
 Referensi perilaku: `drizzle-orm@0.44.4`
 
@@ -92,7 +92,7 @@ tetap tersedia untuk chunk mentah.
 ## 4. Struktur Paket
 
 ```
-lt-drizzle-v2/src/
+drizzle/src/
   core.lt        # Rendered, BuildError
   sql_core.lt    # Sql, SqlChunk, constructor chunk, operator Sql
   sql_tag.lt     # fn sql(parts, values) -> Sql  (tag `sql`)
@@ -145,10 +145,10 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 |---|---|---|
 | Core (`core`/`sql_core`/`sql_tag`/`expr`/`schema`) | selesai | `lt check src/index.lt` |
 | Codegen baru (`embed`, `Expr`, `eq_col`) | selesai | `bun run schema:generate` |
-| Fluent select + DML + alias | selesai | `lt-drizzle-v2/src/api_test.lt` (10 test) |
-| Emit 3 target | selesai | `bash lt-drizzle-v2/build.sh` |
+| Fluent select + DML + alias | selesai | `drizzle/src/api_test.lt` (10 test) |
+| Emit 3 target | selesai | `bash drizzle/build.sh` |
 | `tsc` + `mypy --strict` | selesai | bersih pada paket generated |
-| Migrasi differential (64 kasus + 3 regresi) | selesai | `bun test lt-drizzle-v2/parity/differential.test.ts` 67 pass |
+| Migrasi differential (64 kasus + 3 regresi) | selesai | `bun test drizzle/parity/differential.test.ts` 67 pass |
 | Migrasi playground (41 kasus) | selesai | `playground.sh`: 41/41; output TS/Py/Go dibandingkan; Go skipped lokal |
 | Kolom tabel ber-schema | selesai | `"auth"."audit"."id"` di runtime schema test |
 | Roundtrip DB | selesai | `verify-db.sh`: 20 pass (Postgres + MySQL) |
@@ -158,11 +158,11 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 Gate slice berikutnya:
 
 ```sh
-lt check lt-drizzle-v2/src/index.lt
-bash lt-drizzle-v2/build.sh
-lt test -t ts lt-drizzle-v2/src/api_test.lt
-lt test -t py lt-drizzle-v2/src/api_test.lt
-bun test lt-drizzle-v2/parity/differential.test.ts
-bash lt-drizzle-v2/playground.sh
-bash lt-drizzle-v2/verify-db.sh
+lt check drizzle/src/index.lt
+bash drizzle/build.sh
+lt test -t ts drizzle/src/api_test.lt
+lt test -t py drizzle/src/api_test.lt
+bun test drizzle/parity/differential.test.ts
+bash drizzle/playground.sh
+bash drizzle/verify-db.sh
 ```

@@ -8,7 +8,7 @@ on:
       - "prisma/**"
       - "prisma.config.ts"
       - "db/migrations/**"
-      - "lt-drizzle-v2/src/**"
+      - "drizzle/src/**"
       - "package.json"
       - "bun.lock"
       - ".github/workflows/schema.yml"
@@ -84,11 +84,11 @@ jobs:
         run: |
           set -o pipefail
           bun run schema:check:allow
-          git diff --exit-code -- prisma/schema.prisma schema/schema.json schema/unsupported.json lt-drizzle-v2/src/generated
+          git diff --exit-code -- prisma/schema.prisma schema/schema.json schema/unsupported.json drizzle/src/generated
 
       # Native TS/Py/Go gates and DB roundtrips are intentionally local.
-      # They are heavy and already covered by `bun run lt-drizzle-v2:verify`,
-      # `bun run lt-drizzle-v2:db`, and `bun run playground`.
+      # They are heavy and already covered by `bun run drizzle:verify`,
+      # `bun run drizzle:db`, and `bun run playground`.
       - if: always()
         run: docker compose -f docker-compose.test.yml down -v
 

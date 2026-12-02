@@ -10,7 +10,7 @@ if [ ! -x .lt/venv/bin/python ]; then
   python3 -m venv .lt/venv
 fi
 
-./lt-drizzle-v2/build.sh
+./drizzle/build.sh
 
 cleanup() {
   docker compose -f docker-compose.test.yml down -v >/dev/null 2>&1 || true
@@ -18,10 +18,10 @@ cleanup() {
 trap cleanup EXIT
 docker compose -f docker-compose.test.yml up -d --wait postgres mysql
 
-DB_TESTS=1 bun lt-drizzle-v2/playground/build.ts
+DB_TESTS=1 bun drizzle/playground/build.ts
 
 echo "== evidence is current =="
-if ! git diff --exit-code -- lt-drizzle-v2/playground/evidence.json lt-drizzle-v2/playground/usage.json; then
+if ! git diff --exit-code -- drizzle/playground/evidence.json drizzle/playground/usage.json; then
   echo "playground: evidence/usage changed; commit the regenerated files" >&2
   exit 1
 fi

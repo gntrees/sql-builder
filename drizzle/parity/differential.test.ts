@@ -11,27 +11,27 @@ import { PgDatabase } from "drizzle-orm/pg-core";
 import { alias, integer, pgSchema, pgTable, serial, text } from "drizzle-orm/pg-core";
 import { PgDialect } from "drizzle-orm/pg-core";
 
-import { LList } from "../../generated/lt-drizzle-v2/typescript/_lingua_rt";
-import { mysql, postgres, sqlToQuery } from "../../generated/lt-drizzle-v2/typescript/src/dialect";
-import { append, bool, float, identifier, int, nullValue, param, raw, str } from "../../generated/lt-drizzle-v2/typescript/src/sql_core";
-import type { Sql } from "../../generated/lt-drizzle-v2/typescript/src/sql_core";
-import { Value } from "../../generated/lt-drizzle-v2/typescript/src/value";
+import { LList } from "../../generated/drizzle/typescript/_lingua_rt";
+import { mysql, postgres, sqlToQuery } from "../../generated/drizzle/typescript/src/dialect";
+import { append, bool, float, identifier, int, nullValue, param, raw, str } from "../../generated/drizzle/typescript/src/sql_core";
+import type { Sql } from "../../generated/drizzle/typescript/src/sql_core";
+import { Value } from "../../generated/drizzle/typescript/src/value";
 
 
-import * as ltsql from "../../generated/lt-drizzle-v2/typescript/src/sql_core";
-import * as lttag from "../../generated/lt-drizzle-v2/typescript/src/sql_tag";
-import * as ltsel from "../../generated/lt-drizzle-v2/typescript/src/select";
-import * as ltsch from "../../generated/lt-drizzle-v2/typescript/src/schema";
-import * as ltexpr from "../../generated/lt-drizzle-v2/typescript/src/expr";
-import * as ltins from "../../generated/lt-drizzle-v2/typescript/src/insert";
-import * as ltupd from "../../generated/lt-drizzle-v2/typescript/src/update";
-import * as ltdel from "../../generated/lt-drizzle-v2/typescript/src/delete";
-import * as ltdb from "../../generated/lt-drizzle-v2/typescript/src/db";
-import { col, plain, ref, withAlias, withSchema, withSchemaAlias } from "../../generated/lt-drizzle-v2/typescript/src/schema";
-import { integer as pgInteger, serial as ltSerial, text as ltText } from "../../generated/lt-drizzle-v2/typescript/src/pg_core";
-import { int as ltMyInt, varchar as ltMyVarchar } from "../../generated/lt-drizzle-v2/typescript/src/mysql_core";
-import { integer as ltSqInt, text as ltSqText } from "../../generated/lt-drizzle-v2/typescript/src/sqlite_core";
-import { mysql as mysqlDialect, sqlite as sqliteDialect } from "../../generated/lt-drizzle-v2/typescript/src/dialect";
+import * as ltsql from "../../generated/drizzle/typescript/src/sql_core";
+import * as lttag from "../../generated/drizzle/typescript/src/sql_tag";
+import * as ltsel from "../../generated/drizzle/typescript/src/select";
+import * as ltsch from "../../generated/drizzle/typescript/src/schema";
+import * as ltexpr from "../../generated/drizzle/typescript/src/expr";
+import * as ltins from "../../generated/drizzle/typescript/src/insert";
+import * as ltupd from "../../generated/drizzle/typescript/src/update";
+import * as ltdel from "../../generated/drizzle/typescript/src/delete";
+import * as ltdb from "../../generated/drizzle/typescript/src/db";
+import { col, plain, ref, withAlias, withSchema, withSchemaAlias } from "../../generated/drizzle/typescript/src/schema";
+import { integer as pgInteger, serial as ltSerial, text as ltText } from "../../generated/drizzle/typescript/src/pg_core";
+import { int as ltMyInt, varchar as ltMyVarchar } from "../../generated/drizzle/typescript/src/mysql_core";
+import { integer as ltSqInt, text as ltSqText } from "../../generated/drizzle/typescript/src/sqlite_core";
+import { mysql as mysqlDialect, sqlite as sqliteDialect } from "../../generated/drizzle/typescript/src/dialect";
 
 type Outcome = { sql: string; params: unknown[] };
 
