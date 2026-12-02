@@ -88,6 +88,11 @@ function finish(parts: string[], pascal: boolean): string {
     return name;
 }
 
+/** Stable ordering that does not depend on the host locale. */
+export function compareIdentifiers(left: string, right: string): number {
+    return left < right ? -1 : left > right ? 1 : 0;
+}
+
 export function toSnakeCase(raw: string): string {
     return finish(words(raw), false);
 }

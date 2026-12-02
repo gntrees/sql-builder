@@ -94,6 +94,22 @@ function unsupportedColumns(schema: SchemaIR): string[] {
     return found;
 }
 
+function columnTypeKey(entry: { table?: string; column?: string; type?: string }): string {
+    return `${entry.table ?? ""}\u0000${entry.column ?? ""}\u0000${entry.type ?? ""}`;
+}
+
+function expectedColumnTypeKeys(schema: SchemaIR): Set<string> {
+    const keys = new Set<string>();
+    for (const table of schema.tables) {
+        for (const column of table.columns) {
+            if (column.type === "Unsupported") {
+                keys.add(columnTypeKey({ table: table.name, column: column.name, type: column.nativeType }));
+            }
+        }
+    }
+    return keys;
+}
+
 function main(): void {
     const options = parseArgs(process.argv.slice(2));
 
@@ -137,6 +153,32 @@ function main(): void {
 
         for (const name of generatedFiles(options.outDir)) {
             if (!names.has(name)) problems.push(`unexpected: ${name}`);
+        }
+
+        if (unsupported.version !== SCHEMA_IR_VERSION) {
+            problems.push(
+                `unsupported.json version ${unsupported.version} does not match ${SCHEMA_IR_VERSION}`,
+            );
+        }
+        const expectedUnsupported = expectedColumnTypeKeys(schema);
+        const actualUnsupported = new Set(
+            unsupported.entries
+                .filter((entry) => entry.kind === "column-type")
+                .map((entry) => columnTypeKey(entry)),
+        );
+        for (const key of expectedUnsupported) {
+            if (!actualUnsupported.has(key)) {
+                problems.push(
+                    `unsupported.json is missing a column-type entry for ${key.split("\u0000").join(".")}`,
+                );
+            }
+        }
+        for (const key of actualUnsupported) {
+            if (!expectedUnsupported.has(key)) {
+                problems.push(
+                    `unsupported.json has a stale column-type entry for ${key.split("\u0000").join(".")}`,
+                );
+            }
         }
 
         if (problems.length > 0) {

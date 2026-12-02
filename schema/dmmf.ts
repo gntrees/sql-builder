@@ -5,6 +5,7 @@
 // schema/prisma-generator.mjs passes options.dmmf here.
 
 import {
+    compareIdentifiers,
     enumPackageName,
     tableTypeName,
     toPascalCase,
@@ -200,7 +201,7 @@ function sortEntries(entries: UnsupportedEntry[]): UnsupportedEntry[] {
     const seen = new Set<string>();
     return entries
         .slice()
-        .sort((a, b) => key(a).localeCompare(key(b)))
+        .sort((a, b) => compareIdentifiers(key(a), key(b)))
         .filter((entry) => {
             const id = identity(entry);
             if (seen.has(id)) return false;
@@ -401,22 +402,8 @@ export function buildSchemaIR(dmmf: DmmfDocument, options: BuildSchemaOptions): 
                 return columns.find((column) => column.name === accessor)?.dbName ?? accessor;
             });
 
-        for (const fields of model.uniqueFields ?? []) {
-            if (fields.length > 1) {
-                const dbColumns = toDbColumns(fields);
-                addTableIndex(
-                    table,
-                    toSnakeCase(`${dbName}_${dbColumns.join("_")}_key`),
-                    dbColumns,
-                    true,
-                );
-            } else if (fields.length === 1) {
-                const columnName = columnByField.get(fields[0]!);
-                const column = columns.find((item) => item.name === columnName);
-                if (column) column.unique = true;
-            }
-        }
-
+        // Prefer the explicit constraint name when a `@@unique` is also
+        // reported as a unique index: `addTableIndex` keeps the first name.
         for (const index of model.uniqueIndexes ?? []) {
             if (index.fields.length > 1) {
                 const dbColumns = toDbColumns(index.fields);
@@ -428,6 +415,22 @@ export function buildSchemaIR(dmmf: DmmfDocument, options: BuildSchemaOptions): 
                 );
             } else if (index.fields.length === 1) {
                 const columnName = columnByField.get(index.fields[0]!);
+                const column = columns.find((item) => item.name === columnName);
+                if (column) column.unique = true;
+            }
+        }
+
+        for (const fields of model.uniqueFields ?? []) {
+            if (fields.length > 1) {
+                const dbColumns = toDbColumns(fields);
+                addTableIndex(
+                    table,
+                    toSnakeCase(`${dbName}_${dbColumns.join("_")}_key`),
+                    dbColumns,
+                    true,
+                );
+            } else if (fields.length === 1) {
+                const columnName = columnByField.get(fields[0]!);
                 const column = columns.find((item) => item.name === columnName);
                 if (column) column.unique = true;
             }
@@ -463,7 +466,7 @@ export function buildSchemaIR(dmmf: DmmfDocument, options: BuildSchemaOptions): 
         table.indexes.sort((left, right) => {
             const leftKey = `${left.name}\u0000${left.columns.join(",")}\u0000${left.unique}`;
             const rightKey = `${right.name}\u0000${right.columns.join(",")}\u0000${right.unique}`;
-            return leftKey.localeCompare(rightKey);
+            return compareIdentifiers(leftKey, rightKey);
         });
     }
 
@@ -513,12 +516,12 @@ export function buildSchemaIR(dmmf: DmmfDocument, options: BuildSchemaOptions): 
         }
     }
 
-    tables.sort((a, b) => a.name.localeCompare(b.name));
-    enums.sort((a, b) => a.package.localeCompare(b.package));
+    tables.sort((a, b) => compareIdentifiers(a.name, b.name));
+    enums.sort((a, b) => compareIdentifiers(a.package, b.package));
     foreignKeys.sort((a, b) => {
         const left = `${a.fromTable}\u0000${a.fromColumns.join(",")}\u0000${a.toTable}`;
         const right = `${b.fromTable}\u0000${b.fromColumns.join(",")}\u0000${b.toTable}`;
-        return left.localeCompare(right);
+        return compareIdentifiers(left, right);
     });
 
     const schema: SchemaIR = {

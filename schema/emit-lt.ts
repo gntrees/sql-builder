@@ -4,6 +4,7 @@
 // responsible for writing, checking, and cleaning stale generated files.
 
 import {
+    compareIdentifiers,
     enumColumnTypeName,
     enumPackageName,
     enumValueFunctionName,
@@ -534,6 +535,9 @@ function tablePackageName(table: TableIR): string {
 }
 
 function tablePackage(table: TableIR, enums: EnumLookup): EmittedFile {
+    if (table.name === "alias") {
+        throw new Error('table accessor "alias" collides with the generated alias helper');
+    }
     const typeName = tableTypeName(table.name);
     const packageName = tablePackageName(table);
     const embeds = embedFieldName(table);
@@ -778,7 +782,7 @@ function relationsPackage(schema: SchemaIR): EmittedFile | undefined {
         }
     }
 
-    bindings.sort((left, right) => left.name.localeCompare(right.name));
+    bindings.sort((left, right) => compareIdentifiers(left.name, right.name));
 
     const body: string[] = [];
     body.push("export struct RelationMeta {");
@@ -909,5 +913,13 @@ export function emitLt(schema: SchemaIR): EmittedFile[] {
     const relations = relationsPackage(schema);
     if (relations) files.push(relations);
 
-    return files.sort((a, b) => a.name.localeCompare(b.name));
+    const names = new Set<string>();
+    for (const file of files) {
+        if (names.has(file.name)) {
+            throw new Error(`generated file "${file.name}" is emitted twice`);
+        }
+        names.add(file.name);
+    }
+
+    return files.sort((a, b) => compareIdentifiers(a.name, b.name));
 }
