@@ -1,5 +1,8 @@
 # Plan: Port Drizzle ke Lingua Tungga v2
 
+> Catatan path: dokumen ini ditulis sebelum rename `lt-drizzle-v2/` → `drizzle/`.
+> Path di bawah adalah path saat dokumen dibuat.
+
 Status: **draft — belum dieksekusi**
 Branch: `experiment/drizzle-port-v2` (base: tip `experiment/drizzle-port`)
 Repo: `gntrees-sql-builder`

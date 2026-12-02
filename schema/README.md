@@ -9,7 +9,7 @@ Postgres
   -> prisma generate
   -> schema/schema.json + schema/unsupported.json
   -> schema/codegen.ts
-  -> lt-drizzle-v2/src/generated/schema_*.lt
+  -> drizzle/src/generated/schema_*.lt
 ```
 
 The canonical IR is `schema/schema.json` (version 3). `schema/unsupported.json`
@@ -70,7 +70,7 @@ CI only runs the schema codegen gate (introspection, codegen, unit tests, format
 drift check). The heavy native TS/Py/Go gates, database roundtrips, and playground
 are local commands so they do not consume GitHub Actions minutes on every push.
 
-`bun run verify:local` also runs `lt-drizzle-v2/parity/schema-integration.test.ts`,
+`bun run verify:local` also runs `drizzle/parity/schema-integration.test.ts`,
 which applies the application migrations and checks the generated schema against the real
 `users`/`posts` tables.
 
@@ -129,7 +129,7 @@ schema_all.lt           imports every table package for the build entry
 schema_tables.lt        only TableMeta bindings such as `users_meta` + all_table_meta
 ```
 
-The AST is handwritten in `lt-drizzle-v2/src/expr.lt`; generated columns import it via
+The AST is handwritten in `drizzle/src/expr.lt`; generated columns import it via
 `../expr.lt`. A table struct embeds the neutral table metadata, so it can be passed where
 `Table` is expected:
 
@@ -151,7 +151,7 @@ let u = users.alias("u")
 create(postgres()).select().fields([u.id]).from(u)   // from "users" "u", column "u"."id"
 ```
 
-Foreign keys are emitted as neutral metadata. `lt-drizzle-v2/src/relations.lt` turns a
+Foreign keys are emitted as neutral metadata. `drizzle/src/relations.lt` turns a
 relation binding into a join condition:
 
 ```lt

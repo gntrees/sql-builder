@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Emit the TypeScript, Python, and Go packages from the .lt v2 source.
 #
-#   ./lt-drizzle-v2/build.sh    write into generated/lt-drizzle-v2/
+#   ./drizzle/build.sh    write into generated/drizzle/
 #
 # `lt` is resolved from PATH, then from the repository-local .lt/bin/lt.
 set -euo pipefail
@@ -23,23 +23,23 @@ if [ -z "$lt_bin" ]; then
   fi
 fi
 
-out="$root/generated/lt-drizzle-v2"
-tmp="$root/.lt/out-drizzle-v2"
+out="$root/generated/drizzle"
+tmp="$root/.lt/out-drizzle"
 mkdir -p "$out"
 rm -rf "$tmp"
 
 # `lt` has no version command, so the compiler is pinned by a behavioural
-# fingerprint (see lt-drizzle-v2/pin.ts). A mismatch means the generated
+# fingerprint (see drizzle/pin.ts). A mismatch means the generated
 # packages were produced by another compiler; bump the pin on purpose.
 if ! command -v bun >/dev/null 2>&1; then
   echo "bun not found: required to check the lt compiler pin" >&2
   exit 1
 fi
-bun "$root/lt-drizzle-v2/pin.ts" "$lt_bin"
+bun "$root/drizzle/pin.ts" "$lt_bin"
 
-"$lt_bin" build -t ts lt-drizzle-v2/src/index.lt --out "$tmp"
-"$lt_bin" build -t py lt-drizzle-v2/src/index.lt --out "$tmp"
-"$lt_bin" build -t go lt-drizzle-v2/src/index.lt --out "$tmp"
+"$lt_bin" build -t ts drizzle/src/index.lt --out "$tmp"
+"$lt_bin" build -t py drizzle/src/index.lt --out "$tmp"
+"$lt_bin" build -t go drizzle/src/index.lt --out "$tmp"
 
 rm -rf "$out/typescript" "$out/python" "$out/go"
 cp -r "$tmp/ts" "$out/typescript"

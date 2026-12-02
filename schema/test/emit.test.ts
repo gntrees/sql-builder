@@ -478,7 +478,7 @@ describe("generated LT compiles", () => {
         ]) {
             writeFileSync(
                 join(temp, file),
-                readFileSync(join(repoRoot, "lt-drizzle-v2/src", file), "utf8"),
+                readFileSync(join(repoRoot, "drizzle/src", file), "utf8"),
             );
         }
         writeFileSync(

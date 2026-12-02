@@ -8,9 +8,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-out="generated/lt-drizzle-v2"
+out="generated/drizzle"
 
-./lt-drizzle-v2/build.sh
+./drizzle/build.sh
 
 echo "== typescript =="
 if [ -x node_modules/.bin/tsc ]; then
@@ -45,22 +45,22 @@ if [ -z "$lt_bin" ]; then
   echo "lt not found: put it on PATH or set LT_BIN" >&2
   exit 1
 fi
-rm -rf .lt/test-v2
-"$lt_bin" test -t ts lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
-"$lt_bin" test -t py lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
-"$lt_bin" test -t go lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
+rm -rf .lt/test-drizzle
+"$lt_bin" test -t ts drizzle/src/sql_test.lt drizzle/src/api_test.lt --out .lt/test-drizzle >/dev/null
+"$lt_bin" test -t py drizzle/src/sql_test.lt drizzle/src/api_test.lt --out .lt/test-drizzle >/dev/null
+"$lt_bin" test -t go drizzle/src/sql_test.lt drizzle/src/api_test.lt --out .lt/test-drizzle >/dev/null
 (
-  cd .lt/test-v2/ts
+  cd .lt/test-drizzle/ts
   npm install --no-audit --no-fund --silent >/dev/null
   npm test >/dev/null
 )
 (
-  cd .lt/test-v2/py
+  cd .lt/test-drizzle/py
   "$root/.lt/venv/bin/python" -m pytest -q >/dev/null
 )
 if command -v go >/dev/null 2>&1; then
-  ( cd .lt/test-v2/go && go test ./... >/dev/null )
+  ( cd .lt/test-drizzle/go && go test ./... >/dev/null )
 fi
 
 echo "== differential (drizzle vs .lt v3) =="
-bun test lt-drizzle-v2/parity/differential.test.ts
+bun test drizzle/parity/differential.test.ts

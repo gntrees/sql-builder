@@ -7,13 +7,13 @@ reviewer round.
 | # | Unit | Paths | Why it is risky | Covering gate |
 |---|---|---|---|---|
 | 1 | Schema IR pipeline | `schema/dmmf.ts`, `schema/types.ts`, `schema/naming.ts`, `schema/emit-lt.ts`, `schema/codegen.ts`, `schema/prisma-generator.mjs`, `schema/schema.json`, `schema/unsupported.json` | Wrong metadata is accepted silently and projects into every generated table and column. `schema/` has the fewest upstream guards. | `bun test schema/test` + `bun run schema:check` |
-| 2 | SQL builder core | `lt-drizzle-v2/src/**` except `src/generated/**` | Wrong SQL, params, or dialect branch. The drizzle oracle pins common queries, not every operator or error path. | `bun run lt-drizzle-v2:verify` |
-| 3 | Generated schema packages | `lt-drizzle-v2/src/generated/**` | Codegen output that `schema:check` accepts can still expose a wrong type, nullability, or relation to the builder. | `bun run schema:check` + `bun run lt-drizzle-v2:verify` |
-| 4 | Harness and gates | `lt-drizzle-v2/verify.sh`, `lt-drizzle-v2/verify-db.sh`, `lt-drizzle-v2/build.sh`, `lt-drizzle-v2/pin.ts`, `lt-drizzle-v2/playground/build.ts`, `schema/playground/**` | A harness that skips, compares the wrong side, or swallows a failure turns a red tree green. | run the gate the harness wraps |
+| 2 | SQL builder core | `drizzle/src/**` except `src/generated/**` | Wrong SQL, params, or dialect branch. The drizzle oracle pins common queries, not every operator or error path. | `bun run drizzle:verify` |
+| 3 | Generated schema packages | `drizzle/src/generated/**` | Codegen output that `schema:check` accepts can still expose a wrong type, nullability, or relation to the builder. | `bun run schema:check` + `bun run drizzle:verify` |
+| 4 | Harness and gates | `drizzle/verify.sh`, `drizzle/verify-db.sh`, `drizzle/build.sh`, `drizzle/pin.ts`, `drizzle/playground/build.ts`, `schema/playground/**` | A harness that skips, compares the wrong side, or swallows a failure turns a red tree green. | run the gate the harness wraps |
 
 Behavior pins (read them, do not audit them as the unit target): `schema/test/**`
-and `schema/playground/**` for unit 1; `lt-drizzle-v2/parity/**` and
-`lt-drizzle-v2/playground/**` for units 2, 3, and 4.
+and `schema/playground/**` for unit 1; `drizzle/parity/**` and
+`drizzle/playground/**` for units 2, 3, and 4.
 
 Out of scope unless the user asks: `node_modules/`, tool caches under `.lt/`,
 and the historical plans in `docs/plans/`.

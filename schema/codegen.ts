@@ -7,7 +7,7 @@
 // Flags:
 //   --schema <path>        default schema/schema.json
 //   --unsupported <path>   default schema/unsupported.json
-//   --out <dir>            default lt-drizzle-v2/src/generated
+//   --out <dir>            default drizzle/src/generated
 //   --allow-unsupported    emit UnsupportedColumn instead of failing
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
@@ -33,7 +33,7 @@ function usage(): string {
 Options:
   --schema <path>        Schema IR (default schema/schema.json)
   --unsupported <path>   Unsupported report (default schema/unsupported.json)
-  --out <dir>            Output directory (default lt-drizzle-v2/src/generated)
+  --out <dir>            Output directory (default drizzle/src/generated)
   --allow-unsupported    Emit UnsupportedColumn instead of failing`;
 }
 
@@ -43,7 +43,7 @@ function parseArgs(argv: string[]): Options {
 
     let schemaPath = join(root, "schema/schema.json");
     let unsupportedPath = join(root, "schema/unsupported.json");
-    let outDir = join(root, "lt-drizzle-v2/src/generated");
+    let outDir = join(root, "drizzle/src/generated");
     let allowUnsupported = false;
 
     for (let index = 0; index < remaining.length; index += 1) {

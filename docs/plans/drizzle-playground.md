@@ -1,5 +1,8 @@
 # Plan: Playground Komprehensif untuk Port Drizzle v2
 
+> Catatan path: dokumen ini ditulis sebelum rename `lt-drizzle-v2/` → `drizzle/`.
+> Path di bawah adalah path saat dokumen dibuat.
+
 Status: **selesai (P0–P5)**
 Branch: `experiment/drizzle-port-v2`
 Repo: `gntrees-sql-builder`

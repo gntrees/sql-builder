@@ -59,4 +59,4 @@ git diff --exit-code -- schema/playground/evidence.json
 | `naming` | rename accessor vs nama SQL, reserved word |
 
 Playground ini tidak menjalankan SQL atau database. Bukti SQL dan roundtrip DB tetap
-ada di `lt-drizzle-v2/playground`.
+ada di `drizzle/playground`.

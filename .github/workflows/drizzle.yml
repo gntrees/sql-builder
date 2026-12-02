@@ -1,18 +1,18 @@
-name: drizzle-v2
+name: drizzle
 
-# The active drizzle port and its harness. The v1 port keeps its own workflow.
-# Push builds stay path-filtered; pull requests always run so the required
-# `parity` check cannot stay "Expected" on a docs-only change.
+# The active drizzle port and its harness. Push builds stay path-filtered;
+# pull requests always run so the required `parity` check cannot stay
+# "Expected" on a docs-only change.
 on:
   push:
     branches: [main]
     paths:
-      - "lt-drizzle-v2/**"
+      - "drizzle/**"
       - "docs/plans/drizzle-port-v2.md"
       - "docs/plans/drizzle-port-v3.md"
       - "package.json"
       - "bun.lock"
-      - ".github/workflows/drizzle-v2.yml"
+      - ".github/workflows/drizzle.yml"
   # No path filter: `parity` is a required check, so every PR must run it.
   pull_request:
   workflow_dispatch:
@@ -60,7 +60,7 @@ jobs:
           mv .v2-deps/node_modules ./node_modules
           rm -rf .v2-deps
       - name: parity gate
-        run: set -o pipefail; bash lt-drizzle-v2/verify.sh 2>&1 | tee verify.log
+        run: set -o pipefail; bash drizzle/verify.sh 2>&1 | tee verify.log
       - name: annotate failure
         if: failure()
         run: |
@@ -71,7 +71,7 @@ jobs:
 
   database:
     name: database (postgres + mysql)
-    # DB roundtrips are heavy and available locally via `bun run lt-drizzle-v2:db`.
+    # DB roundtrips are heavy and available locally via `bun run drizzle:db`.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -106,4 +106,4 @@ jobs:
           mv .v2-deps/node_modules ./node_modules
           rm -rf .v2-deps
       - name: roundtrip
-        run: bash lt-drizzle-v2/verify-db.sh
+        run: bash drizzle/verify-db.sh

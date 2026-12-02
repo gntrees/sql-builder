@@ -2,7 +2,7 @@
 
 Status: **locked — slice pertama mulai dieksekusi**
 Repo: `gntrees-sql-builder`
-Konsumen: SQL builder v2 di `lt-drizzle-v2/`
+Konsumen: SQL builder v2 di `drizzle/`
 Compiler: Lingua Tungga v0.3.0
 
 ## 1. Tujuan
@@ -16,7 +16,7 @@ Postgres
   -> prisma generate
   -> schema/schema.json + schema/unsupported.json
   -> codegen LT
-  -> lt-drizzle-v2/src/generated/*.lt
+  -> drizzle/src/generated/*.lt
   -> adapter handwritten
   -> SQL builder v2
 ```
@@ -65,8 +65,8 @@ Konsekuensi: generated schema terdiri dari beberapa file/package, bukan satu `sc
 | `prisma/schema.prisma` | Generated mirror dari DB. |
 | `schema/schema.json` | IR kanonik, `version: 3`. |
 | `schema/unsupported.json` | Daftar fitur yang belum didukung. |
-| `lt-drizzle-v2/src/generated/schema_*.lt` | Package generated. |
-| `lt-drizzle-v2/src/schema_adapter.lt` | Adapter handwritten `Expr -> Sql`. |
+| `drizzle/src/generated/schema_*.lt` | Package generated. |
+| `drizzle/src/schema_adapter.lt` | Adapter handwritten `Expr -> Sql`. |
 
 Codegen LT menerima `--out` agar v3 bisa menulis ke tree-nya sendiri.
 
@@ -260,7 +260,7 @@ Aturan:
 
 Adapter adalah boundary yang dijaga:
 
-- handwritten di `lt-drizzle-v2/src/schema_adapter.lt`;
+- handwritten di `drizzle/src/schema_adapter.lt`;
 - mengubah `Expr` netral menjadi `Sql` v2;
 - mengubah `ColumnValue` menjadi `Assignment` v2;
 - memetakan binding generated ke `Table`/`Column` v2 bila diperlukan;
@@ -280,15 +280,15 @@ Job `schema` sengaja dibuat ringan:
 
 Job juga terpicu ketika `db/migrations/**` berubah, karena migrasi aplikasi adalah
 source of truth schema yang di-commit. Integrasi schema generated ke database aplikasi
-dijalankan lokal lewat `verify-db.sh` (`lt-drizzle-v2/parity/schema-integration.test.ts`).
+dijalankan lokal lewat `verify-db.sh` (`drizzle/parity/schema-integration.test.ts`).
 
 Build TS/Py/Go, `mypy`, `go vet`, DB roundtrip, dan playground **tidak** dijalankan
 di CI schema karena berat dan bisa dijalankan lokal:
 
 ```sh
 bun run verify:local        # verify + verify-db + playground
-bun run lt-drizzle-v2:verify
-bun run lt-drizzle-v2:db
+bun run drizzle:verify
+bun run drizzle:db
 bun run playground
 ```
 
@@ -337,14 +337,14 @@ Schema yang di-commit memakai database aplikasi dari `db/migrations/postgres`.
 | Fixture SQL + compose | selesai (`schema/fixtures/`) |
 | Fixture DMMF + unit test | selesai (`schema/test/`) |
 | `lt check` generated packages | hijau di test |
-| Adapter `Expr -> Sql` | selesai (`lt-drizzle-v2/src/schema_adapter.lt`), lolos `lt check` dan runtime assertion |
+| Adapter `Expr -> Sql` | selesai (`drizzle/src/schema_adapter.lt`), lolos `lt check` dan runtime assertion |
 | TableMeta + adapter `TableMeta -> v2 Table` | selesai; `from_table(create(), to_table(users_meta))` teruji |
 | Install Prisma 7.10.x | selesai |
 | `db pull` + generate terhadap database aplikasi | selesai; 10 tabel, 1 enum, 3 FK, 0 unsupported, deterministik |
-| Generated `.lt` | selesai di `lt-drizzle-v2/src/generated/` |
+| Generated `.lt` | selesai di `drizzle/src/generated/` |
 | CI job `schema` | selesai (`.github/workflows/schema.yml`); ikut terpicu saat `db/migrations` berubah |
 | Schema playground | selesai (`schema/playground/`, 10 kasus, 10 fitur, IR snapshot + `lt check`) |
-| Integrasi schema → v2 DB | selesai (`lt-drizzle-v2/parity/schema-integration.test.ts`, dijalankan `verify-db.sh`) |
+| Integrasi schema → v2 DB | selesai (`drizzle/parity/schema-integration.test.ts`, dijalankan `verify-db.sh`) |
 | Relation metadata + join helper | selesai (`schema_relations.lt`, `schema_adapter.on`) |
 | Alias relation | selesai (`schema_adapter.on_alias`) |
 | Composite foreign keys | selesai (`CompositeRelationMeta`, `schema_adapter.on_composite`) |
@@ -383,7 +383,7 @@ dan lolos `tsc` serta `mypy --strict`; differential tetap 64/64.
 `to_sql(users.id.eq(1))` menghasilkan `"users"."id" = $1`.
 
 Integrasi ke database aplikasi diuji oleh
-`lt-drizzle-v2/parity/schema-integration.test.ts` (bagian dari `verify-db.sh`): tabel,
+`drizzle/parity/schema-integration.test.ts` (bagian dari `verify-db.sh`): tabel,
 predikat bertipe, enum, nullability, join lewat `on(posts_users)`, serta
 INSERT/UPDATE/DELETE lewat `assign`/`assign_null` dijalankan terhadap tabel
 `users`/`posts` hasil migrasi aplikasi, di Postgres dan MySQL.

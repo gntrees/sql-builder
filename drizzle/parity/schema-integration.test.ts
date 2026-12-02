@@ -6,29 +6,29 @@
 // `schema/schema.json`, and the rendered SQL runs against the tables created by
 // `db/migrations/{postgres,mysql}`.
 //
-// Run through lt-drizzle-v2/verify-db.sh, or manually with DB_TESTS=1 after
+// Run through drizzle/verify-db.sh, or manually with DB_TESTS=1 after
 // applying the application migrations.
 import { SQL } from "bun";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { LList, Some } from "../../generated/lt-drizzle-v2/typescript/_lingua_rt";
-import * as ltdb from "../../generated/lt-drizzle-v2/typescript/src/db";
-import * as ltdel from "../../generated/lt-drizzle-v2/typescript/src/delete";
-import { mysql as mysqlDialect, postgres as postgresDialect } from "../../generated/lt-drizzle-v2/typescript/src/dialect";
-import * as ltexpr from "../../generated/lt-drizzle-v2/typescript/src/expr";
-import { assign as assignBool } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_bool";
-import { assign as assignRole, eq as eqRole, UserRole } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_enum_user_role";
-import { asc, assign as assignInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_int";
-import { assign as assignNullableInt, assignNull as assignNullInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_int";
-import { assign as assignNullableStr, isNull as isNullNullableStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_str";
-import { postsUsers } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_relations";
-import { assign as assignStr, eq as eqStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_str";
-import { alias as aliasPosts, posts } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_table_posts";
-import { alias as aliasUsers, users } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_table_users";
-import * as ltins from "../../generated/lt-drizzle-v2/typescript/src/insert";
-import * as ltsch from "../../generated/lt-drizzle-v2/typescript/src/schema";
-import * as ltsel from "../../generated/lt-drizzle-v2/typescript/src/select";
-import * as ltupd from "../../generated/lt-drizzle-v2/typescript/src/update";
+import { LList, Some } from "../../generated/drizzle/typescript/_lingua_rt";
+import * as ltdb from "../../generated/drizzle/typescript/src/db";
+import * as ltdel from "../../generated/drizzle/typescript/src/delete";
+import { mysql as mysqlDialect, postgres as postgresDialect } from "../../generated/drizzle/typescript/src/dialect";
+import * as ltexpr from "../../generated/drizzle/typescript/src/expr";
+import { assign as assignBool } from "../../generated/drizzle/typescript/src/generated/schema_bool";
+import { assign as assignRole, eq as eqRole, UserRole } from "../../generated/drizzle/typescript/src/generated/schema_enum_user_role";
+import { asc, assign as assignInt } from "../../generated/drizzle/typescript/src/generated/schema_int";
+import { assign as assignNullableInt, assignNull as assignNullInt } from "../../generated/drizzle/typescript/src/generated/schema_nullable_int";
+import { assign as assignNullableStr, isNull as isNullNullableStr } from "../../generated/drizzle/typescript/src/generated/schema_nullable_str";
+import { postsUsers } from "../../generated/drizzle/typescript/src/generated/schema_relations";
+import { assign as assignStr, eq as eqStr } from "../../generated/drizzle/typescript/src/generated/schema_str";
+import { alias as aliasPosts, posts } from "../../generated/drizzle/typescript/src/generated/schema_table_posts";
+import { alias as aliasUsers, users } from "../../generated/drizzle/typescript/src/generated/schema_table_users";
+import * as ltins from "../../generated/drizzle/typescript/src/insert";
+import * as ltsch from "../../generated/drizzle/typescript/src/schema";
+import * as ltsel from "../../generated/drizzle/typescript/src/select";
+import * as ltupd from "../../generated/drizzle/typescript/src/update";
 
 const enabled = process.env.DB_TESTS === "1";
 const describeDb = enabled ? describe : describe.skip;
