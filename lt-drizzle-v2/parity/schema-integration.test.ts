@@ -1,4 +1,4 @@
-// The generated schema package against the application database itself.
+// The generated schema packages against the application database itself.
 //
 // Unlike the differential gate (hand-built tables) and schema/test (string
 // assertions), this test proves that the committed schema IR is usable: table
@@ -11,32 +11,23 @@
 import { SQL } from "bun";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { LList } from "../../generated/lt-drizzle-v2/typescript/_lingua_rt";
-import { None, Some } from "../../generated/lt-drizzle-v2/typescript/_lingua_rt";
-import { mysql as mysqlDialect, postgres as postgresDialect } from "../../generated/lt-drizzle-v2/typescript/src/dialect";
+import { LList, Some } from "../../generated/lt-drizzle-v2/typescript/_lingua_rt";
+import * as ltdb from "../../generated/lt-drizzle-v2/typescript/src/db";
 import * as ltdel from "../../generated/lt-drizzle-v2/typescript/src/delete";
+import { mysql as mysqlDialect, postgres as postgresDialect } from "../../generated/lt-drizzle-v2/typescript/src/dialect";
+import * as ltexpr from "../../generated/lt-drizzle-v2/typescript/src/expr";
+import { assign as assignBool } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_bool";
 import { assign as assignRole, eq as eqRole, UserRole } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_enum_user_role";
 import { asc, assign as assignInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_int";
-import { assign as assignNullableInt, assignNull as assignNullInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_int";
-import { assign as assignNullableStr, isNull as isNullNullableStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_str";
+import { assign as assignNullableInt, assignNull as assignNullInt, isNull as isNullNullableInt } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_int";
+import { assign as assignNullableStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_nullable_str";
 import { postsUsers } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_relations";
 import { assign as assignStr, eq as eqStr } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_str";
-import { assign as assignBool } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_bool";
-import { posts, postsMeta, users, usersMeta } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_tables";
+import { alias as aliasPosts, posts } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_table_posts";
+import { alias as aliasUsers, users } from "../../generated/lt-drizzle-v2/typescript/src/generated/schema_table_users";
 import * as ltins from "../../generated/lt-drizzle-v2/typescript/src/insert";
-import { field, withAlias } from "../../generated/lt-drizzle-v2/typescript/src/schema";
-import { on, onAlias, toAssignment, toSql, toTable } from "../../generated/lt-drizzle-v2/typescript/src/schema_adapter";
-import {
-  build as buildSelect,
-  create,
-  fields,
-  fromTable,
-  innerJoin,
-  orderBy,
-  setDialect as setSelectDialect,
-  where,
-} from "../../generated/lt-drizzle-v2/typescript/src/select";
-import { asc as ascSql } from "../../generated/lt-drizzle-v2/typescript/src/sql";
+import * as ltsch from "../../generated/lt-drizzle-v2/typescript/src/schema";
+import * as ltsel from "../../generated/lt-drizzle-v2/typescript/src/select";
 import * as ltupd from "../../generated/lt-drizzle-v2/typescript/src/update";
 
 const enabled = process.env.DB_TESTS === "1";
@@ -52,9 +43,6 @@ const urls: Record<DialectName, string> = {
     process.env.LT_DRIZZLE_MYSQL_URL ?? "mysql://gntrees:gntrees@127.0.0.1:3307/gntrees_test",
 };
 
-const usersTable = toTable(usersMeta);
-const postsTable = toTable(postsMeta);
-
 function list<T>(items: T[]): LList<T> {
   return new LList<T>(items);
 }
@@ -63,14 +51,18 @@ function dialect(name: DialectName) {
   return name === "postgres" ? postgresDialect() : mysqlDialect();
 }
 
+function dbFor(name: DialectName): ltdb.Db {
+  return ltdb.create(dialect(name));
+}
+
 function native(value: any): unknown {
   switch (value.tag) {
     case "Null":
       return null;
-    case "Boolean":
-    case "Text":
+    case "Bool":
+    case "Str":
       return value.values[0];
-    case "Integer":
+    case "Int":
       return Number(value.values[0]);
     case "Float":
       return value.values[0];
@@ -95,20 +87,32 @@ function execute(sql: SQL, query: Query): Promise<unknown[]> {
     : (sql.unsafe(query.sql) as Promise<unknown[]>);
 }
 
-const selectQuery = (name: DialectName, query: ReturnType<typeof create>) =>
-  unwrap(buildSelect(setSelectDialect(query, dialect(name))));
+const selectQuery = (query: ltsel.Select) => unwrap(ltsel.build(query));
+const insertQuery = (query: ltins.Insert) => unwrap(ltins.build(query));
+const updateQuery = (query: ltupd.Update) => unwrap(ltupd.build(query));
+const deleteQuery = (query: ltdel.Delete) => unwrap(ltdel.build(query));
 
-const insertQuery = (name: DialectName, query: ReturnType<typeof ltins.create>) =>
-  unwrap(ltins.build(ltins.setDialect(query, dialect(name))));
+function base(name: DialectName, table: ltsch.Table): ltsel.Select {
+  return ltsel.from(ltdb.select(dbFor(name)), table);
+}
 
-const updateQuery = (name: DialectName, query: ReturnType<typeof ltupd.create>) =>
-  unwrap(ltupd.build(ltupd.setDialect(query, dialect(name))));
+function selected(table: ltsch.Table, names: string[]): LList<ltexpr.Expr> {
+  return list(names.map((name) => ltsch.field(table, name)));
+}
 
-const deleteQuery = (name: DialectName, query: ReturnType<typeof ltdel.create>) =>
-  unwrap(ltdel.build(ltdel.setDialect(query, dialect(name))));
-
-function userRow(...assignments: ReturnType<typeof toAssignment>[]) {
+function userRow(...assignments: ltsch.Assignment[]): LList<ltsch.Assignment> {
   return list(assignments);
+}
+
+function relationOn(
+  fromTable: ltsch.Table,
+  toTable: ltsch.Table,
+  relation: typeof postsUsers,
+): ltexpr.Expr {
+  return ltexpr.eq(
+    ltsch.col(fromTable, relation.fromColumn),
+    ltsch.col(toTable, relation.toColumn),
+  );
 }
 
 for (const name of dialects) {
@@ -137,21 +141,20 @@ for (const name of dialects) {
       await execute(
         sql,
         insertQuery(
-          name,
-          ltins.values(
-            ltins.create(usersTable),
+          ltins.valuesMany(
+            ltdb.insert(dbFor(name), users.tableInfo),
             list([
               userRow(
-                toAssignment(assignStr(users.name, "alice")),
-                toAssignment(assignBool(users.active, true)),
-                toAssignment(assignNullableInt(users.age, Some(30n))),
-                toAssignment(assignNullableStr(users.email, Some("alice@example.com"))),
-                toAssignment(assignRole(users.role, UserRole.Admin)),
+                assignStr(users.name, "alice"),
+                assignBool(users.active, true),
+                assignNullableInt(users.age, Some(30n)),
+                assignNullableStr(users.email, Some("alice@example.com")),
+                assignRole(users.role, UserRole.Admin),
               ),
               userRow(
-                toAssignment(assignStr(users.name, "bob")),
-                toAssignment(assignBool(users.active, false)),
-                toAssignment(assignNullableInt(users.age, Some(17n))),
+                assignStr(users.name, "bob"),
+                assignBool(users.active, false),
+                assignNullableInt(users.age, Some(17n)),
               ),
             ]),
           ),
@@ -161,17 +164,16 @@ for (const name of dialects) {
       await execute(
         sql,
         insertQuery(
-          name,
-          ltins.values(
-            ltins.create(postsTable),
+          ltins.valuesMany(
+            ltdb.insert(dbFor(name), posts.tableInfo),
             list([
               list([
-                toAssignment(assignInt(posts.userId, 1n)),
-                toAssignment(assignStr(posts.title, "hello")),
+                assignInt(posts.userId, 1n),
+                assignStr(posts.title, "hello"),
               ]),
               list([
-                toAssignment(assignInt(posts.userId, 2n)),
-                toAssignment(assignStr(posts.title, "world")),
+                assignInt(posts.userId, 2n),
+                assignStr(posts.title, "world"),
               ]),
             ]),
           ),
@@ -185,8 +187,8 @@ for (const name of dialects) {
     });
 
     test("table metadata comes from the generated schema", () => {
-      expect(usersTable.name).toBe("users");
-      expect(usersTable.columns.items.map((column: any) => column.name)).toEqual([
+      expect(users.tableInfo.name).toBe("users");
+      expect(users.tableInfo.columns.items.map((column) => column.name)).toEqual([
         "id",
         "name",
         "active",
@@ -194,15 +196,14 @@ for (const name of dialects) {
         "email",
         "role",
       ]);
-      expect(postsTable.name).toBe("posts");
+      expect(posts.tableInfo.name).toBe("posts");
     });
 
     test("typed accessor renders a parameterised predicate", async () => {
       const query = selectQuery(
-        name,
-        where(
-          fields(fromTable(create(), usersTable), list([field(usersTable, "id"), field(usersTable, "name")])),
-          toSql(eqStr(users.name, "alice")),
+        ltsel.where(
+          ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["id", "name"])),
+          eqStr(users.name, "alice"),
         ),
       );
 
@@ -221,10 +222,9 @@ for (const name of dialects) {
 
     test("enum accessor binds the database value", async () => {
       const query = selectQuery(
-        name,
-        where(
-          fields(fromTable(create(), usersTable), list([field(usersTable, "name")])),
-          toSql(eqRole(users.role, UserRole.Admin)),
+        ltsel.where(
+          ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["name"])),
+          eqRole(users.role, UserRole.Admin),
         ),
       );
 
@@ -237,10 +237,9 @@ for (const name of dialects) {
       const rows = (await execute(
         sql,
         selectQuery(
-          name,
-          where(
-            fields(fromTable(create(), usersTable), list([field(usersTable, "name"), field(usersTable, "email"), field(usersTable, "role")])),
-            toSql(eqStr(users.name, "bob")),
+          ltsel.where(
+            ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["name", "email", "role"])),
+            eqStr(users.name, "bob"),
           ),
         ),
       )) as any[];
@@ -252,10 +251,9 @@ for (const name of dialects) {
 
     test("nullable column accessor", async () => {
       const query = selectQuery(
-        name,
-        where(
-          fields(fromTable(create(), usersTable), list([field(usersTable, "name")])),
-          toSql(isNullNullableStr(users.email)),
+        ltsel.where(
+          ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["name"])),
+          isNullNullableInt(users.email),
         ),
       );
 
@@ -265,14 +263,16 @@ for (const name of dialects) {
 
     test("join uses the generated relation binding", async () => {
       const query = selectQuery(
-        name,
-        orderBy(
-          innerJoin(
-            fields(fromTable(create(), usersTable), list([field(usersTable, "name"), field(postsTable, "title")])),
-            postsTable,
-            on(postsUsers),
+        ltsel.orderBy(
+          ltsel.innerJoin(
+            ltsel.fields(
+              base(name, users.tableInfo),
+              list([ltsch.field(users.tableInfo, "name"), ltsch.field(posts.tableInfo, "title")]),
+            ),
+            posts.tableInfo,
+            relationOn(posts.tableInfo, users.tableInfo, postsUsers),
           ),
-          list([toSql(asc(users.id))]),
+          list([asc(users.id)]),
         ),
       );
 
@@ -286,27 +286,29 @@ for (const name of dialects) {
       expect(rows.map((row) => row.title)).toEqual(["hello", "world"]);
     });
 
-    test("join uses on_alias for aliased tables", async () => {
-      const aliasedUsers = withAlias(usersTable.name, "u", usersTable.columns);
-      const aliasedPosts = withAlias(postsTable.name, "p", postsTable.columns);
+    test("join uses relation binding for aliased tables", async () => {
+      const aliasedUsers = aliasUsers(users, "u");
+      const aliasedPosts = aliasPosts(posts, "p");
       const query = selectQuery(
-        name,
-        orderBy(
-          innerJoin(
-            fields(
-              fromTable(create(), aliasedUsers),
-              list([field(aliasedUsers, "name"), field(aliasedPosts, "title")]),
+        ltsel.orderBy(
+          ltsel.innerJoin(
+            ltsel.fields(
+              base(name, aliasedUsers.tableInfo),
+              list([
+                ltsch.field(aliasedUsers.tableInfo, "name"),
+                ltsch.field(aliasedPosts.tableInfo, "title"),
+              ]),
             ),
-            aliasedPosts,
-            onAlias(postsUsers, "p", "u"),
+            aliasedPosts.tableInfo,
+            relationOn(aliasedPosts.tableInfo, aliasedUsers.tableInfo, postsUsers),
           ),
-          list([ascSql(field(aliasedPosts, "title"))]),
+          list([ltexpr.asc(ltsch.field(aliasedPosts.tableInfo, "title"))]),
         ),
       );
 
       if (name === "postgres") {
         expect(query.sql).toBe(
-          'select "name", "title" from "users" "u" inner join "posts" "p" on "p"."user_id" = "u"."id" order by "title" asc',
+          'select "name", "title" from "users" "u" inner join "posts" "p" on "p"."user_id" = "u"."id" order by "p"."title" asc',
         );
       }
 
@@ -318,15 +320,12 @@ for (const name of dialects) {
       await execute(
         sql,
         insertQuery(
-          name,
           ltins.values(
-            ltins.create(usersTable),
-            list([
-              userRow(
-                toAssignment(assignStr(users.name, "carol")),
-                toAssignment(assignBool(users.active, true)),
-              ),
-            ]),
+            ltdb.insert(dbFor(name), users.tableInfo),
+            userRow(
+              assignStr(users.name, "carol"),
+              assignBool(users.active, true),
+            ),
           ),
         ),
       );
@@ -334,10 +333,9 @@ for (const name of dialects) {
       const created = (await execute(
         sql,
         selectQuery(
-          name,
-          where(
-            fields(fromTable(create(), usersTable), list([field(usersTable, "id"), field(usersTable, "role")])),
-            toSql(eqStr(users.name, "carol")),
+          ltsel.where(
+            ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["id", "role"])),
+            eqStr(users.name, "carol"),
           ),
         ),
       )) as any[];
@@ -347,16 +345,15 @@ for (const name of dialects) {
       await execute(
         sql,
         updateQuery(
-          name,
           ltupd.where(
             ltupd.set(
-              ltupd.create(usersTable),
+              ltdb.update(dbFor(name), users.tableInfo),
               list([
-                toAssignment(assignNullableInt(users.age, Some(28n))),
-                toAssignment(assignRole(users.role, UserRole.Admin)),
+                assignNullableInt(users.age, Some(28n)),
+                assignRole(users.role, UserRole.Admin),
               ]),
             ),
-            toSql(eqStr(users.name, "carol")),
+            eqStr(users.name, "carol"),
           ),
         ),
       );
@@ -364,10 +361,9 @@ for (const name of dialects) {
       const updated = (await execute(
         sql,
         selectQuery(
-          name,
-          where(
-            fields(fromTable(create(), usersTable), list([field(usersTable, "age"), field(usersTable, "role")])),
-            toSql(eqStr(users.name, "carol")),
+          ltsel.where(
+            ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["age", "role"])),
+            eqStr(users.name, "carol"),
           ),
         ),
       )) as any[];
@@ -377,18 +373,19 @@ for (const name of dialects) {
       await execute(
         sql,
         deleteQuery(
-          name,
-          ltdel.where(ltdel.create(usersTable), toSql(eqStr(users.name, "carol"))),
+          ltdel.where(
+            ltdb.delete_(dbFor(name), users.tableInfo),
+            eqStr(users.name, "carol"),
+          ),
         ),
       );
 
       const remaining = (await execute(
         sql,
         selectQuery(
-          name,
-          where(
-            fields(fromTable(create(), usersTable), list([field(usersTable, "name")])),
-            toSql(eqStr(users.name, "carol")),
+          ltsel.where(
+            ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["name"])),
+            eqStr(users.name, "carol"),
           ),
         ),
       )) as any[];
@@ -397,10 +394,12 @@ for (const name of dialects) {
 
     test("assign_null writes SQL NULL", async () => {
       const query = updateQuery(
-        name,
         ltupd.where(
-          ltupd.set(ltupd.create(usersTable), list([toAssignment(assignNullInt(users.age))])),
-          toSql(eqStr(users.name, "bob")),
+          ltupd.set(
+            ltdb.update(dbFor(name), users.tableInfo),
+            list([assignNullInt(users.age)]),
+          ),
+          eqStr(users.name, "bob"),
         ),
       );
 
@@ -408,10 +407,9 @@ for (const name of dialects) {
       const rows = (await execute(
         sql,
         selectQuery(
-          name,
-          where(
-            fields(fromTable(create(), usersTable), list([field(usersTable, "age")])),
-            toSql(eqStr(users.name, "bob")),
+          ltsel.where(
+            ltsel.fields(base(name, users.tableInfo), selected(users.tableInfo, ["age"])),
+            eqStr(users.name, "bob"),
           ),
         ),
       )) as any[];

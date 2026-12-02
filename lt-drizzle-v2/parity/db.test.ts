@@ -1,4 +1,4 @@
-// Roundtrip gate for the v2 port: the SQL must also be accepted by a real
+// Roundtrip gate for the v3 port: the SQL must also be accepted by a real
 // server and return the expected rows.
 //
 // Run through lt-drizzle-v2/verify-db.sh (starts Postgres + MySQL via docker).
@@ -6,13 +6,15 @@ import { SQL } from "bun";
 import { afterAll, describe, expect, test } from "bun:test";
 
 import { LList } from "../../generated/lt-drizzle-v2/typescript/_lingua_rt";
+import * as ltdb from "../../generated/lt-drizzle-v2/typescript/src/db";
 import * as ltdel from "../../generated/lt-drizzle-v2/typescript/src/delete";
 import { mysql as mysqlDialect, postgres as postgresDialect } from "../../generated/lt-drizzle-v2/typescript/src/dialect";
+import * as ltexpr from "../../generated/lt-drizzle-v2/typescript/src/expr";
 import * as ltins from "../../generated/lt-drizzle-v2/typescript/src/insert";
+import { int as myInt, varchar as myVarchar } from "../../generated/lt-drizzle-v2/typescript/src/mysql_core";
 import { integer as pgInteger, serial, text } from "../../generated/lt-drizzle-v2/typescript/src/pg_core";
 import * as ltsch from "../../generated/lt-drizzle-v2/typescript/src/schema";
 import * as ltsel from "../../generated/lt-drizzle-v2/typescript/src/select";
-import * as ltsql from "../../generated/lt-drizzle-v2/typescript/src/sql";
 import * as ltupd from "../../generated/lt-drizzle-v2/typescript/src/update";
 import type { Value } from "../../generated/lt-drizzle-v2/typescript/src/value";
 
@@ -32,10 +34,10 @@ function native(value: Value): unknown {
   switch (value.tag) {
     case "Null":
       return null;
-    case "Boolean":
-    case "Text":
+    case "Bool":
+    case "Str":
       return value.values[0];
-    case "Integer":
+    case "Int":
       return Number(value.values[0]);
     case "Float":
       return value.values[0];
@@ -73,29 +75,28 @@ const pgTable = ltsch.plain(
 );
 const myTable = ltsch.plain(
   "lt_drizzle_users",
-  list([pgInteger("id"), pgInteger("name"), pgInteger("age")]),
+  list([myInt("id"), myVarchar("name", 255n), myInt("age")]),
 );
 
-const insertRows = (table: typeof pgTable, dialect: any, rows: [string, number][]) =>
-  ltins.build(
-    ltins.setDialect(
-      ltins.values(
-        ltins.create(table),
-        list(
-          rows.map(([name, age]) =>
-            list([
-              ltsch.assign("name", ltsql.str(name)),
-              ltsch.assign("age", ltsql.int(BigInt(age))),
-            ]),
-          ),
+function insertRows(db: ltdb.Db, table: ltsch.Table, rows: [string, number][]) {
+  return ltins.build(
+    ltins.valuesMany(
+      ltdb.insert(db, table),
+      list(
+        rows.map(([name, age]) =>
+          list([
+            ltsch.assign("name", ltexpr.str(name)),
+            ltsch.assign("age", ltexpr.int(BigInt(age))),
+          ]),
         ),
       ),
-      dialect,
     ),
   );
+}
 
 describeDb("postgres roundtrip", () => {
   const sql = new SQL({ url: PG_URL, max: 1 } as any);
+  const db = ltdb.create(postgresDialect());
 
   afterAll(async () => {
     await sql.close();
@@ -106,17 +107,14 @@ describeDb("postgres roundtrip", () => {
 
     const inserted = unwrap(
       ltins.build(
-        ltins.setDialect(
-          ltins.returningAllColumns(
-            ltins.values(
-              ltins.create(pgTable),
-              list([
-                list([ltsch.assign("name", ltsql.str("ana")), ltsch.assign("age", ltsql.int(30n))]),
-                list([ltsch.assign("name", ltsql.str("budi")), ltsch.assign("age", ltsql.int(17n))]),
-              ]),
-            ),
+        ltins.returningAllColumns(
+          ltins.valuesMany(
+            ltdb.insert(db, pgTable),
+            list([
+              list([ltsch.assign("name", ltexpr.str("ana")), ltsch.assign("age", ltexpr.int(30n))]),
+              list([ltsch.assign("name", ltexpr.str("budi")), ltsch.assign("age", ltexpr.int(17n))]),
+            ]),
           ),
-          postgresDialect(),
         ),
       ),
     );
@@ -128,12 +126,12 @@ describeDb("postgres roundtrip", () => {
         ltsel.orderBy(
           ltsel.where(
             ltsel.fields(
-              ltsel.setDialect(ltsel.fromTable(ltsel.create(), pgTable), postgresDialect()),
+              ltsel.from(ltdb.select(db), pgTable),
               list([ltsch.field(pgTable, "name")]),
             ),
-            ltsql.gte(ltsch.col(pgTable, "age"), ltsql.int(18n)),
+            ltexpr.gte(ltsch.col(pgTable, "age"), ltexpr.int(18n)),
           ),
-          list([ltsql.asc(ltsch.col(pgTable, "name"))]),
+          list([ltexpr.asc(ltsch.col(pgTable, "name"))]),
         ),
       ),
     );
@@ -142,14 +140,11 @@ describeDb("postgres roundtrip", () => {
 
     const updated = unwrap(
       ltupd.build(
-        ltupd.setDialect(
-          ltupd.returningAllColumns(
-            ltupd.where(
-              ltupd.set(ltupd.create(pgTable), list([ltsch.assign("age", ltsql.int(18n))])),
-              ltsql.eq(ltsch.col(pgTable, "name"), ltsql.str("budi")),
-            ),
+        ltupd.returningAllColumns(
+          ltupd.where(
+            ltupd.set(ltdb.update(db, pgTable), list([ltsch.assign("age", ltexpr.int(18n))])),
+            ltexpr.eq(ltsch.col(pgTable, "name"), ltexpr.str("budi")),
           ),
-          postgresDialect(),
         ),
       ),
     );
@@ -158,9 +153,9 @@ describeDb("postgres roundtrip", () => {
 
     const deleted = unwrap(
       ltdel.build(
-        ltdel.setDialect(
-          ltdel.where(ltdel.create(pgTable), ltsql.eq(ltsch.col(pgTable, "name"), ltsql.str("ana"))),
-          postgresDialect(),
+        ltdel.where(
+          ltdb.delete_(db, pgTable),
+          ltexpr.eq(ltsch.col(pgTable, "name"), ltexpr.str("ana")),
         ),
       ),
     );
@@ -174,6 +169,7 @@ describeDb("postgres roundtrip", () => {
 
 describeDb("mysql roundtrip", () => {
   const sql = new SQL({ url: MYSQL_URL, allowPublicKeyRetrieval: true, max: 1 } as any);
+  const db = ltdb.create(mysqlDialect());
 
   afterAll(async () => {
     await sql.close();
@@ -182,17 +178,17 @@ describeDb("mysql roundtrip", () => {
   test("insert, select, delete", async () => {
     await applyDdl(sql, "lt-drizzle-v2/parity/ddl/mysql.sql");
 
-    const inserted = unwrap(insertRows(myTable, mysqlDialect(), [["ana", 30]]));
+    const inserted = unwrap(insertRows(db, myTable, [["ana", 30]]));
     await sql.unsafe(inserted.sql, inserted.params);
 
     const selected = unwrap(
       ltsel.build(
         ltsel.where(
           ltsel.fields(
-            ltsel.setDialect(ltsel.fromTable(ltsel.create(), myTable), mysqlDialect()),
+            ltsel.from(ltdb.select(db), myTable),
             list([ltsch.field(myTable, "name")]),
           ),
-          ltsql.gt(ltsch.col(myTable, "age"), ltsql.int(18n)),
+          ltexpr.gt(ltsch.col(myTable, "age"), ltexpr.int(18n)),
         ),
       ),
     );
@@ -201,9 +197,9 @@ describeDb("mysql roundtrip", () => {
 
     const deleted = unwrap(
       ltdel.build(
-        ltdel.setDialect(
-          ltdel.where(ltdel.create(myTable), ltsql.eq(ltsch.col(myTable, "name"), ltsql.str("ana"))),
-          mysqlDialect(),
+        ltdel.where(
+          ltdb.delete_(db, myTable),
+          ltexpr.eq(ltsch.col(myTable, "name"), ltexpr.str("ana")),
         ),
       ),
     );
