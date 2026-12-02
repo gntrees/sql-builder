@@ -240,11 +240,72 @@ package expr {
       sql_core.raw("."),
     )
     match ref.schema {
-      Some(name) => sql_core.append(
-        sql_core.append(sql_core.identifier(name), sql_core.raw(".")),
-        table_ref,
-      )
+      Some(name) => {
+        if name == "public" {
+          table_ref
+        } else {
+          sql_core.append(
+            sql_core.append(sql_core.identifier(name), sql_core.raw(".")),
+            table_ref,
+          )
+        }
+      }
       None => table_ref
+    }
+  }
+
+  /// Semua label tabel yang dirujuk oleh kolom di dalam expression.
+  export fn column_tables(value: Expr) -> List<Str> {
+    node_tables(value.node)
+  }
+
+  fn merge_tables(left: List<Str>, right: List<Str>) -> List<Str> {
+    left.concat(right)
+  }
+
+  fn list_tables(items: List<Expr>) -> List<Str> {
+    let mut found: List<Str> = []
+    for item in items {
+      found = found.concat(node_tables(item.node))
+    }
+    found
+  }
+
+  fn no_tables() -> List<Str> {
+    let mut found: List<Str> = []
+    found
+  }
+
+  fn node_tables(node: ExprNode) -> List<Str> {
+    match node {
+      ExprNode.Column(ref) => [ref.table]
+      ExprNode.Param(_) => no_tables()
+      ExprNode.Eq(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.Ne(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.IsDistinct(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.IsNotDistinct(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.Gt(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.Gte(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.Lt(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.Lte(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.IsNull(item) => node_tables(item.node)
+      ExprNode.IsNotNull(item) => node_tables(item.node)
+      ExprNode.Like(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.ILike(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.NotLike(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.NotILike(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
+      ExprNode.In(left, items) => merge_tables(node_tables(left.node), list_tables(items))
+      ExprNode.NotIn(left, items) => merge_tables(node_tables(left.node), list_tables(items))
+      ExprNode.Between(value, low, high) => merge_tables(node_tables(value.node), merge_tables(node_tables(low.node), node_tables(high.node)))
+      ExprNode.NotBetween(value, low, high) => merge_tables(node_tables(value.node), merge_tables(node_tables(low.node), node_tables(high.node)))
+      ExprNode.And(items) => list_tables(items)
+      ExprNode.Or(items) => list_tables(items)
+      ExprNode.Not(item) => node_tables(item.node)
+      ExprNode.Aggregate(_, item) => node_tables(item.node)
+      ExprNode.Asc(item) => node_tables(item.node)
+      ExprNode.Desc(item) => node_tables(item.node)
+      ExprNode.Alias(item, _) => node_tables(item.node)
+      ExprNode.Raw(_) => no_tables()
     }
   }
 

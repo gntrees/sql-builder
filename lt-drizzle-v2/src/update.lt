@@ -94,10 +94,25 @@ package update {
     }
   }
 
+
+  fn ordered_assignments(assignments: List<Assignment>, table: Table) -> List<Assignment> {
+    // Drizzle emits SET assignments in table-column order, regardless of the
+    // order the caller passed them in.
+    let mut ordered: List<Assignment> = []
+    for column in table.columns {
+      for item in assignments {
+        if item.column == column.name {
+          ordered = ordered.push(item)
+        }
+      }
+    }
+    ordered
+  }
+
   fn to_sql(s: Update, table: Table) -> Sql {
     let mut q = append(
       append(append(sql_core.raw("update "), from_ref(table)), sql_core.raw(" set ")),
-      sql_core.join(s.assignments.map(fn(item) => schema.to_sql(item)), ", "),
+      sql_core.join(ordered_assignments(s.assignments, table).map(fn(item) => schema.to_sql(item)), ", "),
     )
 
     match s.where_clause {

@@ -982,6 +982,70 @@ describe("set operators and dialect guards", () => {
     ltsel.build(ltsel.union(sqLeft(), ltsel.union(sqNoDialect(), sqNoDialect()))),
   );
 
+  const nUsers = pgTable("users", { id: serial("id"), name: text("name"), age: integer("age") });
+  const ndb = new (PgDatabase as any)(new PgDialect(), {});
+  const nlt = ltdb.create(postgres());
+  const nt = plain("users", list([ltSerial("id"), ltText("name"), pgInteger("age")]));
+
+  check(
+    "update emits assignments in table order",
+    fromDrizzle(
+      ndb.update(nUsers).set({ age: 2, name: "x" }).where(eq(nUsers.id, 1)).toSQL(),
+    ),
+    ltupd.build(
+      ltupd.where(
+        ltupd.set(ltdb.update(nlt, nt), list([ltsch.assign("age", ltexpr.int(2n)), ltsch.assign("name", ltexpr.str("x"))])),
+        ltexpr.eq(ltsch.col(nt, "id"), ltexpr.int(1n)),
+      ),
+    ),
+  );
+
+  check(
+    "conflict target and set keep drizzle order and separators",
+    fromDrizzle(
+      ndb
+        .insert(nUsers)
+        .values({ name: "a", age: 1 })
+        .onConflictDoUpdate({ target: [nUsers.name, nUsers.age], set: { age: 2, name: "b" } })
+        .toSQL(),
+    ),
+    ltins.build(
+      ltins.onConflictDoUpdate(
+        ltins.values(
+          ltdb.insert(nlt, nt),
+          list([ltsch.assign("name", ltexpr.str("a")), ltsch.assign("age", ltexpr.int(1n))]),
+        ),
+        list(["name", "age"]),
+        list([ltsch.assign("age", ltexpr.int(2n)), ltsch.assign("name", ltexpr.str("b"))]),
+      ),
+    ),
+  );
+
+  test("select without a source is rejected", () => {
+    const result = ltsel.build(ltsel.fields(ltdb.select(nlt), list([ltsch.field(nt, "id")])));
+    expect(result.tag).toBe("err");
+    expect((result as any).values[0]?.tag).toBe("MissingTable");
+  });
+
+  test("select column from a table outside the query is rejected", () => {
+    const posts = plain("posts", list([ltSerial("id"), ltText("title")]));
+    const result = ltsel.build(
+      ltsel.fields(ltsel.from(ltdb.select(nlt), nt), list([ltsch.field(posts, "title")])),
+    );
+    expect(result.tag).toBe("err");
+    expect((result as any).values[0]?.tag).toBe("UnknownTable");
+  });
+
+  test("public schema is dropped", () => {
+    const pub = withSchema("users", "public", list([ltSerial("id")]));
+    expect(sqlToQuery(postgres(), ltexpr.toSql(ltsch.col(pub, "id"))).sql).toBe('"users"."id"');
+  });
+
+  test("a single and/or item is not parenthesized", () => {
+    expect(sqlToQuery(postgres(), ltsql.and(list([raw("a = 1")]))).sql).toBe("a = 1");
+    expect(sqlToQuery(postgres(), ltsql.or(list([raw("a = 1")]))).sql).toBe("a = 1");
+  });
+
   check(
     "sqlite set order by has no trailing space",
     fromDrizzle(

@@ -419,10 +419,106 @@ package select {
     )
   }
 
+  fn table_labels(s: Select) -> List<Str> {
+    let mut labels: List<Str> = []
+    match s.table {
+      Some(table) => {
+        labels = labels.push(schema.label(table))
+      }
+      None => {}
+    }
+    for item in s.joins {
+      labels = labels.push(schema.label(item.table))
+    }
+    match s.subquery {
+      Some(_) => {
+        labels = labels.push(s.subquery_alias)
+      }
+      None => {}
+    }
+    labels
+  }
+
+  fn has_label(labels: List<Str>, value: Str) -> Bool {
+    let mut found = false
+    for label in labels {
+      if label == value {
+        found = true
+      }
+    }
+    found
+  }
+
+  fn validate_columns(s: Select) -> Option<BuildError> {
+    let labels = table_labels(s)
+    let mut expressions: List<Expr> = s.select_fields
+    match s.where_clause {
+      Some(value) => {
+        expressions = expressions.push(value)
+      }
+      None => {}
+    }
+    for item in s.group_fields {
+      expressions = expressions.push(item)
+    }
+    match s.having_clause {
+      Some(value) => {
+        expressions = expressions.push(value)
+      }
+      None => {}
+    }
+    for item in s.order_fields {
+      expressions = expressions.push(item)
+    }
+    for item in s.joins {
+      expressions = expressions.push(item.on_expr)
+    }
+    for value in expressions {
+      for table in expr.column_tables(value) {
+        if !has_label(labels, table) {
+          return Some(BuildError.UnknownTable(table))
+        }
+      }
+    }
+    None
+  }
+
+  fn validate(s: Select) -> Option<BuildError> {
+    match s.set_query {
+      Some(query) => {
+        match s.set_left {
+          Some(left) => {
+            match validate(left) {
+              Some(error) => Some(error)
+              None => validate(query)
+            }
+          }
+          None => validate(query)
+        }
+      }
+      None => {
+        match s.table {
+          None => {
+            match s.subquery {
+              None => Some(BuildError.MissingTable)
+              Some(_) => validate_columns(s)
+            }
+          }
+          Some(_) => validate_columns(s)
+        }
+      }
+    }
+  }
+
   export fn build(s: Select) -> Result<Rendered, BuildError> {
     match s.dialect {
       None => Err(BuildError.MissingDialect)
-      Some(d) => Ok(sql_to_query(d, to_sql(s)))
+      Some(d) => {
+        match validate(s) {
+          Some(error) => Err(error)
+          None => Ok(sql_to_query(d, to_sql(s)))
+        }
+      }
     }
   }
 
@@ -590,19 +686,16 @@ package select {
     } else {
       selected.map(fn(item) => expr.to_select_sql(item))
     }
-    query = append(append(query, join(rendered_fields, ", ")), raw(" from "))
+    query = append(query, join(rendered_fields, ", "))
 
     match s.table {
       Some(table) => {
-        query = append(query, from_ref(table))
+        query = append(append(query, raw(" from ")), from_ref(table))
       }
       None => {
         match s.subquery {
           Some(query_select) => {
-            query = append(
-              append(append(append(query, raw("(")), to_sql_with(query_select, dialect)), raw(") ")),
-              identifier(s.subquery_alias),
-            )
+            query = append(append(append(append(query, raw(" from (")), to_sql_with(query_select, dialect)), raw(") ")), identifier(s.subquery_alias))
           }
           None => {}
         }
