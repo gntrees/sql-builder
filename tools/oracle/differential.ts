@@ -3,7 +3,15 @@
 // Expected values always come from drizzle-orm 0.44.4 itself. A fixture is
 // green only when the .lt implementation produces byte-identical `sql` and
 // `params`.
-import { describe, expect, test } from "bun:test";
+const recording = process.env.RECORD_ORACLE === "1";
+const records: { name: string; expected: unknown; actual: unknown }[] = [];
+const { describe, expect, test }: typeof import("bun:test") = recording
+  ? ({
+      describe: (_name: string, fn: () => void) => fn(),
+      expect: () => undefined,
+      test: () => undefined,
+    } as unknown as typeof import("bun:test"))
+  : await import("bun:test");
 import { and, asc, between, count, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, like, ne, not, notBetween, notIlike, notInArray, notLike, or, sql as drizzleSql, sum } from "drizzle-orm";
 import { int as myInt, mysqlTable, MySqlDatabase, MySqlDialect, varchar } from "drizzle-orm/mysql-core";
 import { BaseSQLiteDatabase, integer as sqInt, sqliteTable, SQLiteSyncDialect, text as sqText } from "drizzle-orm/sqlite-core";
@@ -62,6 +70,13 @@ function fromDrizzle(result: { sql: string; params: unknown[] }): Outcome {
 }
 
 function diff(name: string, expected: Outcome, actual: Outcome) {
+  if (recording) {
+    if (JSON.stringify(expected) !== JSON.stringify(actual)) {
+      throw new Error(`recording mismatch: ${name}`);
+    }
+    records.push({ name, expected, actual });
+    return;
+  }
   test(name, () => {
     expect(actual).toEqual(expected);
   });
@@ -1061,3 +1076,10 @@ describe("set operators and dialect guards", () => {
     ),
   );
 });
+
+if (recording) {
+  const out = process.env.RECORD_ORACLE_PATH;
+  if (!out) throw new Error("RECORD_ORACLE_PATH is required");
+  await Bun.write(out, `${JSON.stringify({ version: 1, cases: records }, null, 2)}\n`);
+  console.log(`recorded ${records.length} differential case(s)`);
+}

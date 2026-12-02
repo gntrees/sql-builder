@@ -63,4 +63,4 @@ if command -v go >/dev/null 2>&1; then
 fi
 
 echo "== differential (drizzle vs .lt v3) =="
-bun test drizzle/parity/differential.test.ts
+cargo run --quiet --bin sql-builder -- parity differential
