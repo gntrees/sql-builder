@@ -36,7 +36,7 @@ Snapshot IR disimpan di `cases/**/<id>.expected.json` dan ikut di-commit.
 
 ```sh
 # regenerate snapshot setelah perubahan converter yang disengaja
-bun schema/playground/build.ts --update
+cargo run --quiet --bin sql-builder -- playground schema --update
 ```
 
 `evidence.json` mencatat status IR dan `lt check` per kasus. Gate lokal:
