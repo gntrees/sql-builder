@@ -352,6 +352,74 @@ describe("schema IR -> LT", () => {
         expect(() => emitLt(built.schema)).not.toThrow();
     });
 
+    test("rejects a table accessor that collides with the alias helper", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [],
+                models: [{ name: "Alias", fields: [scalarField("id", { isId: true })] }],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        expect(() => emitLt(schema)).toThrow('table accessor "alias" collides');
+    });
+
+    test("prefers an explicit unique constraint name", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [],
+                models: [
+                    {
+                        name: "User",
+                        fields: [
+                            scalarField("id", { isId: true }),
+                            scalarField("a", { type: "String" }),
+                            scalarField("b", { type: "String" }),
+                        ],
+                        uniqueFields: [["a", "b"]],
+                        uniqueIndexes: [{ name: "custom_users_pair_key", fields: ["a", "b"] }],
+                    },
+                ],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        const users = schema.tables.find((table) => table.name === "user")!;
+
+        expect(users.indexes).toContainEqual({
+            name: "custom_users_pair_key",
+            columns: ["a", "b"],
+            unique: true,
+        });
+        expect(users.indexes).not.toContainEqual({
+            name: "user_a_b_key",
+            columns: ["a", "b"],
+            unique: true,
+        });
+    });
+
+    test("rejects duplicate generated file names", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [
+                    { name: "role", values: [{ name: "USER" }] },
+                    { name: "role_nullable", values: [{ name: "USER" }] },
+                ],
+                models: [
+                    {
+                        name: "User",
+                        fields: [
+                            scalarField("id", { isId: true }),
+                            enumField("role", "Role", { isRequired: false }),
+                        ],
+                    },
+                ],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        expect(() => emitLt(schema)).toThrow(
+            'generated file "schema_enum_role_nullable.lt" is emitted twice',
+        );
+    });
+
     test("disambiguates foreign keys that point in opposite directions", () => {
         const document: DmmfDocument = {
             datamodel: {
