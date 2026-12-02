@@ -7,15 +7,17 @@
 //     output   = "./schema"
 //   }
 //
-// The generator deliberately does not emit LT itself. It writes the stable IR;
-// schema/codegen.ts owns the LT output.
+// Prisma requires a Node entrypoint, so this file stays a thin boundary: it
+// hands the DMMF to the Rust CLI, which owns the IR and the LT output.
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { buildSchemaIR } from "./dmmf.ts";
-
+const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const require = createRequire(import.meta.url);
 let prismaVersion = "unknown";
 try {
@@ -50,24 +52,48 @@ generatorHandler({
         version: "0.1.0",
     }),
 
-    onGenerate: async (options) => {
+    onGenerate: (options) => {
         const ignoreTables = String(options.generator?.config?.ignoreTables ?? "")
             .split(",")
             .map((item) => item.trim())
             .filter((item) => item.length > 0);
-        const { schema, unsupported } = buildSchemaIR(options.dmmf, {
-            prismaVersion: prismaVersion !== "unknown" ? prismaVersion : String(options.version ?? "unknown"),
-            ignoreTables,
-        });
+        const directory = mkdtempSync(join(tmpdir(), "prisma-lt-"));
+        try {
+            const dmmfPath = join(directory, "dmmf.json");
+            writeFileSync(dmmfPath, JSON.stringify(options.dmmf));
 
-        const out = outputPath(options);
-        mkdirSync(out, { recursive: true });
-        writeFileSync(join(out, "schema.json"), `${JSON.stringify(schema, null, 2)}\n`);
-        writeFileSync(join(out, "unsupported.json"), `${JSON.stringify(unsupported, null, 2)}\n`);
+            const version =
+                prismaVersion !== "unknown"
+                    ? prismaVersion
+                    : String(options.version ?? "unknown");
+            const args = [
+                "run",
+                "--quiet",
+                "--bin",
+                "sql-builder",
+                "--",
+                "schema",
+                "from-dmmf",
+                "--dmmf",
+                dmmfPath,
+                "--out",
+                outputPath(options),
+                "--prisma-version",
+                version,
+            ];
+            if (ignoreTables.length > 0) {
+                args.push("--ignore-tables", ignoreTables.join(","));
+            }
 
-        process.stderr.write(
-            `prisma-lt: wrote ${schema.tables.length} table(s), ` +
-                `${schema.enums.length} enum(s), ${unsupported.entries.length} unsupported entr(ies)\n`,
-        );
+            const result = spawnSync("cargo", args, {
+                cwd: repoRoot,
+                stdio: ["ignore", "inherit", "inherit"],
+            });
+            if (result.status !== 0) {
+                throw new Error(`prisma-lt: sql-builder schema from-dmmf failed (${result.status})`);
+            }
+        } finally {
+            rmSync(directory, { recursive: true, force: true });
+        }
     },
 });

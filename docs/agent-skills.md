@@ -21,7 +21,7 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 
 | Change | Run |
 |---|---|
-| Schema pipeline (`schema/**`) | `bun test schema/test` and `bun run schema:check` |
+| Schema pipeline (`crates/schema/**`, `schema/schema.json`) | `cargo test -p sql-builder-schema` and `bun run schema:check` |
 | Drizzle port (`drizzle/**`) | `bun run drizzle:verify` |
 | Database roundtrip | `bun run drizzle:db` (needs Docker) |
 | Playground / evidence | `bun run playground`, `bun run schema:playground` |

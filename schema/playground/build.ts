@@ -10,8 +10,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
-import { buildSchemaIR, type DmmfDocument } from "../dmmf.ts";
-import { emitLt } from "../emit-lt.ts";
+import type { SchemaIR, UnsupportedIR } from "../types.ts";
 import { renderPage, type CaseRun, type Feature } from "./render.ts";
 
 const playground = import.meta.dir;
@@ -75,6 +74,21 @@ mkdirSync(stagingRoot, { recursive: true });
 for (const dependency of ["expr.lt", "schema.lt", "sql_core.lt"]) {
     copyFileSync(join(repoRoot, "drizzle/src", dependency), join(stagingRoot, dependency));
 }
+
+function runCli(args: string[]): void {
+    const result = Bun.spawnSync({
+        cmd: ["cargo", "run", "--quiet", "--bin", "sql-builder", "--", ...args],
+        cwd: repoRoot,
+        stdout: "pipe",
+        stderr: "pipe",
+    });
+    if (result.exitCode !== 0) {
+        throw new Error(
+            `sql-builder ${args.join(" ")} failed:\n${new TextDecoder().decode(result.stderr)}`,
+        );
+    }
+}
+
 const results: CaseRun[] = [];
 
 for (const file of caseFiles) {
@@ -86,14 +100,33 @@ for (const file of caseFiles) {
     }
 
     const dmmfSource = readFileSync(file, "utf8");
-    const dmmf = JSON.parse(dmmfSource) as DmmfDocument;
-    const { schema, unsupported } = buildSchemaIR(dmmf, { prismaVersion: "7.10.1" });
-    const files = emitLt(schema);
-
     const staging = join(stagingRoot, id);
+    const irDir = join(stagingRoot, "ir", id);
     rmSync(staging, { recursive: true, force: true });
+    rmSync(irDir, { recursive: true, force: true });
+    mkdirSync(irDir, { recursive: true });
     mkdirSync(staging, { recursive: true });
-    for (const generated of files) writeFileSync(join(staging, generated.name), generated.content);
+
+    runCli(["schema", "from-dmmf", "--dmmf", file, "--out", irDir, "--prisma-version", "7.10.1"]);
+    const schema = JSON.parse(readFileSync(join(irDir, "schema.json"), "utf8")) as SchemaIR;
+    const unsupported = JSON.parse(
+        readFileSync(join(irDir, "unsupported.json"), "utf8"),
+    ) as UnsupportedIR;
+    runCli([
+        "schema",
+        "generate",
+        "--schema",
+        join(irDir, "schema.json"),
+        "--unsupported",
+        join(irDir, "unsupported.json"),
+        "--out",
+        staging,
+        "--allow-unsupported",
+    ]);
+    const files = readdirSync(staging)
+        .filter((name) => name.endsWith(".lt"))
+        .sort()
+        .map((name) => ({ name, content: readFileSync(join(staging, name), "utf8") }));
 
     let lt: CaseRun["lt"];
     if (!ltBin) {
