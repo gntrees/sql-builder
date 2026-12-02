@@ -35,6 +35,7 @@ Bukan tujuan: driver/IO, relational query, type-level inference.
 | V5 | Satu AST: `expr.Expr`. `Sql` hanya representasi chunk untuk renderer dan tag. |
 | V6 | AST dibungkus `struct Expr { node: ExprNode }`; setiap kolom bertipe `embed as_expr: Expr`, sehingga `.fields([users.id, users.name])` dan `.returning([users.id])` menerima kolom langsung. |
 | V7 | Tabel generated memakai `embed table_info: Table`; widening membuat `from(users)`, `insert(users)`, `update(users)`, `delete(users)` sah. Metadata tetap di `users.table_info.*`. |
+| V7b | Satu paket per tabel (`schema_table_users.lt`) supaya tiap tabel punya `alias(t, name)` sendiri; LT menolak dua `alias` dalam satu paket. `schema_all.lt` mengimpor semuanya untuk entry build. |
 | V8 | Operator ditulis sebagai method kolom: `users.id.eq(1)`, `users.name.ilike("%a%")`, `users.age.is_null()`, `posts.user_id.eq_col(users.id)`. Fungsi bebas `expr.eq/and/or/not` hanya untuk operand `Expr` mentah. |
 | V9 | Select subset: `db.select().fields([users.id, users.name])`; select semua: `db.select().from(users)`. |
 | V10 | DML: `.values([users.name.assign("Dan")])`, `.values_many([[...]])`, `.set([...])`, `.returning([users.id])`, `.returning_all_columns()`, `.on_conflict_*()`, `.on_duplicate_key_update(...)`. |
@@ -68,6 +69,9 @@ let q = d.select()
 let q2 = d.select().fields([users.id, users.name]).from(users)
 
 // join
+let u = users.alias("u")
+let q4 = d.select().fields([u.id]).from(u).where(u.id.eq(1))
+
 let q3 = d.select()
   .fields([users.id, posts.title])
   .from(users)
@@ -101,6 +105,10 @@ lt-drizzle-v2/src/
   db.lt          # Db{ dialect } + select/insert/update/delete
   index.lt       # entry build
   generated/     # hasil schema codegen (jangan diedit)
+    schema_table_<tabel>.lt   # struct + binding + alias() per tabel
+    schema_all.lt             # import semua paket tabel untuk entry build
+    schema_tables.lt          # hanya TableMeta + all_table_meta
+    schema_relations.lt       # metadata relasi
 ```
 
 Codegen (`schema/emit-lt.ts`) sekarang:
@@ -110,7 +118,8 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 - menghasilkan tabel `{ embed table_info: Table, <kolom...> }` + binding `Table(...)`;
 - menghasilkan `eq_col`/`ne_col` untuk join;
 - memakai `Value.*` dari prelude;
-- memilih nama field embed yang tidak bertabrakan dengan nama kolom (`table_info`, `table_info_`, ...).
+- memilih nama field embed yang tidak bertabrakan dengan nama kolom (`table_info`, `table_info_`, ...);
+- memecah tabel menjadi satu paket per tabel dan menghasilkan `alias(t, name)` yang meng-clone `table_info` + setiap kolom ke nama alias baru.
 
 `schema_expr.lt` dan `schema_adapter.lt` dihapus.
 
@@ -135,7 +144,7 @@ Codegen (`schema/emit-lt.ts`) sekarang:
 |---|---|---|
 | Core (`core`/`sql_core`/`sql_tag`/`expr`/`schema`) | selesai | `lt check src/index.lt` |
 | Codegen baru (`embed`, `Expr`, `eq_col`) | selesai | `bun run schema:generate` |
-| Fluent select + DML | selesai | `lt-drizzle-v2/src/api_test.lt` (4 test) |
+| Fluent select + DML + alias | selesai | `lt-drizzle-v2/src/api_test.lt` (5 test) |
 | Emit 3 target | selesai | `bash lt-drizzle-v2/build.sh` |
 | `tsc` + `mypy --strict` | selesai | bersih pada paket generated |
 | Migrasi playground + differential | **belum** | kasus lama masih memakai API v2 |

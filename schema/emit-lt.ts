@@ -503,64 +503,121 @@ function tableColumnValue(table: TableIR, column: ColumnIR): string {
     return `Column(name: ${ltString(column.dbName)}, sql_type: ${ltString(column.nativeType)}, not_null: ${!column.nullable}, primary: ${primary}, unique: ${column.unique}, has_default: ${column.default !== undefined}, default_sql: ${ltString(defaultSql(column.default))})`;
 }
 
-function tablesPackage(schema: SchemaIR): EmittedFile | undefined {
-    if (schema.tables.length === 0) return undefined;
+function tablePackageName(table: TableIR): string {
+    return `schema_table_${toSnakeCase(table.name)}`;
+}
+
+function tablePackage(schema: SchemaIR, table: TableIR): EmittedFile {
+    const typeName = tableTypeName(table.name);
+    const packageName = tablePackageName(table);
+    const embeds = embedFieldName(table);
 
     const imports = new Map<string, Set<string>>();
-    for (const table of schema.tables) {
-        for (const column of table.columns) {
-            const pkg = packageFor(column);
-            const types = imports.get(pkg) ?? new Set<string>();
-            types.add(columnTypeFor(column));
-            imports.set(pkg, types);
-        }
+    for (const column of table.columns) {
+        const pkg = packageFor(column);
+        const types = imports.get(pkg) ?? new Set<string>();
+        types.add(columnTypeFor(column));
+        imports.set(pkg, types);
     }
-
+    const usesExpr = table.columns.some((column) => column.type !== "Unsupported");
     const importLines = [
         ...imports.entries()
             .map(([pkg, types]) => `import ${pkg} { ${[...types].sort().join(", ")} } "./${pkg}.lt"`),
-        `import schema_meta { ColumnMeta, IndexMeta, TableMeta } "./schema_meta.lt"`,
         `import schema { Column, Table } "../schema.lt"`,
-        `import expr { ColumnRef } "../expr.lt"`,
+        ...(usesExpr ? [`import expr { ColumnRef } "../expr.lt"`] : []),
     ]
         .sort()
         .join("\n");
 
+    const lines: string[] = [];
+    const push = (line = "") => lines.push(line);
+
+    push(`export struct ${typeName} {`);
+    push(`  embed ${embeds}: Table`);
+    for (const column of table.columns) {
+        push(`  ${column.name}: ${columnTypeFor(column)}`);
+    }
+    push("}");
+    push();
+
+    push(`export let ${table.name}: ${typeName} = ${typeName}(`);
+    push(`  ${embeds}: Table(`);
+    push(`    name: ${ltString(table.dbName)},`);
+    const schemaValue = table.schema === "public" ? "None" : `Some(${ltString(table.schema)})`;
+    push(`    schema: ${schemaValue},`);
+    push("    alias: None,");
+    push("    columns: [");
+    for (const column of table.columns) {
+        push(`      ${tableColumnValue(table, column)},`);
+    }
+    push("    ],");
+    push("  ),");
+    for (const column of table.columns) {
+        push(`  ${column.name}: ${columnValue(column, table.dbName)},`);
+    }
+    push(")");
+    push();
+
+    push(`export fn alias(t: ${typeName}, name: Str) -> ${typeName} {`);
+    push(`  ${typeName}(`);
+    push(`    ${embeds}: Table(`);
+    push("      name: t." + embeds + ".name,");
+    push("      schema: t." + embeds + ".schema,");
+    push("      alias: Some(name),");
+    push("      columns: t." + embeds + ".columns,");
+    push("    ),");
+    for (const column of table.columns) {
+        const field = column.name;
+        if (column.type === "Unsupported") {
+            push(`    ${field}: UnsupportedColumn(table: name, column: t.${field}.column, sql_type: t.${field}.sql_type, nullable: t.${field}.nullable),`);
+        } else {
+            push(`    ${field}: ${columnTypeFor(column)}(`);
+            push(`      as_expr: expr.column(ColumnRef(table: name, column: t.${field}.column, sql_type: ${ltString(column.nativeType)}, nullable: t.${field}.nullable)),`);
+            push(`      table: name,`);
+            push(`      column: t.${field}.column,`);
+            push(`      nullable: t.${field}.nullable,`);
+            push("    ),");
+        }
+    }
+    push("  )");
+    push("}");
+    push("");
+
+    const content = `${header("schema/schema.json")}${importLines}
+
+package ${packageName} {
+${lines.map((line) => (line.length > 0 ? `  ${line}` : "")).join("\n")}}
+`;
+    return { name: `${packageName}.lt`, content };
+}
+
+function tablePackages(schema: SchemaIR): EmittedFile[] {
+    return schema.tables.map((table) => tablePackage(schema, table));
+}
+
+function schemaAllPackage(schema: SchemaIR): EmittedFile | undefined {
+    if (schema.tables.length === 0) return undefined;
+    const importLines = [
+        ...schema.tables.map((table) => `import ${tablePackageName(table)} "./${tablePackageName(table)}.lt"`),
+        `import schema_tables "./schema_tables.lt"`,
+    ]
+        .sort()
+        .join("\n");
+    const content = `${header("schema/schema.json")}${importLines}
+
+package schema_all {
+  export struct Root {}
+}
+`;
+    return { name: "schema_all.lt", content };
+}
+
+function tablesPackage(schema: SchemaIR): EmittedFile | undefined {
+    if (schema.tables.length === 0) return undefined;
+
+    const importLines = `import schema_meta { ColumnMeta, IndexMeta, TableMeta } "./schema_meta.lt"`;
+
     const body: string[] = [];
-    for (const table of schema.tables) {
-        const typeName = tableTypeName(table.name);
-        body.push(`export struct ${typeName} {`);
-        body.push(`  embed ${embedFieldName(table)}: Table`);
-        for (const column of table.columns) {
-            body.push(`  ${column.name}: ${columnTypeFor(column)}`);
-        }
-        body.push("}");
-        body.push("");
-    }
-
-    for (const table of schema.tables) {
-        const typeName = tableTypeName(table.name);
-        const fields = table.columns.map((column) => {
-            const value = columnValue(column, table.dbName);
-            return `  ${column.name}: ${value},`;
-        });
-        body.push(`export let ${table.name}: ${typeName} = ${typeName}(`);
-        body.push(`  ${embedFieldName(table)}: Table(`);
-        body.push(`    name: ${ltString(table.dbName)},`);
-        const schemaValue = table.schema === "public" ? "None" : `Some(${ltString(table.schema)})`;
-        body.push(`    schema: ${schemaValue},`);
-        body.push("    alias: None,");
-        body.push("    columns: [");
-        for (const column of table.columns) {
-            body.push(`      ${tableColumnValue(table, column)},`);
-        }
-        body.push("    ],");
-        body.push("  ),");
-        body.push(...fields);
-        body.push(")");
-        body.push("");
-    }
-
     for (const table of schema.tables) {
         body.push(`export let ${table.name}_meta: TableMeta = TableMeta(`);
         body.push(`  name: ${ltString(table.name)},`);
@@ -809,8 +866,11 @@ export function emitLt(schema: SchemaIR): EmittedFile[] {
         if (nullableEnums.has(item.name)) files.push(enumPackage(item, true));
     }
 
+    files.push(...tablePackages(schema));
     const tables = tablesPackage(schema);
     if (tables) files.push(tables);
+    const all = schemaAllPackage(schema);
+    if (all) files.push(all);
 
     const relations = relationsPackage(schema);
     if (relations) files.push(relations);

@@ -25,6 +25,7 @@ afterAll(() => rmSync(temp, { recursive: true, force: true }));
 describe("schema IR -> LT", () => {
     test("emits the expr, scalar, enum, unsupported, and table packages", () => {
         expect([...byName.keys()].sort()).toEqual([
+            "schema_all.lt",
             "schema_bool.lt",
             "schema_decimal.lt",
             "schema_enum_role.lt",
@@ -35,6 +36,9 @@ describe("schema IR -> LT", () => {
             "schema_nullable_uuid.lt",
             "schema_relations.lt",
             "schema_str.lt",
+            "schema_table_audit.lt",
+            "schema_table_organizations.lt",
+            "schema_table_users.lt",
             "schema_tables.lt",
             "schema_temporal.lt",
             "schema_unsupported.lt",
@@ -43,19 +47,24 @@ describe("schema IR -> LT", () => {
     });
 
     test("keeps SQL names separate from accessor names", () => {
-        const tables = byName.get("schema_tables.lt")!;
-        expect(tables).toContain("display_name: NullableStrColumn");
-        expect(tables).toContain('column: "displayName"');
-        expect(tables).toContain('column: "createdAt"');
-        expect(tables).toContain('column: "orgId"');
-        expect(tables).toContain("metadata: UnsupportedColumn");
-        expect(tables).toContain('sql_type: "JsonB"');
-        expect(tables).toContain("export let users_meta: TableMeta");
-        expect(tables).toContain('primary_key: ["id"]');
-        expect(tables).toContain('default_sql: "autoincrement"');
-        expect(tables).toContain("export let all_table_meta: List<TableMeta>");
-        expect(tables).toContain("export let audit_meta: TableMeta");
-        expect(tables).toContain('schema: Some("auth")');
+        const users = byName.get("schema_table_users.lt")!;
+        expect(users).toContain("embed table_info: Table");
+        expect(users).toContain("display_name: NullableStrColumn");
+        expect(users).toContain('column: "displayName"');
+        expect(users).toContain('column: "createdAt"');
+        expect(users).toContain('column: "orgId"');
+        expect(users).toContain("metadata: UnsupportedColumn");
+        expect(users).toContain('sql_type: "JsonB"');
+
+        const audit = byName.get("schema_table_audit.lt")!;
+        expect(audit).toContain('schema: Some("auth")');
+
+        const meta = byName.get("schema_tables.lt")!;
+        expect(meta).toContain("export let users_meta: TableMeta");
+        expect(meta).toContain('primary_key: ["id"]');
+        expect(meta).toContain('default_sql: "autoincrement"');
+        expect(meta).toContain("export let all_table_meta: List<TableMeta>");
+        expect(meta).toContain("export let audit_meta: TableMeta");
     });
 
     test("emits typed operators and enum value mapping", () => {
@@ -160,6 +169,8 @@ describe("schema IR -> LT", () => {
             "export fn assign_null(c: IntColumn) -> Assignment",
         );
         expect(byName.get("schema_unsupported.lt")).not.toContain("assign");
+        expect(byName.get("schema_table_users.lt")).toContain("export fn alias(t: UsersTable, name: Str) -> UsersTable");
+        expect(byName.get("schema_table_users.lt")).toContain("alias: Some(name)");
     });
 });
 
@@ -186,7 +197,7 @@ describe("generated LT compiles", () => {
             join(temp, "use.lt"),
             `import schema_enum_role { Role } "./generated/schema_enum_role.lt"
 import schema_relations { users_organizations } "./generated/schema_relations.lt"
-import schema_tables { users } "./generated/schema_tables.lt"
+import schema_table_users { users } "./generated/schema_table_users.lt"
 import expr { Expr } "./expr.lt"
 
 package use {

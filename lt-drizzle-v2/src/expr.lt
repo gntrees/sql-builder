@@ -53,6 +53,26 @@ package expr {
     Expr(node: ExprNode.Param(value))
   }
 
+  export fn int(value: Int) -> Expr {
+    param(Value.Int(value))
+  }
+
+  export fn float(value: Float) -> Expr {
+    param(Value.Float(value))
+  }
+
+  export fn str(value: Str) -> Expr {
+    param(Value.Str(value))
+  }
+
+  export fn bool(value: Bool) -> Expr {
+    param(Value.Bool(value))
+  }
+
+  export fn null_value() -> Expr {
+    param(Value.Null)
+  }
+
   export fn raw(text: Str) -> Expr {
     Expr(node: ExprNode.Raw(sql_core.raw(text)))
   }
@@ -71,6 +91,18 @@ package expr {
 
   export fn negate(value: Expr) -> Expr {
     Expr(node: ExprNode.Not(value))
+  }
+
+  export fn and(items: List<Expr>) -> Expr {
+    all_of(items)
+  }
+
+  export fn or(items: List<Expr>) -> Expr {
+    any_of(items)
+  }
+
+  export fn not(value: Expr) -> Expr {
+    negate(value)
   }
 
   // ---- operator (receiver) ----

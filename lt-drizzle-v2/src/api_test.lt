@@ -1,4 +1,4 @@
-import schema_tables { users } "./generated/schema_tables.lt"
+import schema_table_users { users } "./generated/schema_table_users.lt"
 import dialect { postgres } "./dialect.lt"
 import db { create } "./db.lt"
 import select { build } "./select.lt"
@@ -69,6 +69,23 @@ package api_test {
     match delete.build(removed) {
       Ok(rendered) => {
         expect.eq(rendered.sql, `delete from "users" where "users"."id" = $1 returning "id"`)
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "table alias requalifies typed columns" {
+    let d = create(postgres())
+    let u = users.alias("u")
+    let q = d.select().fields([u.id, u.name]).from(u).where(u.id.eq(1))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id", "name" from "users" "u" where "u"."id" = $1`,
+        )
       }
       Err(error) => {
         expect.true(false)

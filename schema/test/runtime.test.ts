@@ -62,7 +62,8 @@ import schema { Assignment } "./schema.lt"
 import relations { on, on_alias } "./relations.lt"
 import schema_enum_role { Role } "./generated/schema_enum_role.lt"
 import schema_relations { users_organizations } "./generated/schema_relations.lt"
-import schema_tables { all_table_meta, users } "./generated/schema_tables.lt"
+import schema_tables { all_table_meta } "./generated/schema_tables.lt"
+import schema_table_users { users } "./generated/schema_table_users.lt"
 import select { Select } "./select.lt"
 
 package use {
