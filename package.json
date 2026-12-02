@@ -9,7 +9,7 @@
     "db:down": "docker compose -f docker-compose.test.yml down -v",
     "db:migrate": "docker compose -f docker-compose.test.yml run --rm migrate-postgres && docker compose -f docker-compose.test.yml run --rm migrate-mysql",
     "db:reset": "docker compose -f docker-compose.test.yml down -v && bun run db:up && bun run db:migrate",
-    "drizzle:build": "bash drizzle/build.sh",
+    "drizzle:build": "cargo run --quiet --bin sql-builder -- build",
     "drizzle:verify": "bash drizzle/verify.sh",
     "drizzle:db": "bash drizzle/verify-db.sh",
     "playground": "bash drizzle/playground.sh",
