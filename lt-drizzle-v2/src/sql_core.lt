@@ -165,6 +165,8 @@ package sql_core {
   export fn and(items: List<Sql>) -> Sql {
     if items.len() == 0 {
       empty()
+    } else if items.len() == 1 {
+      items.get(0).unwrap()
     } else {
       append(append(raw("("), join(items, " and ")), raw(")"))
     }
@@ -173,6 +175,8 @@ package sql_core {
   export fn or(items: List<Sql>) -> Sql {
     if items.len() == 0 {
       empty()
+    } else if items.len() == 1 {
+      items.get(0).unwrap()
     } else {
       append(append(raw("("), join(items, " or ")), raw(")"))
     }

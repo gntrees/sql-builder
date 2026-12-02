@@ -11,5 +11,6 @@ package core {
     MissingTable
     Unsupported(Str, Str)
     UnknownColumn(Str, Str)
+    UnknownTable(Str)
   }
 }

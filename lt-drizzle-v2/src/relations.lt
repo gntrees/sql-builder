@@ -8,7 +8,7 @@ package relations {
       identifier(table),
       append(raw("."), identifier(column)),
     )
-    if schema == "public" {
+    if schema == "public" || schema == "" {
       column_ref
     } else {
       append(append(identifier(schema), raw(".")), column_ref)

@@ -182,7 +182,13 @@ package schema {
       Some(value) => identifier(value)
       None => {
         match t.schema {
-          Some(value) => append(append(identifier(value), raw(".")), identifier(t.name))
+          Some(value) => {
+            if value == "public" {
+              identifier(t.name)
+            } else {
+              append(append(identifier(value), raw(".")), identifier(t.name))
+            }
+          }
           None => identifier(t.name)
         }
       }
@@ -197,7 +203,13 @@ package schema {
     match t.alias {
       Some(value) => {
         let base = match t.schema {
-          Some(name) => append(append(identifier(name), raw(".")), identifier(t.name))
+          Some(name) => {
+            if name == "public" {
+              identifier(t.name)
+            } else {
+              append(append(identifier(name), raw(".")), identifier(t.name))
+            }
+          }
           None => identifier(t.name)
         }
         append(append(base, raw(" ")), identifier(value))
