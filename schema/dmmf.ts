@@ -315,6 +315,17 @@ export function buildSchemaIR(dmmf: DmmfDocument, options: BuildSchemaOptions): 
             };
 
             if (field.kind === "enum") {
+                if (field.isList) {
+                    columns.push({ ...base, type: "Unsupported", nativeType: nativeName(field) });
+                    unsupported.push({
+                        kind: "column-type",
+                        table: tableName,
+                        column: columnName,
+                        type: nativeName(field),
+                        reason: "array/list columns are not supported",
+                    });
+                    continue;
+                }
                 const enumIR = enumByNameForLookup.get(toPascalCase(field.type));
                 if (!enumIR) {
                     columns.push({
