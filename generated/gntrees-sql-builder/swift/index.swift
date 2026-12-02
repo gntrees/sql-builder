@@ -816,6 +816,7 @@ final class SqlBuilder: Structure {
         var hasOrder: Any? = Lt.boolean(false)
         var tmp: Any? = Lt.string("")
         var tmp2: Any? = Lt.string("")
+        var litText: Any? = Lt.string("")
         var tmpRef: Any? = Lt.string("")
         var subAlias: Any? = Lt.string("")
         var withFirst: Any? = Lt.boolean(true)
@@ -854,7 +855,11 @@ final class SqlBuilder: Structure {
           let arg: Any? = __a[0]
           var outLiteral: Any? = Lt.string("")
           if Lt.truthy(Lt.has(arg, Lt.string("string"))) {
-            outLiteral = Lt.strConcat(Lt.string("'"), Lt.strConcat(Lt.replace(__fns["asString"]!([arg]), Lt.string("'"), Lt.string("''")), Lt.string("'")))
+            litText = __fns["asString"]!([arg])
+            if Lt.valueEquals(quote, Lt.string("`")) {
+              litText = Lt.replace(litText, Lt.string("\\"), Lt.string("\\\\"))
+            }
+            outLiteral = Lt.strConcat(Lt.string("'"), Lt.strConcat(Lt.replace(litText, Lt.string("'"), Lt.string("''")), Lt.string("'")))
           }
           else if Lt.truthy(Lt.has(arg, Lt.string("number"))) {
             outLiteral = Lt.toString(Lt.get(Lt.get(arg, Lt.string("number")), Lt.string("value")))
@@ -967,16 +972,7 @@ final class SqlBuilder: Structure {
                 wsql = Lt.bufAppend(wsql, __fns["identStr"]!([tmpRef]))
               }
               else {
-                params = Lt.listPush(params, rawVal)
-                if Lt.valueEquals(dialect, Lt.string("postgres")) {
-                  tmp = Lt.strConcat(Lt.string("$"), Lt.toString(Lt.listLen(params)))
-                }
-                else {
-                  tmp = Lt.string("?")
-                }
-                sql = Lt.bufAppend(sql, tmp)
-                tmp2 = __fns["literalOf"]!([rawVal])
-                wsql = Lt.bufAppend(wsql, tmp2)
+                fatalError(Lt.asString(Lt.string("sql-builder parse: a raw template expression must be a column or table reference")))
               }
             }
             else {
@@ -2020,6 +2016,7 @@ final class SqlBuilder: Structure {
                     }
                   }
                   else if Lt.valueEquals(nameNorm, Lt.string("raw")) {
+                    __fns["flushOrder"]!([])
                     __fns["emitRaw"]!([node])
                   }
                   else if Lt.valueEquals(nameNorm, Lt.string("as")) {
@@ -3286,7 +3283,7 @@ final class SqlBuilder: Structure {
                   __fns["emitRaw"]!([node])
                 }
                 else {
-                  fatalError(Lt.asString(Lt.string("sql-builder parse: unsupported predicate")))
+                  fatalError(Lt.asString(Lt.strConcat(Lt.string("sql-builder parse: unsupported predicate "), pn)))
                 }
               }
             }

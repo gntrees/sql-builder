@@ -3128,6 +3128,7 @@ ArgumentValue orderW = v("");
 ArgumentValue hasOrder = v(false);
 ArgumentValue tmp = v("");
 ArgumentValue tmp2 = v("");
+ArgumentValue litText = v("");
 ArgumentValue tmpRef = v("");
 ArgumentValue subAlias = v("");
 ArgumentValue withFirst = v(true);
@@ -3155,7 +3156,11 @@ ArgumentValue identStr(ArgumentValue name) {
 ArgumentValue literalOf(ArgumentValue arg) {
   ArgumentValue outLiteral = v("");
   if (({ ArgumentValue __lt_t = (lt_has(arg, v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-    outLiteral = lt_str_concat(v("'"), lt_str_concat(lt_replace(asString(arg), v("'"), v("''")), v("'")));
+    litText = asString(arg);
+    if (lt_value_equals(quote, v("`"))) {
+      litText = lt_replace(litText, v("\\"), v("\\\\"));
+    }
+    outLiteral = lt_str_concat(v("'"), lt_str_concat(lt_replace(litText, v("'"), v("''")), v("'")));
   }
   else if (({ ArgumentValue __lt_t = (lt_has(arg, v("number"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
     outLiteral = ({ char __lt_b[64]; const char *__lt_r = lt_repr((lt_get(lt_get(arg, v("number")), v("value"))), __lt_b, sizeof(__lt_b)); size_t __lt_n = strlen(__lt_r); char *__lt_o = lt_alloc(__lt_n + 1); memcpy(__lt_o, __lt_r, __lt_n + 1); v(__lt_o); });
@@ -3258,16 +3263,7 @@ ArgumentValue emitRaw(ArgumentValue node) {
         wsql = lt_buf_append(wsql, identStr(tmpRef));
       }
       else {
-        params = lt_list_push(params, rawVal);
-        if (lt_value_equals(dialect, v("postgres"))) {
-          tmp = lt_str_concat(v("$"), ({ char __lt_b[64]; const char *__lt_r = lt_repr((lt_list_len(params)), __lt_b, sizeof(__lt_b)); size_t __lt_n = strlen(__lt_r); char *__lt_o = lt_alloc(__lt_n + 1); memcpy(__lt_o, __lt_r, __lt_n + 1); v(__lt_o); }));
-        }
-        else {
-          tmp = v("?");
-        }
-        sql = lt_buf_append(sql, tmp);
-        tmp2 = literalOf(rawVal);
-        wsql = lt_buf_append(wsql, tmp2);
+        ({ ArgumentValue __lt_m = (v("sql-builder parse: a raw template expression must be a column or table reference")); fail("%s", lt_as_string(&__lt_m)); });
       }
     }
     else {
@@ -4315,6 +4311,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
             }
           }
           else if (lt_value_equals(nameNorm, v("raw"))) {
+            flushOrder();
             emitRaw(node);
           }
           else if (lt_value_equals(nameNorm, v("as"))) {
@@ -5607,7 +5604,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
           emitRaw(node);
         }
         else {
-          ({ ArgumentValue __lt_m = (v("sql-builder parse: unsupported predicate")); fail("%s", lt_as_string(&__lt_m)); });
+          ({ ArgumentValue __lt_m = (lt_str_concat(v("sql-builder parse: unsupported predicate "), pn)); fail("%s", lt_as_string(&__lt_m)); });
         }
       }
     }

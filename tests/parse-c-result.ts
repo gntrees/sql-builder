@@ -10,9 +10,10 @@ static void print_parse(ParseResult r) {
         ParseParam *p = &r.param[i];
         switch (p->type) {
             case PARSE_STRING: printf("PARAM:S:%s\\n", p->value.s); break;
-            case PARSE_NUMBER: printf("PARAM:N:%g\\n", p->value.n); break;
+            case PARSE_NUMBER: printf("PARAM:N:%.17g\\n", p->value.n); break;
             case PARSE_BOOL: printf("PARAM:B:%d\\n", p->value.b); break;
             case PARSE_NULL: printf("PARAM:Z:\\n"); break;
+            default: printf("PARAM:?:%d\\n", p->type); break;
         }
     }
 }
@@ -50,7 +51,8 @@ export function parseC(stdout: string): ParseOutput {
             if (type === "S") out.param.push(value);
             else if (type === "N") out.param.push(Number(value));
             else if (type === "B") out.param.push(value === "1");
-            else out.param.push(null);
+            else if (type === "Z") out.param.push(null);
+            else throw new Error(`unknown PARAM type: ${type}`);
         }
     }
     return out;

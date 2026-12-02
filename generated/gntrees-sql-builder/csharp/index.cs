@@ -910,6 +910,7 @@ public class SqlBuilder : IStructure
         object hasOrder = LT.Bool(false);
         object tmp = LT.Str("");
         object tmp2 = LT.Str("");
+        object litText = LT.Str("");
         object tmpRef = LT.Str("");
         object subAlias = LT.Str("");
         object withFirst = LT.Bool(true);
@@ -943,7 +944,11 @@ public class SqlBuilder : IStructure
           object arg = __a[0];
           object outLiteral = LT.Str("");
           if (LT.Truthy(LT.Has(arg, LT.Str("string")))) {
-            outLiteral = LT.StrConcat(LT.Str("'"), LT.StrConcat(LT.Replace(LT.Call(__fns, "asString", arg), LT.Str("'"), LT.Str("''")), LT.Str("'")));
+            litText = LT.Call(__fns, "asString", arg);
+            if (LT.ValueEquals(quote, LT.Str("`"))) {
+              litText = LT.Replace(litText, LT.Str("\\"), LT.Str("\\\\"));
+            }
+            outLiteral = LT.StrConcat(LT.Str("'"), LT.StrConcat(LT.Replace(litText, LT.Str("'"), LT.Str("''")), LT.Str("'")));
           }
           else if (LT.Truthy(LT.Has(arg, LT.Str("number")))) {
             outLiteral = LT.ToStr(LT.Get(LT.Get(arg, LT.Str("number")), LT.Str("value")));
@@ -1050,16 +1055,7 @@ public class SqlBuilder : IStructure
                 wsql = LT.BufAppend(wsql, LT.Call(__fns, "identStr", tmpRef));
               }
               else {
-                @params = LT.ListPush(@params, rawVal);
-                if (LT.ValueEquals(dialect, LT.Str("postgres"))) {
-                  tmp = LT.StrConcat(LT.Str("$"), LT.ToStr(LT.ListLen(@params)));
-                }
-                else {
-                  tmp = LT.Str("?");
-                }
-                sql = LT.BufAppend(sql, tmp);
-                tmp2 = LT.Call(__fns, "literalOf", rawVal);
-                wsql = LT.BufAppend(wsql, tmp2);
+                throw new Exception(LT.ToStr(LT.Str("sql-builder parse: a raw template expression must be a column or table reference")));
               }
             }
             else {
@@ -2097,6 +2093,7 @@ public class SqlBuilder : IStructure
                     }
                   }
                   else if (LT.ValueEquals(nameNorm, LT.Str("raw"))) {
+                    LT.Call(__fns, "flushOrder");
                     LT.Call(__fns, "emitRaw", node);
                   }
                   else if (LT.ValueEquals(nameNorm, LT.Str("as"))) {
@@ -3363,7 +3360,7 @@ public class SqlBuilder : IStructure
                   LT.Call(__fns, "emitRaw", node);
                 }
                 else {
-                  throw new Exception(LT.ToStr(LT.Str("sql-builder parse: unsupported predicate")));
+                  throw new Exception(LT.ToStr(LT.StrConcat(LT.Str("sql-builder parse: unsupported predicate "), pn)));
                 }
               }
             }

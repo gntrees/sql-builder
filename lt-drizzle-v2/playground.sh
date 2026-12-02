@@ -6,6 +6,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
+if [ ! -x .lt/venv/bin/python ]; then
+  python3 -m venv .lt/venv
+fi
+
 ./lt-drizzle-v2/build.sh
 
 cleanup() {

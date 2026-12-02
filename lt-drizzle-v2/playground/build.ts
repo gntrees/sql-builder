@@ -108,7 +108,8 @@ for (const group of readdirSync(join(playground, "cases"))) {
     cases.push({ id, group, file, meta, module: caseModule(source) });
   }
 }
-cases.sort((a, b) => (a.group === b.group ? a.id.localeCompare(b.id) : a.group.localeCompare(b.group)));
+const cmp = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+cases.sort((a, b) => (a.group === b.group ? cmp(a.id, b.id) : cmp(a.group, b.group)));
 
 if (cases.length === 0) fail("no cases found");
 const ids = new Set<string>();
@@ -146,7 +147,7 @@ for (const item of cases) {
   const target = join(staged, `${item.id}.lt`);
   const source = readFileSync(item.file, "utf8");
   // Cases import staged modules through a flat relative path.
-  Bun.write(target, source);
+  await Bun.write(target, source);
 }
 
 // ---- emit, test, usage ---------------------------------------------------
@@ -237,6 +238,11 @@ for (const item of cases) {
   });
 
   let ok = true;
+  if (usage.ts?.status === "fail") {
+    ok = false;
+    console.error(`case ${item.id} [ts] usage program failed`);
+    console.error(usage.ts.stderr);
+  }
   // The same usage program runs on every target; its canonical output must be
   // identical, not merely exit 0.
   for (const target of ["py", "go"] as const) {

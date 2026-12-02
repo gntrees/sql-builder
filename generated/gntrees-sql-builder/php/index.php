@@ -886,34 +886,39 @@ class SqlBuilder
         $hasOrder = false;
         $tmp = '';
         $tmp2 = '';
+        $litText = '';
         $tmpRef = '';
         $subAlias = '';
         $withFirst = true;
-        $normName = function($n) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName) {
+        $normName = function($n) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName) {
           return strtolower(str_replace('-', '', $n));
         };
-        $pushSql = function($text) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql) {
+        $pushSql = function($text) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql) {
           $sql = array_merge($sql, [' ']);
           $sql = array_merge($sql, [$text]);
           return null;
         };
-        $pushW = function($text) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW) {
+        $pushW = function($text) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW) {
           $wsql = array_merge($wsql, [' ']);
           $wsql = array_merge($wsql, [$text]);
           return null;
         };
-        $asString = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString) {
+        $asString = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString) {
           return lt_get(lt_get($arg, 'string'), 'value');
         };
-        $identStr = function($name) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr) {
+        $identStr = function($name) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr) {
           $escapedName = str_replace($quote, ($quote . $quote), $name);
           $qualifiedName = str_replace('.', ($quote . ('.' . $quote)), $escapedName);
           return ($quote . ($qualifiedName . $quote));
         };
-        $literalOf = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf) {
+        $literalOf = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf) {
           $outLiteral = '';
           if (lt_truthy(lt_has($arg, 'string'))) {
-            $outLiteral = ('\'' . (str_replace('\'', '\'\'', $asString($arg)) . '\''));
+            $litText = $asString($arg);
+            if ($quote === '`') {
+              $litText = str_replace('\\', '\\\\', $litText);
+            }
+            $outLiteral = ('\'' . (str_replace('\'', '\'\'', $litText) . '\''));
           }
           elseif (lt_truthy(lt_has($arg, 'number'))) {
             $outLiteral = lt_to_string(lt_get(lt_get($arg, 'number'), 'value'));
@@ -931,7 +936,7 @@ class SqlBuilder
           }
           return $outLiteral;
         };
-        $opOf = function($n) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf) {
+        $opOf = function($n) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf) {
           $o = '';
           if ($n === 'eq') {
             $o = '=';
@@ -961,13 +966,13 @@ class SqlBuilder
           }
           return $o;
         };
-        $itemsOf = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf) {
+        $itemsOf = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf) {
           if (lt_truthy(lt_has($arg, 'array'))) {
             return lt_get(lt_get($arg, 'array'), 'value');
           }
           return array_merge([], [$arg]);
         };
-        $isRef = function($chainValues) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef) {
+        $isRef = function($chainValues) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef) {
           $tmpRef = '';
           if ((count($chainValues) === 1) && lt_truthy(lt_has(lt_get($chainValues, 0), 'functionCall'))) {
             $firstName = lt_get(lt_get(lt_get($chainValues, 0), 'functionCall'), 'name');
@@ -977,7 +982,7 @@ class SqlBuilder
           }
           return $tmpRef;
         };
-        $emitParam = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam) {
+        $emitParam = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam) {
           $params = array_merge($params, [$arg]);
           if ($dialect === 'postgres') {
             $tmp = ('$' . lt_to_string(count($params)));
@@ -990,13 +995,13 @@ class SqlBuilder
           $pushW($tmp2);
           return null;
         };
-        $emitIdent = function($name) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent) {
+        $emitIdent = function($name) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent) {
           $tmp = $identStr($name);
           $pushSql($tmp);
           $pushW($tmp);
           return null;
         };
-        $emitRaw = function($node) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw) {
+        $emitRaw = function($node) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw) {
           if (count($sql) !== 0) {
             $sql = array_merge($sql, [' ']);
             $wsql = array_merge($wsql, [' ']);
@@ -1014,16 +1019,7 @@ class SqlBuilder
                 $wsql = array_merge($wsql, [$identStr($tmpRef)]);
               }
               else {
-                $params = array_merge($params, [$rawVal]);
-                if ($dialect === 'postgres') {
-                  $tmp = ('$' . lt_to_string(count($params)));
-                }
-                else {
-                  $tmp = '?';
-                }
-                $sql = array_merge($sql, [$tmp]);
-                $tmp2 = $literalOf($rawVal);
-                $wsql = array_merge($wsql, [$tmp2]);
+                throw new Exception(lt_to_string('sql-builder parse: a raw template expression must be a column or table reference'));
               }
             }
             else {
@@ -1041,7 +1037,7 @@ class SqlBuilder
           }
           return null;
         };
-        $conflictTarget = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget) {
+        $conflictTarget = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget) {
           $ct = '()';
           if (lt_truthy(lt_has($arg, 'chain'))) {
             $tmpRef = $isRef(lt_get(lt_get($arg, 'chain'), 'values'));
@@ -1054,14 +1050,14 @@ class SqlBuilder
           }
           return $ct;
         };
-        $firstKind = function($chainValues) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind) {
+        $firstKind = function($chainValues) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind) {
           $kind = '';
           if ((count($chainValues) !== 0) && lt_truthy(lt_has(lt_get($chainValues, 0), 'functionCall'))) {
             $kind = $normName(lt_get(lt_get(lt_get($chainValues, 0), 'functionCall'), 'name'));
           }
           return $kind;
         };
-        $emitOrderItem = function($item) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem) {
+        $emitOrderItem = function($item) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem) {
           $dir = '';
           $ordName = '';
           if (lt_truthy(lt_has($item, 'chain'))) {
@@ -1091,7 +1087,7 @@ class SqlBuilder
           }
           return null;
         };
-        $emitOrderList = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem, &$emitOrderList) {
+        $emitOrderList = function($arg) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem, &$emitOrderList) {
           $firstOrder = true;
           foreach ($itemsOf($arg) as $item) {
             if ($firstOrder === false) {
@@ -1103,7 +1099,7 @@ class SqlBuilder
           }
           return null;
         };
-        $flushOrder = function() use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem, &$emitOrderList, &$flushOrder) {
+        $flushOrder = function() use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem, &$emitOrderList, &$flushOrder) {
           if (lt_truthy($hasOrder) && ($orderSql !== '')) {
             $pushSql('ORDER');
             $pushSql('BY');
@@ -1140,7 +1136,7 @@ class SqlBuilder
         else {
           $quote = '"';
         }
-        $renderNodes = function($nodes, $mode) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem, &$emitOrderList, &$flushOrder, &$renderNodes) {
+        $renderNodes = function($nodes, $mode) use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$litText, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem, &$emitOrderList, &$flushOrder, &$renderNodes) {
           $savedSql = '';
           $savedW = '';
           $savedOrderSql = '';
@@ -2055,6 +2051,7 @@ class SqlBuilder
                     }
                   }
                   elseif ($nameNorm === 'raw') {
+                    $flushOrder();
                     $emitRaw($node);
                   }
                   elseif ($nameNorm === 'as') {
@@ -3321,7 +3318,7 @@ class SqlBuilder
                   $emitRaw($node);
                 }
                 else {
-                  throw new Exception(lt_to_string('sql-builder parse: unsupported predicate'));
+                  throw new Exception(lt_to_string(('sql-builder parse: unsupported predicate ' . $pn)));
                 }
               }
             }

@@ -307,6 +307,7 @@ function buildParser(): LT {
         .addVariable("hasOrder", false)
         .addVariable("tmp", "")
         .addVariable("tmp2", "")
+        .addVariable("litText", "")
         .addVariable("tmpRef", "")
         .addVariable("subAlias", "")
         .addVariable("withFirst", true);
@@ -335,7 +336,10 @@ function buildParser(): LT {
     c = localFn(c, "literalOf", ["arg"], () =>
         lt().addVariable("outLiteral", "")
             .if(objHas(ref("arg"), "string"),
-                lt().setVariable("outLiteral", strCat("'", strCat(strReplace(callExpr("asString", [ref("arg")]), "'", "''"), "'"))))
+                lt().setVariable("litText", callExpr("asString", [ref("arg")]))
+                    .if(valEq(ref("quote"), "\x60"),
+                        lt().setVariable("litText", strReplace(ref("litText"), "\\", "\\\\")))
+                    .setVariable("outLiteral", strCat("'", strCat(strReplace(ref("litText"), "'", "''"), "'"))))
             .elseIf(objHas(ref("arg"), "number"),
                 lt().setVariable("outLiteral", strOf(objGet(objGet(ref("arg"), "number"), "value"))))
             .elseIf(objHas(ref("arg"), "boolean"),
@@ -411,7 +415,7 @@ function buildParser(): LT {
                             .if(valNeq(ref("tmpRef"), ""),
                                 lt().setVariable("sql", bufAppend("sql", callExpr("identStr", [ref("tmpRef")])))
                                     .setVariable("wsql", bufAppend("wsql", callExpr("identStr", [ref("tmpRef")]))))
-                            .else(rawParam(ref("rawVal"))))
+                            .else(lt().throwError("sql-builder parse: a raw template expression must be a column or table reference")))
                     .else(rawParam(ref("rawVal"))))
             .returnRaw(NULL_EXPR()));
 
@@ -739,7 +743,7 @@ function buildParser(): LT {
                             argAt(node, 1)
                         ).setVariable("hasLeft", false))
                     .elseIf(valEq(ref("pn"), "raw"), lt().addCallFunction("emitRaw", [node]))
-                    .else(lt().throwError("sql-builder parse: unsupported predicate")));
+                    .else(lt().throwError(strCat("sql-builder parse: unsupported predicate ", ref("pn")))));
 
     const predicateBody = (): LT =>
         lt().setVariable("first", true)
@@ -897,7 +901,7 @@ function buildParser(): LT {
             },
             { names: ["limit"], build: (n) => keywordClause(n, "LIMIT", emitRhsNode, (a) => a) },
             { names: ["offset"], build: (n) => keywordClause(n, "OFFSET", emitRhsNode, (a) => a) },
-            { names: ["raw"], build: (n) => lt().addCallFunction("emitRaw", [n]) },
+            { names: ["raw"], build: (n) => lt().addCallFunction("flushOrder", []).addCallFunction("emitRaw", [n]) },
             {
                 names: ["as"],
                 build: (n) => lt().setVariable("subAlias", strCat("AS ", callExpr("identStr", [callExpr("asString", [argAt(n, 0)])]))),

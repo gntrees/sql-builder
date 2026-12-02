@@ -830,6 +830,7 @@ public:
         lt::Value hasOrder = lt::boolean(false);
         lt::Value tmp = lt::string("");
         lt::Value tmp2 = lt::string("");
+        lt::Value litText = lt::string("");
         lt::Value tmpRef = lt::string("");
         lt::Value subAlias = lt::string("");
         lt::Value withFirst = lt::boolean(true);
@@ -863,7 +864,11 @@ public:
           lt::Value arg = __a[0];
           lt::Value outLiteral = lt::string("");
           if (lt::truthy(lt::has(arg, lt::string("string")))) {
-            outLiteral = lt::str_concat(lt::string("'"), lt::str_concat(lt::replace(lt::call(__fns, "asString", {arg}), lt::string("'"), lt::string("''")), lt::string("'")));
+            litText = lt::call(__fns, "asString", {arg});
+            if (lt::value_equals(quote, lt::string("`"))) {
+              litText = lt::replace(litText, lt::string("\\"), lt::string("\\\\"));
+            }
+            outLiteral = lt::str_concat(lt::string("'"), lt::str_concat(lt::replace(litText, lt::string("'"), lt::string("''")), lt::string("'")));
           }
           else if (lt::truthy(lt::has(arg, lt::string("number")))) {
             outLiteral = lt::to_string(lt::get(lt::get(arg, lt::string("number")), lt::string("value")));
@@ -970,16 +975,7 @@ public:
                 wsql = lt::buf_append(wsql, lt::call(__fns, "identStr", {tmpRef}));
               }
               else {
-                params = lt::list_push(params, rawVal);
-                if (lt::value_equals(dialect, lt::string("postgres"))) {
-                  tmp = lt::str_concat(lt::string("$"), lt::to_string(lt::list_len(params)));
-                }
-                else {
-                  tmp = lt::string("?");
-                }
-                sql = lt::buf_append(sql, tmp);
-                tmp2 = lt::call(__fns, "literalOf", {rawVal});
-                wsql = lt::buf_append(wsql, tmp2);
+                throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: a raw template expression must be a column or table reference")));
               }
             }
             else {
@@ -2017,6 +2013,7 @@ public:
                     }
                   }
                   else if (lt::value_equals(nameNorm, lt::string("raw"))) {
+                    lt::call(__fns, "flushOrder", {});
                     lt::call(__fns, "emitRaw", {node});
                   }
                   else if (lt::value_equals(nameNorm, lt::string("as"))) {
@@ -3283,7 +3280,7 @@ public:
                   lt::call(__fns, "emitRaw", {node});
                 }
                 else {
-                  throw std::runtime_error(lt::as_string(lt::string("sql-builder parse: unsupported predicate")));
+                  throw std::runtime_error(lt::as_string(lt::str_concat(lt::string("sql-builder parse: unsupported predicate "), pn)));
                 }
               }
             }
