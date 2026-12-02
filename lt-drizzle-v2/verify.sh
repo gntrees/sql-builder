@@ -46,9 +46,9 @@ if [ -z "$lt_bin" ]; then
   exit 1
 fi
 rm -rf .lt/test-v2
-"$lt_bin" test -t ts lt-drizzle-v2/src/sql_test.lt --out .lt/test-v2 >/dev/null
-"$lt_bin" test -t py lt-drizzle-v2/src/sql_test.lt --out .lt/test-v2 >/dev/null
-"$lt_bin" test -t go lt-drizzle-v2/src/sql_test.lt --out .lt/test-v2 >/dev/null
+"$lt_bin" test -t ts lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
+"$lt_bin" test -t py lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
+"$lt_bin" test -t go lt-drizzle-v2/src/sql_test.lt lt-drizzle-v2/src/api_test.lt --out .lt/test-v2 >/dev/null
 (
   cd .lt/test-v2/ts
   npm install --no-audit --no-fund --silent >/dev/null

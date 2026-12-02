@@ -113,7 +113,6 @@ The DMMF fixture used by the unit tests is
 ## Generated shape
 
 ```
-schema_expr.lt          ColumnRef, Scalar, ColumnValue, Expr
 schema_meta.lt          ColumnMeta, TableMeta, IndexMeta
 schema_int.lt           IntColumn + operators + assign/assign_null
 schema_str.lt           StrColumn + operators (including like/ilike)
@@ -125,29 +124,45 @@ schema_enum_<name>.lt   enum + column + value mapping
 schema_nullable_<type>.lt Nullable<...>Column + assign(Option<T>)
 schema_unsupported.lt   UnsupportedColumn (no operators)
 schema_relations.lt     RelationMeta/CompositeRelationMeta + forward/inverse bindings
-schema_tables.lt        table structs, bindings such as `users`, and `users_meta`
+schema_table_<name>.lt  table struct + binding `users` + `alias(t, name)`
+schema_all.lt           imports every table package for the build entry
+schema_tables.lt        only TableMeta bindings such as `users_meta` + all_table_meta
 ```
 
-`users.id.eq(...)` returns the neutral `Expr` type. `lt-drizzle-v2/src/schema_adapter.lt`
-is the handwritten boundary that converts `Expr` into the v2 `Sql` type and converts
-`TableMeta` into the v2 `Table` type, so the select builder can use the generated table:
+The AST is handwritten in `lt-drizzle-v2/src/expr.lt`; generated columns import it via
+`../expr.lt`. A table struct embeds the neutral table metadata, so it can be passed where
+`Table` is expected:
 
 ```lt
-let table = to_table(users_meta)
-from_table(create(), table)
+import schema_table_users { users } "./generated/schema_table_users.lt"
+import db { create } "./db.lt"
+import dialect { postgres } "./dialect.lt"
+
+create(postgres()).select().from(users).where(users.id.eq(1))
 ```
 
-Foreign keys are emitted as neutral metadata. The adapter turns a relation binding into a
-join condition:
+`users.id.eq(...)` returns `expr.Expr`. A typed column also embeds its own `Expr`, so it
+can sit directly in `List<Expr>`: `.fields([users.id, users.name])`.
+
+Aliases clone the metadata and requalify every column:
 
 ```lt
-inner_join(select, to_table(posts_meta), on(posts_users))
+let u = users.alias("u")
+create(postgres()).select().fields([u.id]).from(u)   // from "users" "u", column "u"."id"
+```
+
+Foreign keys are emitted as neutral metadata. `lt-drizzle-v2/src/relations.lt` turns a
+relation binding into a join condition:
+
+```lt
+import relations { on }
+inner_join(select, posts, on(posts_users))
 ```
 
 `on(rel)` renders the canonical `from.column = to.column` form for both the forward
 (`posts_users`) and inverse (`users_posts`) binding. For aliased tables use
-`on_alias(rel, from_alias, to_alias)`; predicates on an aliased table still need explicit
-column references because generated accessors carry the base table name.
+`on_alias(rel, from_alias, to_alias)`; predicates on an aliased table use the typed
+`alias(t, name)` binding so column accessors carry the alias.
 
 Composite foreign keys are emitted as `CompositeRelationMeta`; `on_composite(rel)` combines
 every column pair with AND.
