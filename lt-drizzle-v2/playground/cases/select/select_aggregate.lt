@@ -9,7 +9,7 @@ package case_select_aggregate {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     select.having(select.group_by(select.fields(select.from(select.create(), tb), [schema.field(tb, "age"), expr.count_all()]), [schema.col(tb, "age")]), expr.gt(expr.count_all(), expr.int(1)))
   }

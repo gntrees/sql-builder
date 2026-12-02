@@ -12,7 +12,7 @@ package case_subquery_exists {
   fn p() -> Table {
     schema.plain("posts", [pg_core.serial("id"), pg_core.integer("user_id"), pg_core.text("title")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     let other = p()
     let inner = select.where(select.fields(select.from(select.create(), other), [schema.field(other, "id")]), expr.eq(schema.col(other, "user_id"), schema.col(tb, "id")))

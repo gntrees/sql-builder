@@ -10,7 +10,7 @@ package case_insert_conflict {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q(d: Dialect) -> Str {
+  export fn q(d: Dialect) -> Str {
     let tb = t()
     support.render_built(insert.build(insert.set_dialect(insert.on_conflict_do_nothing(insert.values(insert.create(tb), [schema.assign("name", expr.str("a"))])), d)))
   }

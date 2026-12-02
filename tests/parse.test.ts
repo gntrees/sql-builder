@@ -1,7 +1,14 @@
 import { expect, test } from "bun:test";
 import { sqlBuilder } from "../generated/gntrees-sql-builder/typescript/index";
+import { assertGeneratedFresh } from "../src/generated-manifest";
 
 const qb = () => sqlBuilder("qb") as any;
+
+test("generated packages are current", () => {
+    // The differential gate compares committed generated code with committed
+    // test cases; without this check a stale regeneration still passes.
+    expect(() => assertGeneratedFresh()).not.toThrow();
+});
 
 test("parse builds postgres sql with placeholders and params", () => {
     const c = qb();

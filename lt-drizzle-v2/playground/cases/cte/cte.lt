@@ -10,7 +10,7 @@ package case_cte {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     let inner = select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.eq(schema.col(tb, "name"), expr.str("a")))
     let named = select.with_cte(select.create(), "active", inner)

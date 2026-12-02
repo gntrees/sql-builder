@@ -31,7 +31,9 @@ function findLt(): string {
 const ltBin = findLt();
 const goBin = process.env.GO_BIN ?? Bun.which("go");
 if (!goBin) {
-  console.warn("playground: go not found on PATH; Go usage programs are recorded as skipped");
+  // The usage programs run on all three targets; a missing toolchain must not
+  // silently drop a target from the committed evidence.
+  fail("go not found: install Go, or set GO_BIN to the go binary");
 }
 
 type Meta = { title: string; feature: string; why: string; dialects: string[] };
@@ -165,7 +167,7 @@ if (!statSync(join(tsDir, "node_modules"), { throwIfNoEntry: false })) {
   if (install.code !== 0) fail("npm install for the TypeScript usage programs failed");
 }
 
-type TargetRun = { status: "pass" | "fail" | "skipped"; lines: string[]; source: string; stderr: string };
+type TargetRun = { status: "pass" | "fail"; lines: string[]; source: string; stderr: string };
 type CaseResult = {
   id: string;
   group: string;
@@ -211,13 +213,6 @@ for (const item of cases) {
         source: readFileSync(join(outDir, "py", "usage", `${item.module}.py`), "utf8"),
         stderr: result.stderr,
       };
-    } else if (!goBin) {
-      run = {
-        status: "skipped",
-        lines: [],
-        source: readFileSync(join(outDir, "go", "usage", item.module, "main.go"), "utf8"),
-        stderr: "go not found on PATH; set GO_BIN to include the Go target",
-      };
     } else {
       const result = sh([goBin, "run", `./usage/${item.module}`], join(outDir, "go"), true);
       run = {
@@ -247,11 +242,10 @@ for (const item of cases) {
   // identical, not merely exit 0.
   for (const target of ["py", "go"] as const) {
     const run = usage[target];
-    if (!run || run.status === "skipped") continue;
-    if (run.status === "fail") {
+    if (!run || run.status !== "pass") {
       ok = false;
       console.error(`case ${item.id} [${target}] usage program failed`);
-      console.error(run.stderr);
+      if (run?.stderr) console.error(run.stderr);
       continue;
     }
     if (JSON.stringify(run.lines) !== JSON.stringify(lines)) {

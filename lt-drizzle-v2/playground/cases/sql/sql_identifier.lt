@@ -3,7 +3,7 @@ import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
 
 package case_sql_identifier {
-  fn q() -> Sql {
+  export fn q() -> Sql {
     append(raw("select "), identifier("users"))
   }
 

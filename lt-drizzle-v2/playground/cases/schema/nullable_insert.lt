@@ -4,7 +4,7 @@ import insert "./insert.lt"
 import support "./support.lt"
 
 package case_schema_nullable_insert {
-  fn q(d: Dialect) -> Str {
+  export fn q(d: Dialect) -> Str {
     let row = [
       users.age.assign(Some(18)),
       users.name.assign("a"),

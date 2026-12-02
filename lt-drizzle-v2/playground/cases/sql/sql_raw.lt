@@ -3,7 +3,7 @@ import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
 
 package case_sql_raw {
-  fn q() -> Sql {
+  export fn q() -> Sql {
     raw("select 1")
   }
 

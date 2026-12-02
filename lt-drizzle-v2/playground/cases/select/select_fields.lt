@@ -8,7 +8,7 @@ package case_select_fields {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Select {
+  export fn q() -> Select {
     let tb = t()
     select.fields(select.from(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
   }

@@ -7,7 +7,7 @@ import select { Select } "./select.lt"
 import support "./support.lt"
 
 package case_schema_relation_alias {
-  fn q() -> Select {
+  export fn q() -> Select {
     let u = users.alias("u")
     let p = posts.alias("p")
     let joined = select.inner_join(select.from(select.create(), u), p, on_alias(posts_users, "p", "u"))

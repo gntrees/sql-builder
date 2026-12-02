@@ -8,7 +8,7 @@ package case_schema_table {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn q() -> Sql {
+  export fn q() -> Sql {
     schema.ref(t())
   }
 
