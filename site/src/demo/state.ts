@@ -72,7 +72,7 @@ export function nextState(state: DemoState, patch: Partial<DemoState>): DemoStat
   const next = { ...state, ...patch };
 
   if (patch.table && patch.table !== state.table) {
-    return defaultState(patch.table);
+    return { ...defaultState(patch.table), dialect: patch.dialect ?? state.dialect };
   }
 
   if (patch.columns) {
