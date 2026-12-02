@@ -487,16 +487,24 @@ package select {
     }
     let selected = if s.select_fields.len() == 0 {
       match s.table {
-        Some(table) => schema.fields(table)
+        Some(table) => {
+          let mut items = schema.fields(table)
+          for item in s.joins {
+            items = items.concat(schema.fields(item.table))
+          }
+          items
+        }
         None => s.select_fields
       }
     } else {
       s.select_fields
     }
-    query = append(
-      append(query, join(selected.map(fn(item) => expr.to_select_sql(item)), ", ")),
-      raw(" from "),
-    )
+    let rendered_fields = if s.joins.len() > 0 {
+      selected.map(fn(item) => expr.to_sql(item))
+    } else {
+      selected.map(fn(item) => expr.to_select_sql(item))
+    }
+    query = append(append(query, join(rendered_fields, ", ")), raw(" from "))
 
     match s.table {
       Some(table) => {

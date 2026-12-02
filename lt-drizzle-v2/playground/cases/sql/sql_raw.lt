@@ -1,12 +1,10 @@
-import sql { Sql } "./sql.lt"
-import schema { Table } "./schema.lt"
+import sql_core { Sql, raw } "./sql_core.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
-import pg_core "./pg_core.lt"
 
 package case_sql_raw {
   fn q() -> Sql {
-    sql.raw("select 1")
+    raw("select 1")
   }
 
   test "postgres" {

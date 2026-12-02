@@ -1,17 +1,15 @@
 import dialect { Dialect } "./dialect.lt"
-import schema { Table, col } "./schema.lt"
-import schema_adapter { on, to_table } "./schema_adapter.lt"
 import schema_relations { posts_users } "./generated/schema_relations.lt"
-import schema_tables { posts_meta, users_meta } "./generated/schema_tables.lt"
+import schema_table_posts { posts } "./generated/schema_table_posts.lt"
+import schema_table_users { users } "./generated/schema_table_users.lt"
+import relations { on } "./relations.lt"
 import select { Select } "./select.lt"
 import support "./support.lt"
 
 package case_schema_relation_join {
   fn q() -> Select {
-    let u = to_table(users_meta)
-    let p = to_table(posts_meta)
-    let joined = select.inner_join(select.from_table(select.create(), u), p, on(posts_users))
-    select.fields(joined, [col(u, "name"), col(p, "title")])
+    let joined = select.inner_join(select.from(select.create(), users), posts, on(posts_users))
+    select.fields(joined, [users.name, posts.title])
   }
 
   test "postgres" {

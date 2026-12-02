@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -11,7 +11,7 @@ package case_operators_comparison {
   }
   fn q() -> Select {
     let tb = t()
-    select.where(select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id")]), sql.and([sql.ne(schema.col(tb, "id"), sql.int(1)), sql.gt(schema.col(tb, "age"), sql.int(18)), sql.gte(schema.col(tb, "age"), sql.int(21)), sql.lt(schema.col(tb, "age"), sql.int(65)), sql.lte(schema.col(tb, "age"), sql.int(64))]))
+    select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.ne(schema.col(tb, "id"), expr.int(1)), expr.gt(schema.col(tb, "age"), expr.int(18)), expr.gte(schema.col(tb, "age"), expr.int(21)), expr.lt(schema.col(tb, "age"), expr.int(65)), expr.lte(schema.col(tb, "age"), expr.int(64))]))
   }
 
   test "postgres" {

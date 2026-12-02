@@ -1,13 +1,14 @@
-import sql { Sql } "./sql.lt"
-import schema { Table } "./schema.lt"
+import sql_core { Sql } "./sql_core.lt"
+import sql_tag { sql } "./sql_tag.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
-import pg_core "./pg_core.lt"
-import value { SqlArg } "./value.lt"
 
 package case_sql_params {
   fn q() -> Sql {
-    sql.tag(["select ", ", ", ", ", ""], [SqlArg.Integer(1), SqlArg.Boolean(true), SqlArg.Text("x")])
+    sql(
+      ["select ", ", ", ", ", ""],
+      [Value.Int(1), Value.Bool(true), Value.Str("x")],
+    )
   }
 
   test "postgres" {

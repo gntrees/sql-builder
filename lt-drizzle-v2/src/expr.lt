@@ -27,6 +27,8 @@ package expr {
     IsNotNull(Expr)
     Like(Expr, Expr)
     ILike(Expr, Expr)
+    NotLike(Expr, Expr)
+    NotILike(Expr, Expr)
     In(Expr, List<Expr>)
     NotIn(Expr, List<Expr>)
     Between(Expr, Expr, Expr)
@@ -145,7 +147,7 @@ package expr {
   }
 
   export fn not_like(left: Expr, right: Expr) -> Expr {
-    Expr(node: ExprNode.Not(Expr(node: ExprNode.Like(left, right))))
+    Expr(node: ExprNode.NotLike(left, right))
   }
 
   export fn ilike(left: Expr, right: Expr) -> Expr {
@@ -153,7 +155,7 @@ package expr {
   }
 
   export fn not_ilike(left: Expr, right: Expr) -> Expr {
-    Expr(node: ExprNode.Not(Expr(node: ExprNode.ILike(left, right))))
+    Expr(node: ExprNode.NotILike(left, right))
   }
 
   export fn in_list(left: Expr, items: List<Expr>) -> Expr {
@@ -271,6 +273,8 @@ package expr {
       ExprNode.IsNotNull(item) => sql_core.append(to_sql(item), sql_core.raw(" is not null"))
       ExprNode.Like(left, right) => binary_sql(left, "like", right)
       ExprNode.ILike(left, right) => binary_sql(left, "ilike", right)
+      ExprNode.NotLike(left, right) => binary_sql(left, "not like", right)
+      ExprNode.NotILike(left, right) => binary_sql(left, "not ilike", right)
       ExprNode.In(left, items) => {
         if items.len() == 0 {
           sql_core.raw("false")

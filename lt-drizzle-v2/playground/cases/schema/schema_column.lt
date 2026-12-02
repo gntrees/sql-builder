@@ -1,4 +1,5 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
+import sql_core { Sql } "./sql_core.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -9,7 +10,7 @@ package case_schema_column {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
   fn q() -> Sql {
-    schema.col(t(), "id")
+    expr.to_sql(schema.col(t(), "id"))
   }
 
   test "postgres" {

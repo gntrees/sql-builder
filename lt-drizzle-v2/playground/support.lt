@@ -1,17 +1,17 @@
-import value { Value, Rendered, BuildError } "./value.lt"
-import sql { Sql } "./sql.lt"
+import core { Rendered, BuildError } "./core.lt"
+import sql_core { Sql } "./sql_core.lt"
 import dialect { Dialect, sql_to_query } "./dialect.lt"
 
 package support {
   fn param_text(value: Value) -> Str {
     match value {
       Value.Null => "null"
-      Value.Boolean(v) => if v { "bool:true" } else { "bool:false" }
-      Value.Integer(v) => `int:${v}`
+      Value.Bool(v) => if v { "bool:true" } else { "bool:false" }
+      Value.Int(v) => `int:${v}`
       Value.Float(v) => `float:${v}`
-      Value.Text(v) => `text:${v}`
+      Value.Str(v) => `text:${v}`
       Value.Array(_) => "array"
-      Value.Record(_) => "record"
+      Value.Object(_) => "object"
     }
   }
 

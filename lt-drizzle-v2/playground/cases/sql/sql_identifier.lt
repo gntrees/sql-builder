@@ -1,12 +1,10 @@
-import sql { Sql } "./sql.lt"
-import schema { Table } "./schema.lt"
+import sql_core { Sql, append, identifier, raw } "./sql_core.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
-import pg_core "./pg_core.lt"
 
 package case_sql_identifier {
   fn q() -> Sql {
-    sql.append(sql.raw("select "), sql.identifier("users"))
+    append(raw("select "), identifier("users"))
   }
 
   test "postgres" {

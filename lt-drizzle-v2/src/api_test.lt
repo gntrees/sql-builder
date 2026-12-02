@@ -1,4 +1,5 @@
 import schema_table_users { users } "./generated/schema_table_users.lt"
+import schema_table_posts { posts } "./generated/schema_table_posts.lt"
 import dialect { postgres } "./dialect.lt"
 import db { create } "./db.lt"
 import select { build } "./select.lt"
@@ -85,6 +86,54 @@ package api_test {
         expect.eq(
           rendered.sql,
           `select "id", "name" from "users" "u" where "u"."id" = $1`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "not like renders infix like drizzle" {
+    let d = create(postgres())
+    let q = d.select().fields([users.id]).from(users).where(users.name.not_like("a%"))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "id" from "users" where "users"."name" not like $1`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+  }
+
+  test "joins qualify selected columns and select-all" {
+    let d = create(postgres())
+    let q = d.select()
+      .fields([users.id, posts.title])
+      .from(users)
+      .left_join(posts, posts.user_id.eq_col(users.id))
+    match select.build(q) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "users"."id", "posts"."title" from "users" left join "posts" on "posts"."user_id" = "users"."id"`,
+        )
+      }
+      Err(error) => {
+        expect.true(false)
+      }
+    }
+
+    let all = d.select().from(users).left_join(posts, posts.user_id.eq_col(users.id))
+    match select.build(all) {
+      Ok(rendered) => {
+        expect.eq(
+          rendered.sql,
+          `select "users"."id", "users"."name", "users"."active", "users"."age", "users"."email", "users"."role", "posts"."id", "posts"."user_id", "posts"."title" from "users" left join "posts" on "posts"."user_id" = "users"."id"`,
         )
       }
       Err(error) => {

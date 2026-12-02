@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -9,9 +9,10 @@ package case_operators_like {
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
+
   fn q() -> Select {
     let tb = t()
-    select.where(select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id")]), sql.and([sql.like(schema.col(tb, "name"), sql.str("A%")), sql.not_like(schema.col(tb, "name"), sql.str("B%")), sql.ilike(schema.col(tb, "name"), sql.str("a%")), sql.not_ilike(schema.col(tb, "name"), sql.str("b%"))]))
+    select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.like(schema.col(tb, "name"), expr.str("A%")), expr.not_like(schema.col(tb, "name"), expr.str("B%")), expr.ilike(schema.col(tb, "name"), expr.str("a%")), expr.not_ilike(schema.col(tb, "name"), expr.str("b%"))]))
   }
 
   test "postgres" {

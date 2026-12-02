@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -15,8 +15,8 @@ package case_subquery_exists {
   fn q() -> Select {
     let tb = t()
     let other = p()
-    let inner = select.where(select.fields(select.from_table(select.create(), other), [schema.field(other, "id")]), sql.eq(schema.col(other, "user_id"), schema.col(tb, "id")))
-    select.where(select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id")]), select.exists(inner))
+    let inner = select.where(select.fields(select.from(select.create(), other), [schema.field(other, "id")]), expr.eq(schema.col(other, "user_id"), schema.col(tb, "id")))
+    select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), select.exists(inner))
   }
 
   test "postgres" {

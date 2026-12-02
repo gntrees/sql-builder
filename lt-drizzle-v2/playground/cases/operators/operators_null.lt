@@ -1,4 +1,4 @@
-import sql { Sql } "./sql.lt"
+import expr { Expr } "./expr.lt"
 import schema { Table } "./schema.lt"
 import dialect { Dialect } "./dialect.lt"
 import support "./support.lt"
@@ -11,7 +11,7 @@ package case_operators_null {
   }
   fn q() -> Select {
     let tb = t()
-    select.where(select.fields(select.from_table(select.create(), tb), [schema.field(tb, "id")]), sql.and([sql.is_null(schema.col(tb, "age")), sql.is_not_null(schema.col(tb, "name"))]))
+    select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.is_null(schema.col(tb, "age")), expr.is_not_null(schema.col(tb, "name"))]))
   }
 
   test "postgres" {
