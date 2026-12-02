@@ -1,0 +1,3 @@
+{
+  "postgres": "select \"users\".\"id\" from \"users\" full join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t"
+}

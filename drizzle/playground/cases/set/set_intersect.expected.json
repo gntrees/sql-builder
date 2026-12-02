@@ -1,0 +1,3 @@
+{
+  "postgres": "(select \"id\" from \"users\") intersect (select \"id\" from \"posts\")\t"
+}

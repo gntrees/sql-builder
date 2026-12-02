@@ -1,0 +1,5 @@
+{
+  "postgres": "delete from \"users\" where \"users\".\"id\" = $1\tint:1",
+  "mysql": "delete from `users` where `users`.`id` = ?\tint:1",
+  "sqlite": "delete from \"users\" where \"users\".\"id\" = ?\tint:1"
+}

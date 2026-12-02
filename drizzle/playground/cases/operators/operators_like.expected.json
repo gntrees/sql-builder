@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" where (\"users\".\"name\" like $1 and \"users\".\"name\" not like $2 and \"users\".\"name\" ilike $3 and \"users\".\"name\" not ilike $4)\ttext:A%,text:B%,text:a%,text:b%",
+  "mysql": "select `id` from `users` where (`users`.`name` like ? and `users`.`name` not like ? and `users`.`name` ilike ? and `users`.`name` not ilike ?)\ttext:A%,text:B%,text:a%,text:b%",
+  "sqlite": "select \"id\" from \"users\" where (\"users\".\"name\" like ? and \"users\".\"name\" not like ? and \"users\".\"name\" ilike ? and \"users\".\"name\" not ilike ?)\ttext:A%,text:B%,text:a%,text:b%"
+}

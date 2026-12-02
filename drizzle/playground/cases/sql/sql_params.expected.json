@@ -1,0 +1,5 @@
+{
+  "postgres": "select $1, $2, $3\tint:1,bool:true,text:x",
+  "mysql": "select ?, ?, ?\tint:1,bool:true,text:x",
+  "sqlite": "select ?, ?, ?\tint:1,bool:true,text:x"
+}

@@ -7,6 +7,8 @@ use clap::{Args, Subcommand};
 pub enum PlaygroundCommand {
     /// Render the Prisma DMMF -> schema IR -> LT playground.
     Schema(SchemaArgs),
+    /// Stage and run the drizzle port cases, then render the playground.
+    Drizzle,
 }
 
 #[derive(Args)]
@@ -24,5 +26,6 @@ pub fn run(command: PlaygroundCommand) -> Result<()> {
         PlaygroundCommand::Schema(args) => {
             sql_builder_playground::schema_playground::run(args.update, args.check)
         }
+        PlaygroundCommand::Drizzle => sql_builder_playground::drizzle_playground::run(),
     }
 }

@@ -1,0 +1,4 @@
+{
+  "postgres": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) on conflict do nothing\ttext:a",
+  "sqlite": "insert into \"users\" (\"id\", \"name\", \"age\") values (null, ?, null) on conflict do nothing\ttext:a"
+}

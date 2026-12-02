@@ -1,0 +1,5 @@
+{
+  "postgres": "select 1\t",
+  "mysql": "select 1\t",
+  "sqlite": "select 1\t"
+}

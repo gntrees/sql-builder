@@ -1,0 +1,5 @@
+{
+  "postgres": "\"users\".\"id\"\t",
+  "mysql": "`users`.`id`\t",
+  "sqlite": "\"users\".\"id\"\t"
+}

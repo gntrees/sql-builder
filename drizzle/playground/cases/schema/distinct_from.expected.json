@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"age\" from \"users\" where \"users\".\"age\" is distinct from $1\tint:18",
+  "mysql": "select `age` from `users` where `users`.`age` is distinct from ?\tint:18",
+  "sqlite": "select \"age\" from \"users\" where \"users\".\"age\" is distinct from ?\tint:18"
+}

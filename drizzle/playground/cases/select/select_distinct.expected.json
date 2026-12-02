@@ -1,0 +1,5 @@
+{
+  "postgres": "select distinct \"id\" from \"users\"\t",
+  "mysql": "select distinct `id` from `users`\t",
+  "sqlite": "select distinct \"id\" from \"users\"\t"
+}

@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\", \"name\" from \"users\"\t",
+  "mysql": "select `id`, `name` from `users`\t",
+  "sqlite": "select \"id\", \"name\" from \"users\"\t"
+}

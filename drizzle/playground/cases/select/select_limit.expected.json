@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" limit $1 offset $2\tint:10,int:5",
+  "mysql": "select `id` from `users` limit ? offset ?\tint:10,int:5",
+  "sqlite": "select \"id\" from \"users\" limit ? offset ?\tint:10,int:5"
+}
