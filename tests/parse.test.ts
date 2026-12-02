@@ -594,3 +594,84 @@ test("parse builds nested subquery with mysql quoting", () => {
         sqlWithParam: "SELECT `id` WHERE `id` IN (SELECT `uid` FROM `m` WHERE `uid` IN (SELECT `id` FROM `b` WHERE `ok` = TRUE))",
     });
 });
+
+test("parse renders raw expressions on the right-hand side", () => {
+    const c = qb();
+    const result = c
+        .select(c.col("id"))
+        .from(c.table("events"))
+        .where(c.col("ts").eq(c.raw`now()`))
+        .setDialect("postgres")
+        .parse();
+    expect(result).toEqual({
+        sql: 'SELECT "id" FROM "events" WHERE "ts" = now()',
+        param: [],
+        sqlWithParam: 'SELECT "id" FROM "events" WHERE "ts" = now()',
+    });
+});
+
+test("parse aliases a computed expression without a stray placeholder", () => {
+    const c = qb();
+    const result = c
+        .select([c.col("a").op("+", 1).as("total"), c.raw`count(*)`.as("n")])
+        .from(c.table("t"))
+        .setDialect("postgres")
+        .parse();
+    expect(result).toEqual({
+        sql: 'SELECT "a" + $1 AS "total", count(*) AS "n" FROM "t"',
+        param: [1],
+        sqlWithParam: 'SELECT "a" + 1 AS "total", count(*) AS "n" FROM "t"',
+    });
+});
+
+test("parse rejects chained operators that would lose the left operand", () => {
+    const c = qb();
+    expect(() =>
+        c.select(c.col("id")).where(c.col("a").op("+", 1).gt(2)).setDialect("postgres").parse(),
+    ).toThrow(/chained operators/);
+});
+
+test("parse rejects map arguments for select and returning", () => {
+    const c = qb();
+    expect(() => c.select({ id: c.col("id") }).setDialect("postgres").parse()).toThrow(/map arguments/);
+});
+
+test("parse renders string order items and rejects empty clauses", () => {
+    const c = qb();
+    const result = c
+        .select(c.col("id"))
+        .from(c.table("t"))
+        .orderBy(["b", "a"])
+        .setDialect("postgres")
+        .parse();
+    expect(result).toEqual({
+        sql: 'SELECT "id" FROM "t" ORDER BY "b", "a"',
+        param: [],
+        sqlWithParam: 'SELECT "id" FROM "t" ORDER BY "b", "a"',
+    });
+    expect(() =>
+        c.select(c.col("id")).orderBy(c.raw`random()`).setDialect("postgres").parse(),
+    ).toThrow(/order by item/);
+});
+
+test("parse labels string arguments where a builder is required", () => {
+    const c = qb();
+    expect(() => c.select(c.col("id")).where("x = 1").setDialect("postgres").parse()).toThrow(
+        /requires a builder/,
+    );
+});
+
+test("parse renders string identifier positions", () => {
+    const c = qb();
+    const from = c.select(c.col("id")).from("users").setDialect("postgres").parse();
+    expect(from.sql).toBe('SELECT "id" FROM "users"');
+    const del = c.delete("users").setDialect("postgres").parse();
+    expect(del.sql).toBe('DELETE FROM "users"');
+});
+
+test("parse labels a string passed to with", () => {
+    const c = qb();
+    expect(() => c.with("select 1", "x").setDialect("postgres").parse()).toThrow(
+        /with\(\) requires a builder/,
+    );
+});

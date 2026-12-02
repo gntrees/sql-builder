@@ -3324,7 +3324,13 @@ ArgumentValue emitOrderItem(ArgumentValue item) {
       }
     }
   }
-  if (!lt_value_equals(ordName, v(""))) {
+  else if (({ ArgumentValue __lt_t = (lt_has(item, v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+    ordName = asString(item);
+  }
+  if (lt_value_equals(ordName, v(""))) {
+    ({ ArgumentValue __lt_m = (v("sql-builder parse: order by item is not supported; use col(...) or a string")); fail("%s", lt_as_string(&__lt_m)); });
+  }
+  else {
     tmp = identStr(ordName);
     orderSql = lt_str_concat(orderSql, lt_str_concat(tmp, dir));
     orderW = lt_str_concat(orderW, lt_str_concat(tmp, dir));
@@ -3346,7 +3352,7 @@ ArgumentValue emitOrderList(ArgumentValue arg) {
   return null();
 }
 ArgumentValue flushOrder(void) {
-  if (({ ArgumentValue __lt_t = (hasOrder); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+  if (({ ArgumentValue __lt_t = (hasOrder); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); }) && !lt_value_equals(orderSql, v(""))) {
     pushSql(v("ORDER"));
     pushSql(v("BY"));
     pushW(v("ORDER"));
@@ -3366,8 +3372,10 @@ ArgumentValue flushOrder(void) {
 ArgumentValue dialectNodeArray = lt_get(lt_get(lt_get(lt_get(root, v("schema")), v("chain")), v("chain")), v("values"));
 for (size_t dialectNodeIndex = 0; dialectNodeIndex < dialectNodeArray.count; dialectNodeIndex++) {
   ArgumentValue dialectNode = ((const ArgumentValue *)dialectNodeArray.as.data)[dialectNodeIndex];
-  if (lt_value_equals(normName(lt_get(lt_get(dialectNode, v("functionCall")), v("name"))), v("setdialect"))) {
-    dialect = lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(dialectNode, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string")), v("value"));
+  if (({ ArgumentValue __lt_t = (lt_has(dialectNode, v("functionCall"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+    if (lt_value_equals(normName(lt_get(lt_get(dialectNode, v("functionCall")), v("name"))), v("setdialect"))) {
+      dialect = lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(dialectNode, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string")), v("value"));
+    }
   }
 }
 if (lt_value_equals(dialect, v(""))) {
@@ -3389,6 +3397,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
   ArgumentValue savedOrderW = v("");
   ArgumentValue savedHasOrder = v(false);
   ArgumentValue savedAlias = v("");
+  ArgumentValue savedWithFirst = v(true);
   ArgumentValue subSql = v("");
   ArgumentValue subW = v("");
   ArgumentValue subAliasText = v("");
@@ -3413,41 +3422,55 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
             orderW = lt_str_concat(orderW, lt_str_concat(v(" "), tmp));
           }
         }
+        else if (({ ArgumentValue __lt_t = (lt_has(node, v("copy"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+          ({ ArgumentValue __lt_m = (v("sql-builder parse: copy(...) is not supported; pass the builder directly")); fail("%s", lt_as_string(&__lt_m)); });
+        }
         else {
           if (lt_value_equals(nameNorm, v("with"))) {
-            savedSql = sql;
-            savedW = wsql;
-            savedOrderSql = orderSql;
-            savedOrderW = orderW;
-            savedHasOrder = hasOrder;
-            sql = lt_buf_new();
-            wsql = lt_buf_new();
-            orderSql = v("");
-            orderW = v("");
-            hasOrder = v(false);
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-            subSql = lt_trim(lt_buf_str(sql));
-            subW = lt_trim(lt_buf_str(wsql));
-            sql = savedSql;
-            wsql = savedW;
-            orderSql = savedOrderSql;
-            orderW = savedOrderW;
-            hasOrder = savedHasOrder;
-            if (lt_value_equals(withFirst, v(false))) {
-              sql = lt_buf_append(sql, v(","));
-              wsql = lt_buf_append(wsql, v(","));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              savedSql = sql;
+              savedW = wsql;
+              savedOrderSql = orderSql;
+              savedOrderW = orderW;
+              savedHasOrder = hasOrder;
+              savedAlias = subAlias;
+              savedWithFirst = withFirst;
+              sql = lt_buf_new();
+              wsql = lt_buf_new();
+              orderSql = v("");
+              orderW = v("");
+              hasOrder = v(false);
+              subAlias = v("");
+              withFirst = v(true);
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+              subSql = lt_trim(lt_buf_str(sql));
+              subW = lt_trim(lt_buf_str(wsql));
+              sql = savedSql;
+              wsql = savedW;
+              orderSql = savedOrderSql;
+              orderW = savedOrderW;
+              hasOrder = savedHasOrder;
+              subAlias = savedAlias;
+              withFirst = savedWithFirst;
+              if (lt_value_equals(withFirst, v(false))) {
+                sql = lt_buf_append(sql, v(","));
+                wsql = lt_buf_append(wsql, v(","));
+              }
+              else {
+                withFirst = v(false);
+                pushSql(v("WITH"));
+                pushW(v("WITH"));
+              }
+              pushSql(identStr(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")))));
+              pushW(identStr(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")))));
+              pushSql(v("AS"));
+              pushW(v("AS"));
+              pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+              pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
             }
             else {
-              withFirst = v(false);
-              pushSql(v("WITH"));
-              pushW(v("WITH"));
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: with() requires a builder statement")); fail("%s", lt_as_string(&__lt_m)); });
             }
-            pushSql(identStr(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")))));
-            pushW(identStr(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")))));
-            pushSql(v("AS"));
-            pushW(v("AS"));
-            pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-            pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
           }
           else if (lt_value_equals(nameNorm, v("transaction"))) {
             pushSql(v("BEGIN"));
@@ -3483,12 +3506,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = lt_buf_new();
                     wsql = lt_buf_new();
                     orderSql = v("");
                     orderW = v("");
                     hasOrder = v(false);
                     subAlias = v("");
+                    withFirst = v(true);
                     renderNodes(lt_get(lt_get(txnItem, v("chain")), v("values")), v(0));
                     subSql = lt_trim(lt_buf_str(sql));
                     subW = lt_trim(lt_buf_str(wsql));
@@ -3499,6 +3524,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                     pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                     if (!lt_value_equals(subAliasText, v(""))) {
@@ -3507,7 +3533,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     }
                   }
                   else {
-                    emitParam(txnItem);
+                    renderNodes(lt_get(lt_get(txnItem, v("chain")), v("values")), v(1));
                   }
                 }
                 else {
@@ -3526,488 +3552,10 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
             flushOrder();
             pushSql(v("SELECT"));
             pushW(v("SELECT"));
-            ArgumentValue firstItem = v(true);
-            ArgumentValue itemArray = itemsOf(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            for (size_t itemIndex = 0; itemIndex < itemArray.count; itemIndex++) {
-              ArgumentValue item = ((const ArgumentValue *)itemArray.as.data)[itemIndex];
-              if (lt_value_equals(firstItem, v(false))) {
-                sql = lt_buf_append(sql, v(","));
-                wsql = lt_buf_append(wsql, v(","));
-              }
-              firstItem = v(false);
-              if (({ ArgumentValue __lt_t = (lt_has(item, v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-                tmpRef = isRef(lt_get(lt_get(item, v("chain")), v("values")));
-                if (!lt_value_equals(tmpRef, v(""))) {
-                  emitIdent(tmpRef);
-                }
-                else if ((lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("delete")))))) {
-                  savedSql = sql;
-                  savedW = wsql;
-                  savedOrderSql = orderSql;
-                  savedOrderW = orderW;
-                  savedHasOrder = hasOrder;
-                  savedAlias = subAlias;
-                  sql = lt_buf_new();
-                  wsql = lt_buf_new();
-                  orderSql = v("");
-                  orderW = v("");
-                  hasOrder = v(false);
-                  subAlias = v("");
-                  renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(0));
-                  subSql = lt_trim(lt_buf_str(sql));
-                  subW = lt_trim(lt_buf_str(wsql));
-                  subAliasText = subAlias;
-                  sql = savedSql;
-                  wsql = savedW;
-                  orderSql = savedOrderSql;
-                  orderW = savedOrderW;
-                  hasOrder = savedHasOrder;
-                  subAlias = savedAlias;
-                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                  if (!lt_value_equals(subAliasText, v(""))) {
-                    pushSql(subAliasText);
-                    pushW(subAliasText);
-                  }
-                }
-                else {
-                  renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(1));
-                }
-              }
-              else {
-                emitParam(item);
-              }
-            }
-          }
-          else if (lt_value_equals(nameNorm, v("from"))) {
-            flushOrder();
-            pushSql(v("FROM"));
-            pushW(v("FROM"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
-                }
-              }
-              else {
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-              }
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("object"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")); fail("%s", lt_as_string(&__lt_m)); });
             }
             else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            }
-          }
-          else if (lt_value_equals(nameNorm, v("join"))) {
-            flushOrder();
-            pushSql(v("JOIN"));
-            pushW(v("JOIN"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
-                }
-              }
-              else {
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-              }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            }
-            pushSql(v("ON"));
-            pushW(v("ON"));
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
-          }
-          else if (lt_value_equals(nameNorm, v("leftjoin"))) {
-            flushOrder();
-            pushSql(v("LEFT JOIN"));
-            pushW(v("LEFT JOIN"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
-                }
-              }
-              else {
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-              }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            }
-            pushSql(v("ON"));
-            pushW(v("ON"));
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
-          }
-          else if (lt_value_equals(nameNorm, v("rightjoin"))) {
-            flushOrder();
-            pushSql(v("RIGHT JOIN"));
-            pushW(v("RIGHT JOIN"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
-                }
-              }
-              else {
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-              }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            }
-            pushSql(v("ON"));
-            pushW(v("ON"));
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
-          }
-          else if (lt_value_equals(nameNorm, v("innerjoin"))) {
-            flushOrder();
-            pushSql(v("INNER JOIN"));
-            pushW(v("INNER JOIN"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
-                }
-              }
-              else {
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-              }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            }
-            pushSql(v("ON"));
-            pushW(v("ON"));
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
-          }
-          else if (lt_value_equals(nameNorm, v("fulljoin"))) {
-            if (lt_value_equals(dialect, v("mysql"))) {
-              ({ ArgumentValue __lt_m = (v("sql-builder parse: FULL JOIN is not supported by mysql")); fail("%s", lt_as_string(&__lt_m)); });
-            }
-            else {
-              flushOrder();
-              pushSql(v("FULL JOIN"));
-              pushW(v("FULL JOIN"));
-              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-                if (!lt_value_equals(tmpRef, v(""))) {
-                  emitIdent(tmpRef);
-                }
-                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                  savedSql = sql;
-                  savedW = wsql;
-                  savedOrderSql = orderSql;
-                  savedOrderW = orderW;
-                  savedHasOrder = hasOrder;
-                  savedAlias = subAlias;
-                  sql = lt_buf_new();
-                  wsql = lt_buf_new();
-                  orderSql = v("");
-                  orderW = v("");
-                  hasOrder = v(false);
-                  subAlias = v("");
-                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                  subSql = lt_trim(lt_buf_str(sql));
-                  subW = lt_trim(lt_buf_str(wsql));
-                  subAliasText = subAlias;
-                  sql = savedSql;
-                  wsql = savedW;
-                  orderSql = savedOrderSql;
-                  orderW = savedOrderW;
-                  hasOrder = savedHasOrder;
-                  subAlias = savedAlias;
-                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                  if (!lt_value_equals(subAliasText, v(""))) {
-                    pushSql(subAliasText);
-                    pushW(subAliasText);
-                  }
-                }
-                else {
-                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-                }
-              }
-              else {
-                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-              }
-              pushSql(v("ON"));
-              pushW(v("ON"));
-              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
-            }
-          }
-          else if (lt_value_equals(nameNorm, v("crossjoin"))) {
-            flushOrder();
-            pushSql(v("CROSS JOIN"));
-            pushW(v("CROSS JOIN"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
-                }
-              }
-              else {
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-              }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            }
-            pushSql(v("ON"));
-            pushW(v("ON"));
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
-          }
-          else if (lt_value_equals(nameNorm, v("where"))) {
-            flushOrder();
-            pushSql(v("WHERE"));
-            pushW(v("WHERE"));
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-          }
-          else if (lt_value_equals(nameNorm, v("groupby"))) {
-            flushOrder();
-            pushSql(v("GROUP BY"));
-            pushW(v("GROUP BY"));
-            ArgumentValue firstItem = v(true);
-            ArgumentValue itemArray = itemsOf(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
-            for (size_t itemIndex = 0; itemIndex < itemArray.count; itemIndex++) {
-              ArgumentValue item = ((const ArgumentValue *)itemArray.as.data)[itemIndex];
-              if (lt_value_equals(firstItem, v(false))) {
-                sql = lt_buf_append(sql, v(","));
-                wsql = lt_buf_append(wsql, v(","));
-              }
-              firstItem = v(false);
-              if (({ ArgumentValue __lt_t = (lt_has(item, v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-                tmpRef = isRef(lt_get(lt_get(item, v("chain")), v("values")));
-                if (!lt_value_equals(tmpRef, v(""))) {
-                  emitIdent(tmpRef);
-                }
-                else if ((lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("delete")))))) {
-                  savedSql = sql;
-                  savedW = wsql;
-                  savedOrderSql = orderSql;
-                  savedOrderW = orderW;
-                  savedHasOrder = hasOrder;
-                  savedAlias = subAlias;
-                  sql = lt_buf_new();
-                  wsql = lt_buf_new();
-                  orderSql = v("");
-                  orderW = v("");
-                  hasOrder = v(false);
-                  subAlias = v("");
-                  renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(0));
-                  subSql = lt_trim(lt_buf_str(sql));
-                  subW = lt_trim(lt_buf_str(wsql));
-                  subAliasText = subAlias;
-                  sql = savedSql;
-                  wsql = savedW;
-                  orderSql = savedOrderSql;
-                  orderW = savedOrderW;
-                  hasOrder = savedHasOrder;
-                  subAlias = savedAlias;
-                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                  if (!lt_value_equals(subAliasText, v(""))) {
-                    pushSql(subAliasText);
-                    pushW(subAliasText);
-                  }
-                }
-                else {
-                  renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(1));
-                }
-              }
-              else {
-                emitParam(item);
-              }
-            }
-          }
-          else if (lt_value_equals(nameNorm, v("having"))) {
-            flushOrder();
-            pushSql(v("HAVING"));
-            pushW(v("HAVING"));
-            renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
-          }
-          else if (lt_value_equals(nameNorm, v("returning"))) {
-            if (lt_value_equals(dialect, v("mysql"))) {
-              ({ ArgumentValue __lt_m = (v("sql-builder parse: RETURNING is not supported by mysql")); fail("%s", lt_as_string(&__lt_m)); });
-            }
-            else {
-              flushOrder();
-              pushSql(v("RETURNING"));
-              pushW(v("RETURNING"));
               ArgumentValue firstItem = v(true);
               ArgumentValue itemArray = itemsOf(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
               for (size_t itemIndex = 0; itemIndex < itemArray.count; itemIndex++) {
@@ -4029,12 +3577,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = lt_buf_new();
                     wsql = lt_buf_new();
                     orderSql = v("");
                     orderW = v("");
                     hasOrder = v(false);
                     subAlias = v("");
+                    withFirst = v(true);
                     renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(0));
                     subSql = lt_trim(lt_buf_str(sql));
                     subW = lt_trim(lt_buf_str(wsql));
@@ -4045,6 +3595,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                     pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                     if (!lt_value_equals(subAliasText, v(""))) {
@@ -4058,6 +3609,601 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                 }
                 else {
                   emitParam(item);
+                }
+              }
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("from"))) {
+            flushOrder();
+            pushSql(v("FROM"));
+            pushW(v("FROM"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+                }
+              }
+              else {
+                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              }
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("join"))) {
+            flushOrder();
+            pushSql(v("JOIN"));
+            pushW(v("JOIN"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+                }
+              }
+              else {
+                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              }
+            }
+            pushSql(v("ON"));
+            pushW(v("ON"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("leftjoin"))) {
+            flushOrder();
+            pushSql(v("LEFT JOIN"));
+            pushW(v("LEFT JOIN"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+                }
+              }
+              else {
+                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              }
+            }
+            pushSql(v("ON"));
+            pushW(v("ON"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("rightjoin"))) {
+            flushOrder();
+            pushSql(v("RIGHT JOIN"));
+            pushW(v("RIGHT JOIN"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+                }
+              }
+              else {
+                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              }
+            }
+            pushSql(v("ON"));
+            pushW(v("ON"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("innerjoin"))) {
+            flushOrder();
+            pushSql(v("INNER JOIN"));
+            pushW(v("INNER JOIN"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+                }
+              }
+              else {
+                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              }
+            }
+            pushSql(v("ON"));
+            pushW(v("ON"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("fulljoin"))) {
+            if (lt_value_equals(dialect, v("mysql"))) {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: FULL JOIN is not supported by mysql")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+            else {
+              flushOrder();
+              pushSql(v("FULL JOIN"));
+              pushW(v("FULL JOIN"));
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+              }
+              else {
+                if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                  tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                  if (!lt_value_equals(tmpRef, v(""))) {
+                    emitIdent(tmpRef);
+                  }
+                  else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                    savedSql = sql;
+                    savedW = wsql;
+                    savedOrderSql = orderSql;
+                    savedOrderW = orderW;
+                    savedHasOrder = hasOrder;
+                    savedAlias = subAlias;
+                    savedWithFirst = withFirst;
+                    sql = lt_buf_new();
+                    wsql = lt_buf_new();
+                    orderSql = v("");
+                    orderW = v("");
+                    hasOrder = v(false);
+                    subAlias = v("");
+                    withFirst = v(true);
+                    renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                    subSql = lt_trim(lt_buf_str(sql));
+                    subW = lt_trim(lt_buf_str(wsql));
+                    subAliasText = subAlias;
+                    sql = savedSql;
+                    wsql = savedW;
+                    orderSql = savedOrderSql;
+                    orderW = savedOrderW;
+                    hasOrder = savedHasOrder;
+                    subAlias = savedAlias;
+                    withFirst = savedWithFirst;
+                    pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                    pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                    if (!lt_value_equals(subAliasText, v(""))) {
+                      pushSql(subAliasText);
+                      pushW(subAliasText);
+                    }
+                  }
+                  else {
+                    renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+                  }
+                }
+                else {
+                  emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+                }
+              }
+              pushSql(v("ON"));
+              pushW(v("ON"));
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
+              }
+              else {
+                ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+              }
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("crossjoin"))) {
+            flushOrder();
+            pushSql(v("CROSS JOIN"));
+            pushW(v("CROSS JOIN"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+                }
+              }
+              else {
+                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              }
+            }
+            pushSql(v("ON"));
+            pushW(v("ON"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("where"))) {
+            flushOrder();
+            pushSql(v("WHERE"));
+            pushW(v("WHERE"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("groupby"))) {
+            flushOrder();
+            pushSql(v("GROUP BY"));
+            pushW(v("GROUP BY"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("object"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+            else {
+              ArgumentValue firstItem = v(true);
+              ArgumentValue itemArray = itemsOf(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              for (size_t itemIndex = 0; itemIndex < itemArray.count; itemIndex++) {
+                ArgumentValue item = ((const ArgumentValue *)itemArray.as.data)[itemIndex];
+                if (lt_value_equals(firstItem, v(false))) {
+                  sql = lt_buf_append(sql, v(","));
+                  wsql = lt_buf_append(wsql, v(","));
+                }
+                firstItem = v(false);
+                if (({ ArgumentValue __lt_t = (lt_has(item, v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                  tmpRef = isRef(lt_get(lt_get(item, v("chain")), v("values")));
+                  if (!lt_value_equals(tmpRef, v(""))) {
+                    emitIdent(tmpRef);
+                  }
+                  else if ((lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("delete")))))) {
+                    savedSql = sql;
+                    savedW = wsql;
+                    savedOrderSql = orderSql;
+                    savedOrderW = orderW;
+                    savedHasOrder = hasOrder;
+                    savedAlias = subAlias;
+                    savedWithFirst = withFirst;
+                    sql = lt_buf_new();
+                    wsql = lt_buf_new();
+                    orderSql = v("");
+                    orderW = v("");
+                    hasOrder = v(false);
+                    subAlias = v("");
+                    withFirst = v(true);
+                    renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(0));
+                    subSql = lt_trim(lt_buf_str(sql));
+                    subW = lt_trim(lt_buf_str(wsql));
+                    subAliasText = subAlias;
+                    sql = savedSql;
+                    wsql = savedW;
+                    orderSql = savedOrderSql;
+                    orderW = savedOrderW;
+                    hasOrder = savedHasOrder;
+                    subAlias = savedAlias;
+                    withFirst = savedWithFirst;
+                    pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                    pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                    if (!lt_value_equals(subAliasText, v(""))) {
+                      pushSql(subAliasText);
+                      pushW(subAliasText);
+                    }
+                  }
+                  else {
+                    renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(1));
+                  }
+                }
+                else {
+                  emitParam(item);
+                }
+              }
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("having"))) {
+            flushOrder();
+            pushSql(v("HAVING"));
+            pushW(v("HAVING"));
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: where/having/join on requires a builder expression")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+          }
+          else if (lt_value_equals(nameNorm, v("returning"))) {
+            if (lt_value_equals(dialect, v("mysql"))) {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: RETURNING is not supported by mysql")); fail("%s", lt_as_string(&__lt_m)); });
+            }
+            else {
+              flushOrder();
+              pushSql(v("RETURNING"));
+              pushW(v("RETURNING"));
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("object"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                ({ ArgumentValue __lt_m = (v("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")); fail("%s", lt_as_string(&__lt_m)); });
+              }
+              else {
+                ArgumentValue firstItem = v(true);
+                ArgumentValue itemArray = itemsOf(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+                for (size_t itemIndex = 0; itemIndex < itemArray.count; itemIndex++) {
+                  ArgumentValue item = ((const ArgumentValue *)itemArray.as.data)[itemIndex];
+                  if (lt_value_equals(firstItem, v(false))) {
+                    sql = lt_buf_append(sql, v(","));
+                    wsql = lt_buf_append(wsql, v(","));
+                  }
+                  firstItem = v(false);
+                  if (({ ArgumentValue __lt_t = (lt_has(item, v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                    tmpRef = isRef(lt_get(lt_get(item, v("chain")), v("values")));
+                    if (!lt_value_equals(tmpRef, v(""))) {
+                      emitIdent(tmpRef);
+                    }
+                    else if ((lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(item, v("chain")), v("values"))), v("delete")))))) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = lt_buf_new();
+                      wsql = lt_buf_new();
+                      orderSql = v("");
+                      orderW = v("");
+                      hasOrder = v(false);
+                      subAlias = v("");
+                      withFirst = v(true);
+                      renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(0));
+                      subSql = lt_trim(lt_buf_str(sql));
+                      subW = lt_trim(lt_buf_str(wsql));
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                      pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                      if (!lt_value_equals(subAliasText, v(""))) {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    }
+                    else {
+                      renderNodes(lt_get(lt_get(item, v("chain")), v("values")), v(1));
+                    }
+                  }
+                  else {
+                    emitParam(item);
+                  }
                 }
               }
             }
@@ -4084,12 +4230,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                 savedOrderW = orderW;
                 savedHasOrder = hasOrder;
                 savedAlias = subAlias;
+                savedWithFirst = withFirst;
                 sql = lt_buf_new();
                 wsql = lt_buf_new();
                 orderSql = v("");
                 orderW = v("");
                 hasOrder = v(false);
                 subAlias = v("");
+                withFirst = v(true);
                 renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
                 subSql = lt_trim(lt_buf_str(sql));
                 subW = lt_trim(lt_buf_str(wsql));
@@ -4100,6 +4248,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                 orderW = savedOrderW;
                 hasOrder = savedHasOrder;
                 subAlias = savedAlias;
+                withFirst = savedWithFirst;
                 pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                 pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                 if (!lt_value_equals(subAliasText, v(""))) {
@@ -4108,7 +4257,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                 }
               }
               else {
-                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
               }
             }
             else {
@@ -4131,12 +4280,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                 savedOrderW = orderW;
                 savedHasOrder = hasOrder;
                 savedAlias = subAlias;
+                savedWithFirst = withFirst;
                 sql = lt_buf_new();
                 wsql = lt_buf_new();
                 orderSql = v("");
                 orderW = v("");
                 hasOrder = v(false);
                 subAlias = v("");
+                withFirst = v(true);
                 renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
                 subSql = lt_trim(lt_buf_str(sql));
                 subW = lt_trim(lt_buf_str(wsql));
@@ -4147,6 +4298,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                 orderW = savedOrderW;
                 hasOrder = savedHasOrder;
                 subAlias = savedAlias;
+                withFirst = savedWithFirst;
                 pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                 pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                 if (!lt_value_equals(subAliasText, v(""))) {
@@ -4155,7 +4307,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                 }
               }
               else {
-                emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
               }
             }
             else {
@@ -4171,47 +4323,55 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
           else if (lt_value_equals(nameNorm, v("update"))) {
             pushSql(v("UPDATE"));
             pushW(v("UPDATE"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
                 }
               }
               else {
                 emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
               }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
             }
             pushSql(v("SET"));
             pushW(v("SET"));
@@ -4240,12 +4400,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = lt_buf_new();
                   wsql = lt_buf_new();
                   orderSql = v("");
                   orderW = v("");
                   hasOrder = v(false);
                   subAlias = v("");
+                  withFirst = v(true);
                   renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(0));
                   subSql = lt_trim(lt_buf_str(sql));
                   subW = lt_trim(lt_buf_str(wsql));
@@ -4256,6 +4418,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                   pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                   if (!lt_value_equals(subAliasText, v(""))) {
@@ -4264,7 +4427,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   }
                 }
                 else {
-                  emitParam(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak));
+                  renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(1));
                 }
               }
               else {
@@ -4277,47 +4440,55 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
             pushW(v("INSERT"));
             pushSql(v("INTO"));
             pushW(v("INTO"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
                 }
               }
               else {
                 emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
               }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
             }
             pushSql(v("("));
             pushW(v("("));
@@ -4360,12 +4531,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = lt_buf_new();
                   wsql = lt_buf_new();
                   orderSql = v("");
                   orderW = v("");
                   hasOrder = v(false);
                   subAlias = v("");
+                  withFirst = v(true);
                   renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), vk), v("chain")), v("values")), v(0));
                   subSql = lt_trim(lt_buf_str(sql));
                   subW = lt_trim(lt_buf_str(wsql));
@@ -4376,6 +4549,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                   pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                   if (!lt_value_equals(subAliasText, v(""))) {
@@ -4384,7 +4558,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   }
                 }
                 else {
-                  emitParam(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), vk));
+                  renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), vk), v("chain")), v("values")), v(1));
                 }
               }
               else {
@@ -4399,47 +4573,55 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
             pushW(v("DELETE"));
             pushSql(v("FROM"));
             pushW(v("FROM"));
-            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-              tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
-              if (!lt_value_equals(tmpRef, v(""))) {
-                emitIdent(tmpRef);
-              }
-              else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                savedAlias = subAlias;
-                sql = lt_buf_new();
-                wsql = lt_buf_new();
-                orderSql = v("");
-                orderW = v("");
-                hasOrder = v(false);
-                subAlias = v("");
-                renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
-                subSql = lt_trim(lt_buf_str(sql));
-                subW = lt_trim(lt_buf_str(wsql));
-                subAliasText = subAlias;
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                subAlias = savedAlias;
-                pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
-                pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
-                if (!lt_value_equals(subAliasText, v(""))) {
-                  pushSql(subAliasText);
-                  pushW(subAliasText);
+            if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("string"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
+            }
+            else {
+              if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+                tmpRef = isRef(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")));
+                if (!lt_value_equals(tmpRef, v(""))) {
+                  emitIdent(tmpRef);
+                }
+                else if ((lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("select")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("with"))) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("values")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("insert")) || (lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("update")) || lt_value_equals(firstKind(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values"))), v("delete")))))) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = lt_buf_new();
+                  wsql = lt_buf_new();
+                  orderSql = v("");
+                  orderW = v("");
+                  hasOrder = v(false);
+                  subAlias = v("");
+                  withFirst = v(true);
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
+                  subSql = lt_trim(lt_buf_str(sql));
+                  subW = lt_trim(lt_buf_str(wsql));
+                  subAliasText = subAlias;
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
+                  pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
+                  if (!lt_value_equals(subAliasText, v(""))) {
+                    pushSql(subAliasText);
+                    pushW(subAliasText);
+                  }
+                }
+                else {
+                  renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
                 }
               }
               else {
                 emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
               }
-            }
-            else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
             }
           }
           else if (lt_value_equals(nameNorm, v("set"))) {
@@ -4470,12 +4652,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = lt_buf_new();
                   wsql = lt_buf_new();
                   orderSql = v("");
                   orderW = v("");
                   hasOrder = v(false);
                   subAlias = v("");
+                  withFirst = v(true);
                   renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(0));
                   subSql = lt_trim(lt_buf_str(sql));
                   subW = lt_trim(lt_buf_str(wsql));
@@ -4486,6 +4670,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                   pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                   if (!lt_value_equals(subAliasText, v(""))) {
@@ -4494,7 +4679,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   }
                 }
                 else {
-                  emitParam(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("object")), v("value")), ak));
+                  renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(1));
                 }
               }
               else {
@@ -4543,12 +4728,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = lt_buf_new();
                       wsql = lt_buf_new();
                       orderSql = v("");
                       orderW = v("");
                       hasOrder = v(false);
                       subAlias = v("");
+                      withFirst = v(true);
                       renderNodes(lt_get(lt_get(ti, v("chain")), v("values")), v(0));
                       subSql = lt_trim(lt_buf_str(sql));
                       subW = lt_trim(lt_buf_str(wsql));
@@ -4559,6 +4746,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                       pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                       if (!lt_value_equals(subAliasText, v(""))) {
@@ -4567,7 +4755,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                       }
                     }
                     else {
-                      emitParam(ti);
+                      renderNodes(lt_get(lt_get(ti, v("chain")), v("values")), v(1));
                     }
                   }
                   else {
@@ -4606,12 +4794,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = lt_buf_new();
                     wsql = lt_buf_new();
                     orderSql = v("");
                     orderW = v("");
                     hasOrder = v(false);
                     subAlias = v("");
+                    withFirst = v(true);
                     renderNodes(lt_get(lt_get(ti, v("chain")), v("values")), v(0));
                     subSql = lt_trim(lt_buf_str(sql));
                     subW = lt_trim(lt_buf_str(wsql));
@@ -4622,6 +4812,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                     pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                     if (!lt_value_equals(subAliasText, v(""))) {
@@ -4630,7 +4821,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     }
                   }
                   else {
-                    emitParam(ti);
+                    renderNodes(lt_get(lt_get(ti, v("chain")), v("values")), v(1));
                   }
                 }
                 else {
@@ -4693,12 +4884,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = lt_buf_new();
                     wsql = lt_buf_new();
                     orderSql = v("");
                     orderW = v("");
                     hasOrder = v(false);
                     subAlias = v("");
+                    withFirst = v(true);
                     renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(0));
                     subSql = lt_trim(lt_buf_str(sql));
                     subW = lt_trim(lt_buf_str(wsql));
@@ -4709,6 +4902,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                     pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                     if (!lt_value_equals(subAliasText, v(""))) {
@@ -4717,7 +4911,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     }
                   }
                   else {
-                    emitParam(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak));
+                    renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(1));
                   }
                 }
                 else {
@@ -4763,12 +4957,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = lt_buf_new();
                     wsql = lt_buf_new();
                     orderSql = v("");
                     orderW = v("");
                     hasOrder = v(false);
                     subAlias = v("");
+                    withFirst = v(true);
                     renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(0));
                     subSql = lt_trim(lt_buf_str(sql));
                     subW = lt_trim(lt_buf_str(wsql));
@@ -4779,6 +4975,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                     pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                     if (!lt_value_equals(subAliasText, v(""))) {
@@ -4787,7 +4984,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     }
                   }
                   else {
-                    emitParam(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak));
+                    renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("object")), v("value")), ak), v("chain")), v("values")), v(1));
                   }
                 }
                 else {
@@ -4828,12 +5025,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
           first = v(false);
           if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
             base = left;
+            pushSql(base);
+            pushW(base);
           }
           else {
-            base = v("?");
+            ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
           }
-          pushSql(base);
-          pushW(base);
           pushSql(op);
           pushW(op);
           if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
@@ -4848,12 +5045,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               savedOrderW = orderW;
               savedHasOrder = hasOrder;
               savedAlias = subAlias;
+              savedWithFirst = withFirst;
               sql = lt_buf_new();
               wsql = lt_buf_new();
               orderSql = v("");
               orderW = v("");
               hasOrder = v(false);
               subAlias = v("");
+              withFirst = v(true);
               renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
               subSql = lt_trim(lt_buf_str(sql));
               subW = lt_trim(lt_buf_str(wsql));
@@ -4864,6 +5063,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               orderW = savedOrderW;
               hasOrder = savedHasOrder;
               subAlias = savedAlias;
+              withFirst = savedWithFirst;
               pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
               pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
               if (!lt_value_equals(subAliasText, v(""))) {
@@ -4872,7 +5072,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               }
             }
             else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
             }
           }
           else {
@@ -4900,12 +5100,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               savedOrderW = orderW;
               savedHasOrder = hasOrder;
               savedAlias = subAlias;
+              savedWithFirst = withFirst;
               sql = lt_buf_new();
               wsql = lt_buf_new();
               orderSql = v("");
               orderW = v("");
               hasOrder = v(false);
               subAlias = v("");
+              withFirst = v(true);
               renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
               subSql = lt_trim(lt_buf_str(sql));
               subW = lt_trim(lt_buf_str(wsql));
@@ -4916,6 +5118,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               orderW = savedOrderW;
               hasOrder = savedHasOrder;
               subAlias = savedAlias;
+              withFirst = savedWithFirst;
               pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
               pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
               if (!lt_value_equals(subAliasText, v(""))) {
@@ -4924,7 +5127,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               }
             }
             else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
             }
           }
           else {
@@ -4942,12 +5145,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               first = v(false);
               if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
                 base = left;
+                pushSql(base);
+                pushW(base);
               }
               else {
-                base = v("?");
+                ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
               }
-              pushSql(base);
-              pushW(base);
               pushSql(v("IN"));
               pushW(v("IN"));
               savedSql = sql;
@@ -4956,12 +5159,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               savedOrderW = orderW;
               savedHasOrder = hasOrder;
               savedAlias = subAlias;
+              savedWithFirst = withFirst;
               sql = lt_buf_new();
               wsql = lt_buf_new();
               orderSql = v("");
               orderW = v("");
               hasOrder = v(false);
               subAlias = v("");
+              withFirst = v(true);
               renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
               subSql = lt_trim(lt_buf_str(sql));
               subW = lt_trim(lt_buf_str(wsql));
@@ -4972,6 +5177,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               orderW = savedOrderW;
               hasOrder = savedHasOrder;
               subAlias = savedAlias;
+              withFirst = savedWithFirst;
               pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
               pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
               if (!lt_value_equals(subAliasText, v(""))) {
@@ -4987,12 +5193,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               first = v(false);
               if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
                 base = left;
+                pushSql(base);
+                pushW(base);
               }
               else {
-                base = v("?");
+                ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
               }
-              pushSql(base);
-              pushW(base);
               pushSql(v("IN ("));
               pushW(v("IN ("));
               ArgumentValue inFirst = v(true);
@@ -5016,12 +5222,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = lt_buf_new();
                     wsql = lt_buf_new();
                     orderSql = v("");
                     orderW = v("");
                     hasOrder = v(false);
                     subAlias = v("");
+                    withFirst = v(true);
                     renderNodes(lt_get(lt_get(iv, v("chain")), v("values")), v(0));
                     subSql = lt_trim(lt_buf_str(sql));
                     subW = lt_trim(lt_buf_str(wsql));
@@ -5032,6 +5240,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                     pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                     if (!lt_value_equals(subAliasText, v(""))) {
@@ -5040,7 +5249,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                     }
                   }
                   else {
-                    emitParam(iv);
+                    renderNodes(lt_get(lt_get(iv, v("chain")), v("values")), v(1));
                   }
                 }
                 else {
@@ -5059,12 +5268,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
             first = v(false);
             if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
               base = left;
+              pushSql(base);
+              pushW(base);
             }
             else {
-              base = v("?");
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
             }
-            pushSql(base);
-            pushW(base);
             pushSql(v("IN ("));
             pushW(v("IN ("));
             ArgumentValue inFirst = v(true);
@@ -5088,12 +5297,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = lt_buf_new();
                   wsql = lt_buf_new();
                   orderSql = v("");
                   orderW = v("");
                   hasOrder = v(false);
                   subAlias = v("");
+                  withFirst = v(true);
                   renderNodes(lt_get(lt_get(iv, v("chain")), v("values")), v(0));
                   subSql = lt_trim(lt_buf_str(sql));
                   subW = lt_trim(lt_buf_str(wsql));
@@ -5104,6 +5315,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
                   pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
                   if (!lt_value_equals(subAliasText, v(""))) {
@@ -5112,7 +5324,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
                   }
                 }
                 else {
-                  emitParam(iv);
+                  renderNodes(lt_get(lt_get(iv, v("chain")), v("values")), v(1));
                 }
               }
               else {
@@ -5132,12 +5344,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
           first = v(false);
           if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
             base = left;
+            pushSql(base);
+            pushW(base);
           }
           else {
-            base = v("?");
+            ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
           }
-          pushSql(base);
-          pushW(base);
           pushSql(v("BETWEEN"));
           pushW(v("BETWEEN"));
           if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
@@ -5152,12 +5364,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               savedOrderW = orderW;
               savedHasOrder = hasOrder;
               savedAlias = subAlias;
+              savedWithFirst = withFirst;
               sql = lt_buf_new();
               wsql = lt_buf_new();
               orderSql = v("");
               orderW = v("");
               hasOrder = v(false);
               subAlias = v("");
+              withFirst = v(true);
               renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(0));
               subSql = lt_trim(lt_buf_str(sql));
               subW = lt_trim(lt_buf_str(wsql));
@@ -5168,6 +5382,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               orderW = savedOrderW;
               hasOrder = savedHasOrder;
               subAlias = savedAlias;
+              withFirst = savedWithFirst;
               pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
               pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
               if (!lt_value_equals(subAliasText, v(""))) {
@@ -5176,7 +5391,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               }
             }
             else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")));
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument")), v("chain")), v("values")), v(1));
             }
           }
           else {
@@ -5196,12 +5411,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               savedOrderW = orderW;
               savedHasOrder = hasOrder;
               savedAlias = subAlias;
+              savedWithFirst = withFirst;
               sql = lt_buf_new();
               wsql = lt_buf_new();
               orderSql = v("");
               orderW = v("");
               hasOrder = v(false);
               subAlias = v("");
+              withFirst = v(true);
               renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(0));
               subSql = lt_trim(lt_buf_str(sql));
               subW = lt_trim(lt_buf_str(wsql));
@@ -5212,6 +5429,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               orderW = savedOrderW;
               hasOrder = savedHasOrder;
               subAlias = savedAlias;
+              withFirst = savedWithFirst;
               pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
               pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
               if (!lt_value_equals(subAliasText, v(""))) {
@@ -5220,7 +5438,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               }
             }
             else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")));
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
             }
           }
           else {
@@ -5236,12 +5454,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
           first = v(false);
           if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
             base = left;
+            pushSql(base);
+            pushW(base);
           }
           else {
-            base = v("?");
+            ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
           }
-          pushSql(base);
-          pushW(base);
           pushSql(v("IS NULL"));
           pushW(v("IS NULL"));
           hasLeft = v(false);
@@ -5254,12 +5472,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
           first = v(false);
           if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
             base = left;
+            pushSql(base);
+            pushW(base);
           }
           else {
-            base = v("?");
+            ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
           }
-          pushSql(base);
-          pushW(base);
           pushSql(v("IS NOT NULL"));
           pushW(v("IS NOT NULL"));
           hasLeft = v(false);
@@ -5308,13 +5526,15 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
         }
         else if (lt_value_equals(pn, v("as"))) {
           if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
-            base = left;
+            if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
+              base = left;
+              pushSql(base);
+              pushW(base);
+            }
+            else {
+              ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
+            }
           }
-          else {
-            base = v("?");
-          }
-          pushSql(base);
-          pushW(base);
           pushSql(v("AS"));
           pushW(v("AS"));
           emitIdent(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
@@ -5328,12 +5548,12 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
           first = v(false);
           if (({ ArgumentValue __lt_t = (hasLeft); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
             base = left;
+            pushSql(base);
+            pushW(base);
           }
           else {
-            base = v("?");
+            ({ ArgumentValue __lt_m = (v("sql-builder parse: expression is missing a left operand (chained operators are not supported)")); fail("%s", lt_as_string(&__lt_m)); });
           }
-          pushSql(base);
-          pushW(base);
           pushSql(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
           pushW(asString(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(0)), v("argument"))));
           if (({ ArgumentValue __lt_t = (lt_has(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain"))); __lt_t.type == D_NULL ? 0 : (__lt_t.type == D_BOOL || __lt_t.type == D_INT) ? (__lt_t.as.i != 0) : __lt_t.type == D_FLOAT ? (__lt_t.as.f != 0) : __lt_t.type == D_STRING ? (__lt_t.as.s && __lt_t.as.s[0] != 0) : (__lt_t.count != 0); })) {
@@ -5348,12 +5568,14 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               savedOrderW = orderW;
               savedHasOrder = hasOrder;
               savedAlias = subAlias;
+              savedWithFirst = withFirst;
               sql = lt_buf_new();
               wsql = lt_buf_new();
               orderSql = v("");
               orderW = v("");
               hasOrder = v(false);
               subAlias = v("");
+              withFirst = v(true);
               renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(0));
               subSql = lt_trim(lt_buf_str(sql));
               subW = lt_trim(lt_buf_str(wsql));
@@ -5364,6 +5586,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               orderW = savedOrderW;
               hasOrder = savedHasOrder;
               subAlias = savedAlias;
+              withFirst = savedWithFirst;
               pushSql(lt_str_concat(v("("), lt_str_concat(subSql, v(")"))));
               pushW(lt_str_concat(v("("), lt_str_concat(subW, v(")"))));
               if (!lt_value_equals(subAliasText, v(""))) {
@@ -5372,7 +5595,7 @@ ArgumentValue renderNodes(ArgumentValue nodes, ArgumentValue mode) {
               }
             }
             else {
-              emitParam(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")));
+              renderNodes(lt_get(lt_get(lt_get(lt_index(lt_get(lt_get(node, v("functionCall")), v("arguments")), v(1)), v("argument")), v("chain")), v("values")), v(1));
             }
           }
           else {

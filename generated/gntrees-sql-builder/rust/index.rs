@@ -1258,7 +1258,13 @@ impl SqlBuilder {
               }
             }
           }
-          if (!lt::value_equals(&ordName.clone(), &lt::string(""))) {
+          else if (lt::truthy(&lt::has(&lt::get_var("item"), &lt::string("string")))) {
+            ordName = lt::call_fn("asString", &[lt::get_var("item")]);
+          }
+          if (lt::value_equals(&ordName.clone(), &lt::string(""))) {
+            panic!("{}", lt::as_string(&lt::string("sql-builder parse: order by item is not supported; use col(...) or a string")));
+          }
+          else {
             lt::set_var("tmp", lt::call_fn("identStr", &[ordName.clone()]));
             lt::set_var("orderSql", lt::str_concat(&lt::get_var("orderSql"), &lt::str_concat(&lt::get_var("tmp"), &dir.clone())));
             lt::set_var("orderW", lt::str_concat(&lt::get_var("orderW"), &lt::str_concat(&lt::get_var("tmp"), &dir.clone())));
@@ -1283,7 +1289,7 @@ impl SqlBuilder {
         });
         lt::def_fn("flushOrder", move |__args: &[lt::Value]| -> lt::Value {
           let __scope = lt::scope(&[]);
-          if (lt::truthy(&lt::get_var("hasOrder"))) {
+          if (lt::truthy(&lt::get_var("hasOrder")) && !lt::value_equals(&lt::get_var("orderSql"), &lt::string(""))) {
             lt::call_fn("pushSql", &[lt::string("ORDER")]);
             lt::call_fn("pushSql", &[lt::string("BY")]);
             lt::call_fn("pushW", &[lt::string("ORDER")]);
@@ -1303,8 +1309,10 @@ impl SqlBuilder {
         });
         for __lt_item_dialectNode in lt::array_items(&lt::get(&lt::get(&lt::get(&lt::get(&lt::get_var("root"), "schema"), "chain"), "chain"), "values")) {
           let __lt_scope_dialectNode = lt::scope(&[("dialectNode", __lt_item_dialectNode)]);
-          if (lt::value_equals(&lt::call_fn("normName", &[lt::get(&lt::get(&lt::get_var("dialectNode"), "functionCall"), "name")]), &lt::string("setdialect"))) {
-            lt::set_var("dialect", lt::get_key(&lt::get_key(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("dialectNode"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")), &lt::string("value")));
+          if (lt::truthy(&lt::has(&lt::get_var("dialectNode"), &lt::string("functionCall")))) {
+            if (lt::value_equals(&lt::call_fn("normName", &[lt::get(&lt::get(&lt::get_var("dialectNode"), "functionCall"), "name")]), &lt::string("setdialect"))) {
+              lt::set_var("dialect", lt::get_key(&lt::get_key(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("dialectNode"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")), &lt::string("value")));
+            }
           }
         }
         if (lt::value_equals(&lt::get_var("dialect"), &lt::string(""))) {
@@ -1327,6 +1335,7 @@ impl SqlBuilder {
           let mut savedOrderW = lt::string("");
           let mut savedHasOrder = lt::boolean(false);
           let mut savedAlias = lt::string("");
+          let mut savedWithFirst = lt::boolean(true);
           let mut subSql = lt::string("");
           let mut subW = lt::string("");
           let mut subAliasText = lt::string("");
@@ -1350,41 +1359,55 @@ impl SqlBuilder {
                     lt::set_var("orderW", lt::str_concat(&lt::get_var("orderW"), &lt::str_concat(&lt::string(" "), &lt::get_var("tmp"))));
                   }
                 }
+                else if (lt::truthy(&lt::has(&lt::get_var("node"), &lt::string("copy")))) {
+                  panic!("{}", lt::as_string(&lt::string("sql-builder parse: copy(...) is not supported; pass the builder directly")));
+                }
                 else {
                   if (lt::value_equals(&nameNorm.clone(), &lt::string("with"))) {
-                    savedSql = lt::get_var("sql");
-                    savedW = lt::get_var("wsql");
-                    savedOrderSql = lt::get_var("orderSql");
-                    savedOrderW = lt::get_var("orderW");
-                    savedHasOrder = lt::get_var("hasOrder");
-                    lt::set_var("sql", lt::buf_new());
-                    lt::set_var("wsql", lt::buf_new());
-                    lt::set_var("orderSql", lt::string(""));
-                    lt::set_var("orderW", lt::string(""));
-                    lt::set_var("hasOrder", lt::boolean(false));
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                    subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                    subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                    lt::set_var("sql", savedSql.clone());
-                    lt::set_var("wsql", savedW.clone());
-                    lt::set_var("orderSql", savedOrderSql.clone());
-                    lt::set_var("orderW", savedOrderW.clone());
-                    lt::set_var("hasOrder", savedHasOrder.clone());
-                    if (lt::value_equals(&lt::get_var("withFirst"), &lt::boolean(false))) {
-                      lt::set_var("sql", lt::buf_append(lt::get_var("sql"), lt::string(",")));
-                      lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::string(",")));
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                      savedSql = lt::get_var("sql");
+                      savedW = lt::get_var("wsql");
+                      savedOrderSql = lt::get_var("orderSql");
+                      savedOrderW = lt::get_var("orderW");
+                      savedHasOrder = lt::get_var("hasOrder");
+                      savedAlias = lt::get_var("subAlias");
+                      savedWithFirst = lt::get_var("withFirst");
+                      lt::set_var("sql", lt::buf_new());
+                      lt::set_var("wsql", lt::buf_new());
+                      lt::set_var("orderSql", lt::string(""));
+                      lt::set_var("orderW", lt::string(""));
+                      lt::set_var("hasOrder", lt::boolean(false));
+                      lt::set_var("subAlias", lt::string(""));
+                      lt::set_var("withFirst", lt::boolean(true));
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                      subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                      subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                      lt::set_var("sql", savedSql.clone());
+                      lt::set_var("wsql", savedW.clone());
+                      lt::set_var("orderSql", savedOrderSql.clone());
+                      lt::set_var("orderW", savedOrderW.clone());
+                      lt::set_var("hasOrder", savedHasOrder.clone());
+                      lt::set_var("subAlias", savedAlias.clone());
+                      lt::set_var("withFirst", savedWithFirst.clone());
+                      if (lt::value_equals(&lt::get_var("withFirst"), &lt::boolean(false))) {
+                        lt::set_var("sql", lt::buf_append(lt::get_var("sql"), lt::string(",")));
+                        lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::string(",")));
+                      }
+                      else {
+                        lt::set_var("withFirst", lt::boolean(false));
+                        lt::call_fn("pushSql", &[lt::string("WITH")]);
+                        lt::call_fn("pushW", &[lt::string("WITH")]);
+                      }
+                      lt::call_fn("pushSql", &[lt::call_fn("identStr", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument"))])])]);
+                      lt::call_fn("pushW", &[lt::call_fn("identStr", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument"))])])]);
+                      lt::call_fn("pushSql", &[lt::string("AS")]);
+                      lt::call_fn("pushW", &[lt::string("AS")]);
+                      lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                      lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                     }
                     else {
-                      lt::set_var("withFirst", lt::boolean(false));
-                      lt::call_fn("pushSql", &[lt::string("WITH")]);
-                      lt::call_fn("pushW", &[lt::string("WITH")]);
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: with() requires a builder statement")));
                     }
-                    lt::call_fn("pushSql", &[lt::call_fn("identStr", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument"))])])]);
-                    lt::call_fn("pushW", &[lt::call_fn("identStr", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument"))])])]);
-                    lt::call_fn("pushSql", &[lt::string("AS")]);
-                    lt::call_fn("pushW", &[lt::string("AS")]);
-                    lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                    lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                   }
                   else if (lt::value_equals(&nameNorm.clone(), &lt::string("transaction"))) {
                     lt::call_fn("pushSql", &[lt::string("BEGIN")]);
@@ -1419,12 +1442,14 @@ impl SqlBuilder {
                             savedOrderW = lt::get_var("orderW");
                             savedHasOrder = lt::get_var("hasOrder");
                             savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
                             lt::set_var("sql", lt::buf_new());
                             lt::set_var("wsql", lt::buf_new());
                             lt::set_var("orderSql", lt::string(""));
                             lt::set_var("orderW", lt::string(""));
                             lt::set_var("hasOrder", lt::boolean(false));
                             lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
                             lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("txnItem"), "chain"), "values"), lt::number(0)]);
                             subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                             subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -1435,6 +1460,7 @@ impl SqlBuilder {
                             lt::set_var("orderW", savedOrderW.clone());
                             lt::set_var("hasOrder", savedHasOrder.clone());
                             lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
                             lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                             lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                             if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -1443,7 +1469,7 @@ impl SqlBuilder {
                             }
                           }
                           else {
-                            lt::call_fn("emitParam", &[lt::get_var("txnItem")]);
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("txnItem"), "chain"), "values"), lt::number(1)]);
                           }
                         }
                         else {
@@ -1462,486 +1488,10 @@ impl SqlBuilder {
                     lt::call_fn("flushOrder", &[]);
                     lt::call_fn("pushSql", &[lt::string("SELECT")]);
                     lt::call_fn("pushW", &[lt::string("SELECT")]);
-                    let mut firstItem = lt::boolean(true);
-                    for __lt_item_item in lt::array_items(&lt::call_fn("itemsOf", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])) {
-                      let __lt_scope_item = lt::scope(&[("item", __lt_item_item)]);
-                      if (lt::value_equals(&firstItem.clone(), &lt::boolean(false))) {
-                        lt::set_var("sql", lt::buf_append(lt::get_var("sql"), lt::string(",")));
-                        lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::string(",")));
-                      }
-                      firstItem = lt::boolean(false);
-                      if (lt::truthy(&lt::has(&lt::get_var("item"), &lt::string("chain")))) {
-                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]));
-                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                        }
-                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("delete")))))) {
-                          savedSql = lt::get_var("sql");
-                          savedW = lt::get_var("wsql");
-                          savedOrderSql = lt::get_var("orderSql");
-                          savedOrderW = lt::get_var("orderW");
-                          savedHasOrder = lt::get_var("hasOrder");
-                          savedAlias = lt::get_var("subAlias");
-                          lt::set_var("sql", lt::buf_new());
-                          lt::set_var("wsql", lt::buf_new());
-                          lt::set_var("orderSql", lt::string(""));
-                          lt::set_var("orderW", lt::string(""));
-                          lt::set_var("hasOrder", lt::boolean(false));
-                          lt::set_var("subAlias", lt::string(""));
-                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(0)]);
-                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                          subAliasText = lt::get_var("subAlias");
-                          lt::set_var("sql", savedSql.clone());
-                          lt::set_var("wsql", savedW.clone());
-                          lt::set_var("orderSql", savedOrderSql.clone());
-                          lt::set_var("orderW", savedOrderW.clone());
-                          lt::set_var("hasOrder", savedHasOrder.clone());
-                          lt::set_var("subAlias", savedAlias.clone());
-                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                            lt::call_fn("pushSql", &[subAliasText.clone()]);
-                            lt::call_fn("pushW", &[subAliasText.clone()]);
-                          }
-                        }
-                        else {
-                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(1)]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("emitParam", &[lt::get_var("item")]);
-                      }
-                    }
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("from"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("FROM")]);
-                    lt::call_fn("pushW", &[lt::string("FROM")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                      }
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("object")))) {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
                     }
                     else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
-                    }
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("join"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("JOIN")]);
-                    lt::call_fn("pushW", &[lt::string("JOIN")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                      }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
-                    }
-                    lt::call_fn("pushSql", &[lt::string("ON")]);
-                    lt::call_fn("pushW", &[lt::string("ON")]);
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("leftjoin"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("LEFT JOIN")]);
-                    lt::call_fn("pushW", &[lt::string("LEFT JOIN")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                      }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
-                    }
-                    lt::call_fn("pushSql", &[lt::string("ON")]);
-                    lt::call_fn("pushW", &[lt::string("ON")]);
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("rightjoin"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("RIGHT JOIN")]);
-                    lt::call_fn("pushW", &[lt::string("RIGHT JOIN")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                      }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
-                    }
-                    lt::call_fn("pushSql", &[lt::string("ON")]);
-                    lt::call_fn("pushW", &[lt::string("ON")]);
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("innerjoin"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("INNER JOIN")]);
-                    lt::call_fn("pushW", &[lt::string("INNER JOIN")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                      }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
-                    }
-                    lt::call_fn("pushSql", &[lt::string("ON")]);
-                    lt::call_fn("pushW", &[lt::string("ON")]);
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("fulljoin"))) {
-                    if (lt::value_equals(&lt::get_var("dialect"), &lt::string("mysql"))) {
-                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: FULL JOIN is not supported by mysql")));
-                    }
-                    else {
-                      lt::call_fn("flushOrder", &[]);
-                      lt::call_fn("pushSql", &[lt::string("FULL JOIN")]);
-                      lt::call_fn("pushW", &[lt::string("FULL JOIN")]);
-                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                        }
-                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                          savedSql = lt::get_var("sql");
-                          savedW = lt::get_var("wsql");
-                          savedOrderSql = lt::get_var("orderSql");
-                          savedOrderW = lt::get_var("orderW");
-                          savedHasOrder = lt::get_var("hasOrder");
-                          savedAlias = lt::get_var("subAlias");
-                          lt::set_var("sql", lt::buf_new());
-                          lt::set_var("wsql", lt::buf_new());
-                          lt::set_var("orderSql", lt::string(""));
-                          lt::set_var("orderW", lt::string(""));
-                          lt::set_var("hasOrder", lt::boolean(false));
-                          lt::set_var("subAlias", lt::string(""));
-                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                          subAliasText = lt::get_var("subAlias");
-                          lt::set_var("sql", savedSql.clone());
-                          lt::set_var("wsql", savedW.clone());
-                          lt::set_var("orderSql", savedOrderSql.clone());
-                          lt::set_var("orderW", savedOrderW.clone());
-                          lt::set_var("hasOrder", savedHasOrder.clone());
-                          lt::set_var("subAlias", savedAlias.clone());
-                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                            lt::call_fn("pushSql", &[subAliasText.clone()]);
-                            lt::call_fn("pushW", &[subAliasText.clone()]);
-                          }
-                        }
-                        else {
-                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
-                      }
-                      lt::call_fn("pushSql", &[lt::string("ON")]);
-                      lt::call_fn("pushW", &[lt::string("ON")]);
-                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                    }
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("crossjoin"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("CROSS JOIN")]);
-                    lt::call_fn("pushW", &[lt::string("CROSS JOIN")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                      }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
-                    }
-                    lt::call_fn("pushSql", &[lt::string("ON")]);
-                    lt::call_fn("pushW", &[lt::string("ON")]);
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("where"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("WHERE")]);
-                    lt::call_fn("pushW", &[lt::string("WHERE")]);
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("groupby"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("GROUP BY")]);
-                    lt::call_fn("pushW", &[lt::string("GROUP BY")]);
-                    let mut firstItem = lt::boolean(true);
-                    for __lt_item_item in lt::array_items(&lt::call_fn("itemsOf", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])) {
-                      let __lt_scope_item = lt::scope(&[("item", __lt_item_item)]);
-                      if (lt::value_equals(&firstItem.clone(), &lt::boolean(false))) {
-                        lt::set_var("sql", lt::buf_append(lt::get_var("sql"), lt::string(",")));
-                        lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::string(",")));
-                      }
-                      firstItem = lt::boolean(false);
-                      if (lt::truthy(&lt::has(&lt::get_var("item"), &lt::string("chain")))) {
-                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]));
-                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                        }
-                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("delete")))))) {
-                          savedSql = lt::get_var("sql");
-                          savedW = lt::get_var("wsql");
-                          savedOrderSql = lt::get_var("orderSql");
-                          savedOrderW = lt::get_var("orderW");
-                          savedHasOrder = lt::get_var("hasOrder");
-                          savedAlias = lt::get_var("subAlias");
-                          lt::set_var("sql", lt::buf_new());
-                          lt::set_var("wsql", lt::buf_new());
-                          lt::set_var("orderSql", lt::string(""));
-                          lt::set_var("orderW", lt::string(""));
-                          lt::set_var("hasOrder", lt::boolean(false));
-                          lt::set_var("subAlias", lt::string(""));
-                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(0)]);
-                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                          subAliasText = lt::get_var("subAlias");
-                          lt::set_var("sql", savedSql.clone());
-                          lt::set_var("wsql", savedW.clone());
-                          lt::set_var("orderSql", savedOrderSql.clone());
-                          lt::set_var("orderW", savedOrderW.clone());
-                          lt::set_var("hasOrder", savedHasOrder.clone());
-                          lt::set_var("subAlias", savedAlias.clone());
-                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                            lt::call_fn("pushSql", &[subAliasText.clone()]);
-                            lt::call_fn("pushW", &[subAliasText.clone()]);
-                          }
-                        }
-                        else {
-                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(1)]);
-                        }
-                      }
-                      else {
-                        lt::call_fn("emitParam", &[lt::get_var("item")]);
-                      }
-                    }
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("having"))) {
-                    lt::call_fn("flushOrder", &[]);
-                    lt::call_fn("pushSql", &[lt::string("HAVING")]);
-                    lt::call_fn("pushW", &[lt::string("HAVING")]);
-                    lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
-                  }
-                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("returning"))) {
-                    if (lt::value_equals(&lt::get_var("dialect"), &lt::string("mysql"))) {
-                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: RETURNING is not supported by mysql")));
-                    }
-                    else {
-                      lt::call_fn("flushOrder", &[]);
-                      lt::call_fn("pushSql", &[lt::string("RETURNING")]);
-                      lt::call_fn("pushW", &[lt::string("RETURNING")]);
                       let mut firstItem = lt::boolean(true);
                       for __lt_item_item in lt::array_items(&lt::call_fn("itemsOf", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])) {
                         let __lt_scope_item = lt::scope(&[("item", __lt_item_item)]);
@@ -1962,12 +1512,14 @@ impl SqlBuilder {
                             savedOrderW = lt::get_var("orderW");
                             savedHasOrder = lt::get_var("hasOrder");
                             savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
                             lt::set_var("sql", lt::buf_new());
                             lt::set_var("wsql", lt::buf_new());
                             lt::set_var("orderSql", lt::string(""));
                             lt::set_var("orderW", lt::string(""));
                             lt::set_var("hasOrder", lt::boolean(false));
                             lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
                             lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(0)]);
                             subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                             subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -1978,6 +1530,7 @@ impl SqlBuilder {
                             lt::set_var("orderW", savedOrderW.clone());
                             lt::set_var("hasOrder", savedHasOrder.clone());
                             lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
                             lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                             lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                             if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -1991,6 +1544,599 @@ impl SqlBuilder {
                         }
                         else {
                           lt::call_fn("emitParam", &[lt::get_var("item")]);
+                        }
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("from"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("FROM")]);
+                    lt::call_fn("pushW", &[lt::string("FROM")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                        }
+                      }
+                      else {
+                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("join"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("JOIN")]);
+                    lt::call_fn("pushW", &[lt::string("JOIN")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                        }
+                      }
+                      else {
+                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      }
+                    }
+                    lt::call_fn("pushSql", &[lt::string("ON")]);
+                    lt::call_fn("pushW", &[lt::string("ON")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), &lt::string("chain")))) {
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("leftjoin"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("LEFT JOIN")]);
+                    lt::call_fn("pushW", &[lt::string("LEFT JOIN")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                        }
+                      }
+                      else {
+                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      }
+                    }
+                    lt::call_fn("pushSql", &[lt::string("ON")]);
+                    lt::call_fn("pushW", &[lt::string("ON")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), &lt::string("chain")))) {
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("rightjoin"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("RIGHT JOIN")]);
+                    lt::call_fn("pushW", &[lt::string("RIGHT JOIN")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                        }
+                      }
+                      else {
+                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      }
+                    }
+                    lt::call_fn("pushSql", &[lt::string("ON")]);
+                    lt::call_fn("pushW", &[lt::string("ON")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), &lt::string("chain")))) {
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("innerjoin"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("INNER JOIN")]);
+                    lt::call_fn("pushW", &[lt::string("INNER JOIN")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                        }
+                      }
+                      else {
+                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      }
+                    }
+                    lt::call_fn("pushSql", &[lt::string("ON")]);
+                    lt::call_fn("pushW", &[lt::string("ON")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), &lt::string("chain")))) {
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("fulljoin"))) {
+                    if (lt::value_equals(&lt::get_var("dialect"), &lt::string("mysql"))) {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: FULL JOIN is not supported by mysql")));
+                    }
+                    else {
+                      lt::call_fn("flushOrder", &[]);
+                      lt::call_fn("pushSql", &[lt::string("FULL JOIN")]);
+                      lt::call_fn("pushW", &[lt::string("FULL JOIN")]);
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                        lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                      }
+                      else {
+                        if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                          lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                          if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                            lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                          }
+                          else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                            savedSql = lt::get_var("sql");
+                            savedW = lt::get_var("wsql");
+                            savedOrderSql = lt::get_var("orderSql");
+                            savedOrderW = lt::get_var("orderW");
+                            savedHasOrder = lt::get_var("hasOrder");
+                            savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
+                            lt::set_var("sql", lt::buf_new());
+                            lt::set_var("wsql", lt::buf_new());
+                            lt::set_var("orderSql", lt::string(""));
+                            lt::set_var("orderW", lt::string(""));
+                            lt::set_var("hasOrder", lt::boolean(false));
+                            lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                            subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                            subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                            subAliasText = lt::get_var("subAlias");
+                            lt::set_var("sql", savedSql.clone());
+                            lt::set_var("wsql", savedW.clone());
+                            lt::set_var("orderSql", savedOrderSql.clone());
+                            lt::set_var("orderW", savedOrderW.clone());
+                            lt::set_var("hasOrder", savedHasOrder.clone());
+                            lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
+                            lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                            lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                            if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                              lt::call_fn("pushSql", &[subAliasText.clone()]);
+                              lt::call_fn("pushW", &[subAliasText.clone()]);
+                            }
+                          }
+                          else {
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                        }
+                      }
+                      lt::call_fn("pushSql", &[lt::string("ON")]);
+                      lt::call_fn("pushW", &[lt::string("ON")]);
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                      }
+                      else {
+                        panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("crossjoin"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("CROSS JOIN")]);
+                    lt::call_fn("pushW", &[lt::string("CROSS JOIN")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                        }
+                      }
+                      else {
+                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      }
+                    }
+                    lt::call_fn("pushSql", &[lt::string("ON")]);
+                    lt::call_fn("pushW", &[lt::string("ON")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), &lt::string("chain")))) {
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("where"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("WHERE")]);
+                    lt::call_fn("pushW", &[lt::string("WHERE")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("groupby"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("GROUP BY")]);
+                    lt::call_fn("pushW", &[lt::string("GROUP BY")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("object")))) {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
+                    }
+                    else {
+                      let mut firstItem = lt::boolean(true);
+                      for __lt_item_item in lt::array_items(&lt::call_fn("itemsOf", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])) {
+                        let __lt_scope_item = lt::scope(&[("item", __lt_item_item)]);
+                        if (lt::value_equals(&firstItem.clone(), &lt::boolean(false))) {
+                          lt::set_var("sql", lt::buf_append(lt::get_var("sql"), lt::string(",")));
+                          lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::string(",")));
+                        }
+                        firstItem = lt::boolean(false);
+                        if (lt::truthy(&lt::has(&lt::get_var("item"), &lt::string("chain")))) {
+                          lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]));
+                          if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                            lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                          }
+                          else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("delete")))))) {
+                            savedSql = lt::get_var("sql");
+                            savedW = lt::get_var("wsql");
+                            savedOrderSql = lt::get_var("orderSql");
+                            savedOrderW = lt::get_var("orderW");
+                            savedHasOrder = lt::get_var("hasOrder");
+                            savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
+                            lt::set_var("sql", lt::buf_new());
+                            lt::set_var("wsql", lt::buf_new());
+                            lt::set_var("orderSql", lt::string(""));
+                            lt::set_var("orderW", lt::string(""));
+                            lt::set_var("hasOrder", lt::boolean(false));
+                            lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(0)]);
+                            subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                            subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                            subAliasText = lt::get_var("subAlias");
+                            lt::set_var("sql", savedSql.clone());
+                            lt::set_var("wsql", savedW.clone());
+                            lt::set_var("orderSql", savedOrderSql.clone());
+                            lt::set_var("orderW", savedOrderW.clone());
+                            lt::set_var("hasOrder", savedHasOrder.clone());
+                            lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
+                            lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                            lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                            if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                              lt::call_fn("pushSql", &[subAliasText.clone()]);
+                              lt::call_fn("pushW", &[subAliasText.clone()]);
+                            }
+                          }
+                          else {
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(1)]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("emitParam", &[lt::get_var("item")]);
+                        }
+                      }
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("having"))) {
+                    lt::call_fn("flushOrder", &[]);
+                    lt::call_fn("pushSql", &[lt::string("HAVING")]);
+                    lt::call_fn("pushW", &[lt::string("HAVING")]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: where/having/join on requires a builder expression")));
+                    }
+                  }
+                  else if (lt::value_equals(&nameNorm.clone(), &lt::string("returning"))) {
+                    if (lt::value_equals(&lt::get_var("dialect"), &lt::string("mysql"))) {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: RETURNING is not supported by mysql")));
+                    }
+                    else {
+                      lt::call_fn("flushOrder", &[]);
+                      lt::call_fn("pushSql", &[lt::string("RETURNING")]);
+                      lt::call_fn("pushW", &[lt::string("RETURNING")]);
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("object")))) {
+                        panic!("{}", lt::as_string(&lt::string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")));
+                      }
+                      else {
+                        let mut firstItem = lt::boolean(true);
+                        for __lt_item_item in lt::array_items(&lt::call_fn("itemsOf", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])) {
+                          let __lt_scope_item = lt::scope(&[("item", __lt_item_item)]);
+                          if (lt::value_equals(&firstItem.clone(), &lt::boolean(false))) {
+                            lt::set_var("sql", lt::buf_append(lt::get_var("sql"), lt::string(",")));
+                            lt::set_var("wsql", lt::buf_append(lt::get_var("wsql"), lt::string(",")));
+                          }
+                          firstItem = lt::boolean(false);
+                          if (lt::truthy(&lt::has(&lt::get_var("item"), &lt::string("chain")))) {
+                            lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]));
+                            if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                              lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                            }
+                            else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values")]), &lt::string("delete")))))) {
+                              savedSql = lt::get_var("sql");
+                              savedW = lt::get_var("wsql");
+                              savedOrderSql = lt::get_var("orderSql");
+                              savedOrderW = lt::get_var("orderW");
+                              savedHasOrder = lt::get_var("hasOrder");
+                              savedAlias = lt::get_var("subAlias");
+                              savedWithFirst = lt::get_var("withFirst");
+                              lt::set_var("sql", lt::buf_new());
+                              lt::set_var("wsql", lt::buf_new());
+                              lt::set_var("orderSql", lt::string(""));
+                              lt::set_var("orderW", lt::string(""));
+                              lt::set_var("hasOrder", lt::boolean(false));
+                              lt::set_var("subAlias", lt::string(""));
+                              lt::set_var("withFirst", lt::boolean(true));
+                              lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(0)]);
+                              subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                              subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                              subAliasText = lt::get_var("subAlias");
+                              lt::set_var("sql", savedSql.clone());
+                              lt::set_var("wsql", savedW.clone());
+                              lt::set_var("orderSql", savedOrderSql.clone());
+                              lt::set_var("orderW", savedOrderW.clone());
+                              lt::set_var("hasOrder", savedHasOrder.clone());
+                              lt::set_var("subAlias", savedAlias.clone());
+                              lt::set_var("withFirst", savedWithFirst.clone());
+                              lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                              lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                              if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                                lt::call_fn("pushSql", &[subAliasText.clone()]);
+                                lt::call_fn("pushW", &[subAliasText.clone()]);
+                              }
+                            }
+                            else {
+                              lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("item"), "chain"), "values"), lt::number(1)]);
+                            }
+                          }
+                          else {
+                            lt::call_fn("emitParam", &[lt::get_var("item")]);
+                          }
                         }
                       }
                     }
@@ -2017,12 +2163,14 @@ impl SqlBuilder {
                         savedOrderW = lt::get_var("orderW");
                         savedHasOrder = lt::get_var("hasOrder");
                         savedAlias = lt::get_var("subAlias");
+                        savedWithFirst = lt::get_var("withFirst");
                         lt::set_var("sql", lt::buf_new());
                         lt::set_var("wsql", lt::buf_new());
                         lt::set_var("orderSql", lt::string(""));
                         lt::set_var("orderW", lt::string(""));
                         lt::set_var("hasOrder", lt::boolean(false));
                         lt::set_var("subAlias", lt::string(""));
+                        lt::set_var("withFirst", lt::boolean(true));
                         lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                         subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                         subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2033,6 +2181,7 @@ impl SqlBuilder {
                         lt::set_var("orderW", savedOrderW.clone());
                         lt::set_var("hasOrder", savedHasOrder.clone());
                         lt::set_var("subAlias", savedAlias.clone());
+                        lt::set_var("withFirst", savedWithFirst.clone());
                         lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                         lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                         if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2041,7 +2190,7 @@ impl SqlBuilder {
                         }
                       }
                       else {
-                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                       }
                     }
                     else {
@@ -2064,12 +2213,14 @@ impl SqlBuilder {
                         savedOrderW = lt::get_var("orderW");
                         savedHasOrder = lt::get_var("hasOrder");
                         savedAlias = lt::get_var("subAlias");
+                        savedWithFirst = lt::get_var("withFirst");
                         lt::set_var("sql", lt::buf_new());
                         lt::set_var("wsql", lt::buf_new());
                         lt::set_var("orderSql", lt::string(""));
                         lt::set_var("orderW", lt::string(""));
                         lt::set_var("hasOrder", lt::boolean(false));
                         lt::set_var("subAlias", lt::string(""));
+                        lt::set_var("withFirst", lt::boolean(true));
                         lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                         subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                         subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2080,6 +2231,7 @@ impl SqlBuilder {
                         lt::set_var("orderW", savedOrderW.clone());
                         lt::set_var("hasOrder", savedHasOrder.clone());
                         lt::set_var("subAlias", savedAlias.clone());
+                        lt::set_var("withFirst", savedWithFirst.clone());
                         lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                         lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                         if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2088,7 +2240,7 @@ impl SqlBuilder {
                         }
                       }
                       else {
-                        lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                       }
                     }
                     else {
@@ -2104,47 +2256,55 @@ impl SqlBuilder {
                   else if (lt::value_equals(&nameNorm.clone(), &lt::string("update"))) {
                     lt::call_fn("pushSql", &[lt::string("UPDATE")]);
                     lt::call_fn("pushW", &[lt::string("UPDATE")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                         }
                       }
                       else {
                         lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
                       }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
                     }
                     lt::call_fn("pushSql", &[lt::string("SET")]);
                     lt::call_fn("pushW", &[lt::string("SET")]);
@@ -2172,12 +2332,14 @@ impl SqlBuilder {
                           savedOrderW = lt::get_var("orderW");
                           savedHasOrder = lt::get_var("hasOrder");
                           savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
                           lt::set_var("sql", lt::buf_new());
                           lt::set_var("wsql", lt::buf_new());
                           lt::set_var("orderSql", lt::string(""));
                           lt::set_var("orderW", lt::string(""));
                           lt::set_var("hasOrder", lt::boolean(false));
                           lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
                           lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(0)]);
                           subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                           subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2188,6 +2350,7 @@ impl SqlBuilder {
                           lt::set_var("orderW", savedOrderW.clone());
                           lt::set_var("hasOrder", savedHasOrder.clone());
                           lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
                           lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                           lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                           if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2196,7 +2359,7 @@ impl SqlBuilder {
                           }
                         }
                         else {
-                          lt::call_fn("emitParam", &[lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak"))]);
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(1)]);
                         }
                       }
                       else {
@@ -2209,47 +2372,55 @@ impl SqlBuilder {
                     lt::call_fn("pushW", &[lt::string("INSERT")]);
                     lt::call_fn("pushSql", &[lt::string("INTO")]);
                     lt::call_fn("pushW", &[lt::string("INTO")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                         }
                       }
                       else {
                         lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
                       }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
                     }
                     lt::call_fn("pushSql", &[lt::string("(")]);
                     lt::call_fn("pushW", &[lt::string("(")]);
@@ -2290,12 +2461,14 @@ impl SqlBuilder {
                           savedOrderW = lt::get_var("orderW");
                           savedHasOrder = lt::get_var("hasOrder");
                           savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
                           lt::set_var("sql", lt::buf_new());
                           lt::set_var("wsql", lt::buf_new());
                           lt::set_var("orderSql", lt::string(""));
                           lt::set_var("orderW", lt::string(""));
                           lt::set_var("hasOrder", lt::boolean(false));
                           lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
                           lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("vk")), "chain"), "values"), lt::number(0)]);
                           subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                           subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2306,6 +2479,7 @@ impl SqlBuilder {
                           lt::set_var("orderW", savedOrderW.clone());
                           lt::set_var("hasOrder", savedHasOrder.clone());
                           lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
                           lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                           lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                           if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2314,7 +2488,7 @@ impl SqlBuilder {
                           }
                         }
                         else {
-                          lt::call_fn("emitParam", &[lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("vk"))]);
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("vk")), "chain"), "values"), lt::number(1)]);
                         }
                       }
                       else {
@@ -2329,47 +2503,55 @@ impl SqlBuilder {
                     lt::call_fn("pushW", &[lt::string("DELETE")]);
                     lt::call_fn("pushSql", &[lt::string("FROM")]);
                     lt::call_fn("pushW", &[lt::string("FROM")]);
-                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
-                      lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
-                      if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
-                        lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
-                      }
-                      else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
-                        savedSql = lt::get_var("sql");
-                        savedW = lt::get_var("wsql");
-                        savedOrderSql = lt::get_var("orderSql");
-                        savedOrderW = lt::get_var("orderW");
-                        savedHasOrder = lt::get_var("hasOrder");
-                        savedAlias = lt::get_var("subAlias");
-                        lt::set_var("sql", lt::buf_new());
-                        lt::set_var("wsql", lt::buf_new());
-                        lt::set_var("orderSql", lt::string(""));
-                        lt::set_var("orderW", lt::string(""));
-                        lt::set_var("hasOrder", lt::boolean(false));
-                        lt::set_var("subAlias", lt::string(""));
-                        lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
-                        subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
-                        subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
-                        subAliasText = lt::get_var("subAlias");
-                        lt::set_var("sql", savedSql.clone());
-                        lt::set_var("wsql", savedW.clone());
-                        lt::set_var("orderSql", savedOrderSql.clone());
-                        lt::set_var("orderW", savedOrderW.clone());
-                        lt::set_var("hasOrder", savedHasOrder.clone());
-                        lt::set_var("subAlias", savedAlias.clone());
-                        lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
-                        lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
-                        if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
-                          lt::call_fn("pushSql", &[subAliasText.clone()]);
-                          lt::call_fn("pushW", &[subAliasText.clone()]);
+                    if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("string")))) {
+                      lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
+                    }
+                    else {
+                      if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
+                        lt::set_var("tmpRef", lt::call_fn("isRef", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]));
+                        if (!lt::value_equals(&lt::get_var("tmpRef"), &lt::string(""))) {
+                          lt::call_fn("emitIdent", &[lt::get_var("tmpRef")]);
+                        }
+                        else if ((lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("select")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("with"))) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("values")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("insert")) || (lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("update")) || lt::value_equals(&lt::call_fn("firstKind", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values")]), &lt::string("delete")))))) {
+                          savedSql = lt::get_var("sql");
+                          savedW = lt::get_var("wsql");
+                          savedOrderSql = lt::get_var("orderSql");
+                          savedOrderW = lt::get_var("orderW");
+                          savedHasOrder = lt::get_var("hasOrder");
+                          savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
+                          lt::set_var("sql", lt::buf_new());
+                          lt::set_var("wsql", lt::buf_new());
+                          lt::set_var("orderSql", lt::string(""));
+                          lt::set_var("orderW", lt::string(""));
+                          lt::set_var("hasOrder", lt::boolean(false));
+                          lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
+                          subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
+                          subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
+                          subAliasText = lt::get_var("subAlias");
+                          lt::set_var("sql", savedSql.clone());
+                          lt::set_var("wsql", savedW.clone());
+                          lt::set_var("orderSql", savedOrderSql.clone());
+                          lt::set_var("orderW", savedOrderW.clone());
+                          lt::set_var("hasOrder", savedHasOrder.clone());
+                          lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
+                          lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
+                          lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
+                          if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
+                            lt::call_fn("pushSql", &[subAliasText.clone()]);
+                            lt::call_fn("pushW", &[subAliasText.clone()]);
+                          }
+                        }
+                        else {
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                         }
                       }
                       else {
                         lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
                       }
-                    }
-                    else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
                     }
                   }
                   else if (lt::value_equals(&nameNorm.clone(), &lt::string("set"))) {
@@ -2399,12 +2581,14 @@ impl SqlBuilder {
                           savedOrderW = lt::get_var("orderW");
                           savedHasOrder = lt::get_var("hasOrder");
                           savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
                           lt::set_var("sql", lt::buf_new());
                           lt::set_var("wsql", lt::buf_new());
                           lt::set_var("orderSql", lt::string(""));
                           lt::set_var("orderW", lt::string(""));
                           lt::set_var("hasOrder", lt::boolean(false));
                           lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
                           lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(0)]);
                           subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                           subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2415,6 +2599,7 @@ impl SqlBuilder {
                           lt::set_var("orderW", savedOrderW.clone());
                           lt::set_var("hasOrder", savedHasOrder.clone());
                           lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
                           lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                           lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                           if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2423,7 +2608,7 @@ impl SqlBuilder {
                           }
                         }
                         else {
-                          lt::call_fn("emitParam", &[lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak"))]);
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(1)]);
                         }
                       }
                       else {
@@ -2470,12 +2655,14 @@ impl SqlBuilder {
                               savedOrderW = lt::get_var("orderW");
                               savedHasOrder = lt::get_var("hasOrder");
                               savedAlias = lt::get_var("subAlias");
+                              savedWithFirst = lt::get_var("withFirst");
                               lt::set_var("sql", lt::buf_new());
                               lt::set_var("wsql", lt::buf_new());
                               lt::set_var("orderSql", lt::string(""));
                               lt::set_var("orderW", lt::string(""));
                               lt::set_var("hasOrder", lt::boolean(false));
                               lt::set_var("subAlias", lt::string(""));
+                              lt::set_var("withFirst", lt::boolean(true));
                               lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("ti"), "chain"), "values"), lt::number(0)]);
                               subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                               subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2486,6 +2673,7 @@ impl SqlBuilder {
                               lt::set_var("orderW", savedOrderW.clone());
                               lt::set_var("hasOrder", savedHasOrder.clone());
                               lt::set_var("subAlias", savedAlias.clone());
+                              lt::set_var("withFirst", savedWithFirst.clone());
                               lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                               lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                               if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2494,7 +2682,7 @@ impl SqlBuilder {
                               }
                             }
                             else {
-                              lt::call_fn("emitParam", &[lt::get_var("ti")]);
+                              lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("ti"), "chain"), "values"), lt::number(1)]);
                             }
                           }
                           else {
@@ -2532,12 +2720,14 @@ impl SqlBuilder {
                             savedOrderW = lt::get_var("orderW");
                             savedHasOrder = lt::get_var("hasOrder");
                             savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
                             lt::set_var("sql", lt::buf_new());
                             lt::set_var("wsql", lt::buf_new());
                             lt::set_var("orderSql", lt::string(""));
                             lt::set_var("orderW", lt::string(""));
                             lt::set_var("hasOrder", lt::boolean(false));
                             lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
                             lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("ti"), "chain"), "values"), lt::number(0)]);
                             subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                             subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2548,6 +2738,7 @@ impl SqlBuilder {
                             lt::set_var("orderW", savedOrderW.clone());
                             lt::set_var("hasOrder", savedHasOrder.clone());
                             lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
                             lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                             lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                             if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2556,7 +2747,7 @@ impl SqlBuilder {
                             }
                           }
                           else {
-                            lt::call_fn("emitParam", &[lt::get_var("ti")]);
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("ti"), "chain"), "values"), lt::number(1)]);
                           }
                         }
                         else {
@@ -2618,12 +2809,14 @@ impl SqlBuilder {
                             savedOrderW = lt::get_var("orderW");
                             savedHasOrder = lt::get_var("hasOrder");
                             savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
                             lt::set_var("sql", lt::buf_new());
                             lt::set_var("wsql", lt::buf_new());
                             lt::set_var("orderSql", lt::string(""));
                             lt::set_var("orderW", lt::string(""));
                             lt::set_var("hasOrder", lt::boolean(false));
                             lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
                             lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(0)]);
                             subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                             subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2634,6 +2827,7 @@ impl SqlBuilder {
                             lt::set_var("orderW", savedOrderW.clone());
                             lt::set_var("hasOrder", savedHasOrder.clone());
                             lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
                             lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                             lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                             if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2642,7 +2836,7 @@ impl SqlBuilder {
                             }
                           }
                           else {
-                            lt::call_fn("emitParam", &[lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak"))]);
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(1)]);
                           }
                         }
                         else {
@@ -2687,12 +2881,14 @@ impl SqlBuilder {
                             savedOrderW = lt::get_var("orderW");
                             savedHasOrder = lt::get_var("hasOrder");
                             savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
                             lt::set_var("sql", lt::buf_new());
                             lt::set_var("wsql", lt::buf_new());
                             lt::set_var("orderSql", lt::string(""));
                             lt::set_var("orderW", lt::string(""));
                             lt::set_var("hasOrder", lt::boolean(false));
                             lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
                             lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(0)]);
                             subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                             subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2703,6 +2899,7 @@ impl SqlBuilder {
                             lt::set_var("orderW", savedOrderW.clone());
                             lt::set_var("hasOrder", savedHasOrder.clone());
                             lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
                             lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                             lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                             if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2711,7 +2908,7 @@ impl SqlBuilder {
                             }
                           }
                           else {
-                            lt::call_fn("emitParam", &[lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak"))]);
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "object"), "value"), &lt::get_var("ak")), "chain"), "values"), lt::number(1)]);
                           }
                         }
                         else {
@@ -2751,12 +2948,12 @@ impl SqlBuilder {
                   first = lt::boolean(false);
                   if (lt::truthy(&hasLeft.clone())) {
                     base = left.clone();
+                    lt::call_fn("pushSql", &[base.clone()]);
+                    lt::call_fn("pushW", &[base.clone()]);
                   }
                   else {
-                    base = lt::string("?");
+                    panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call_fn("pushSql", &[base.clone()]);
-                  lt::call_fn("pushW", &[base.clone()]);
                   lt::call_fn("pushSql", &[op.clone()]);
                   lt::call_fn("pushW", &[op.clone()]);
                   if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
@@ -2771,12 +2968,14 @@ impl SqlBuilder {
                       savedOrderW = lt::get_var("orderW");
                       savedHasOrder = lt::get_var("hasOrder");
                       savedAlias = lt::get_var("subAlias");
+                      savedWithFirst = lt::get_var("withFirst");
                       lt::set_var("sql", lt::buf_new());
                       lt::set_var("wsql", lt::buf_new());
                       lt::set_var("orderSql", lt::string(""));
                       lt::set_var("orderW", lt::string(""));
                       lt::set_var("hasOrder", lt::boolean(false));
                       lt::set_var("subAlias", lt::string(""));
+                      lt::set_var("withFirst", lt::boolean(true));
                       lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                       subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                       subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2787,6 +2986,7 @@ impl SqlBuilder {
                       lt::set_var("orderW", savedOrderW.clone());
                       lt::set_var("hasOrder", savedHasOrder.clone());
                       lt::set_var("subAlias", savedAlias.clone());
+                      lt::set_var("withFirst", savedWithFirst.clone());
                       lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                       lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                       if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2795,7 +2995,7 @@ impl SqlBuilder {
                       }
                     }
                     else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                     }
                   }
                   else {
@@ -2823,12 +3023,14 @@ impl SqlBuilder {
                       savedOrderW = lt::get_var("orderW");
                       savedHasOrder = lt::get_var("hasOrder");
                       savedAlias = lt::get_var("subAlias");
+                      savedWithFirst = lt::get_var("withFirst");
                       lt::set_var("sql", lt::buf_new());
                       lt::set_var("wsql", lt::buf_new());
                       lt::set_var("orderSql", lt::string(""));
                       lt::set_var("orderW", lt::string(""));
                       lt::set_var("hasOrder", lt::boolean(false));
                       lt::set_var("subAlias", lt::string(""));
+                      lt::set_var("withFirst", lt::boolean(true));
                       lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                       subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                       subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2839,6 +3041,7 @@ impl SqlBuilder {
                       lt::set_var("orderW", savedOrderW.clone());
                       lt::set_var("hasOrder", savedHasOrder.clone());
                       lt::set_var("subAlias", savedAlias.clone());
+                      lt::set_var("withFirst", savedWithFirst.clone());
                       lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                       lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                       if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2847,7 +3050,7 @@ impl SqlBuilder {
                       }
                     }
                     else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                     }
                   }
                   else {
@@ -2865,12 +3068,12 @@ impl SqlBuilder {
                       first = lt::boolean(false);
                       if (lt::truthy(&hasLeft.clone())) {
                         base = left.clone();
+                        lt::call_fn("pushSql", &[base.clone()]);
+                        lt::call_fn("pushW", &[base.clone()]);
                       }
                       else {
-                        base = lt::string("?");
+                        panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                       }
-                      lt::call_fn("pushSql", &[base.clone()]);
-                      lt::call_fn("pushW", &[base.clone()]);
                       lt::call_fn("pushSql", &[lt::string("IN")]);
                       lt::call_fn("pushW", &[lt::string("IN")]);
                       savedSql = lt::get_var("sql");
@@ -2879,12 +3082,14 @@ impl SqlBuilder {
                       savedOrderW = lt::get_var("orderW");
                       savedHasOrder = lt::get_var("hasOrder");
                       savedAlias = lt::get_var("subAlias");
+                      savedWithFirst = lt::get_var("withFirst");
                       lt::set_var("sql", lt::buf_new());
                       lt::set_var("wsql", lt::buf_new());
                       lt::set_var("orderSql", lt::string(""));
                       lt::set_var("orderW", lt::string(""));
                       lt::set_var("hasOrder", lt::boolean(false));
                       lt::set_var("subAlias", lt::string(""));
+                      lt::set_var("withFirst", lt::boolean(true));
                       lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                       subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                       subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2895,6 +3100,7 @@ impl SqlBuilder {
                       lt::set_var("orderW", savedOrderW.clone());
                       lt::set_var("hasOrder", savedHasOrder.clone());
                       lt::set_var("subAlias", savedAlias.clone());
+                      lt::set_var("withFirst", savedWithFirst.clone());
                       lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                       lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                       if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2910,12 +3116,12 @@ impl SqlBuilder {
                       first = lt::boolean(false);
                       if (lt::truthy(&hasLeft.clone())) {
                         base = left.clone();
+                        lt::call_fn("pushSql", &[base.clone()]);
+                        lt::call_fn("pushW", &[base.clone()]);
                       }
                       else {
-                        base = lt::string("?");
+                        panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                       }
-                      lt::call_fn("pushSql", &[base.clone()]);
-                      lt::call_fn("pushW", &[base.clone()]);
                       lt::call_fn("pushSql", &[lt::string("IN (")]);
                       lt::call_fn("pushW", &[lt::string("IN (")]);
                       let mut inFirst = lt::boolean(true);
@@ -2938,12 +3144,14 @@ impl SqlBuilder {
                             savedOrderW = lt::get_var("orderW");
                             savedHasOrder = lt::get_var("hasOrder");
                             savedAlias = lt::get_var("subAlias");
+                            savedWithFirst = lt::get_var("withFirst");
                             lt::set_var("sql", lt::buf_new());
                             lt::set_var("wsql", lt::buf_new());
                             lt::set_var("orderSql", lt::string(""));
                             lt::set_var("orderW", lt::string(""));
                             lt::set_var("hasOrder", lt::boolean(false));
                             lt::set_var("subAlias", lt::string(""));
+                            lt::set_var("withFirst", lt::boolean(true));
                             lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("iv"), "chain"), "values"), lt::number(0)]);
                             subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                             subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -2954,6 +3162,7 @@ impl SqlBuilder {
                             lt::set_var("orderW", savedOrderW.clone());
                             lt::set_var("hasOrder", savedHasOrder.clone());
                             lt::set_var("subAlias", savedAlias.clone());
+                            lt::set_var("withFirst", savedWithFirst.clone());
                             lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                             lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                             if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -2962,7 +3171,7 @@ impl SqlBuilder {
                             }
                           }
                           else {
-                            lt::call_fn("emitParam", &[lt::get_var("iv")]);
+                            lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("iv"), "chain"), "values"), lt::number(1)]);
                           }
                         }
                         else {
@@ -2981,12 +3190,12 @@ impl SqlBuilder {
                     first = lt::boolean(false);
                     if (lt::truthy(&hasLeft.clone())) {
                       base = left.clone();
+                      lt::call_fn("pushSql", &[base.clone()]);
+                      lt::call_fn("pushW", &[base.clone()]);
                     }
                     else {
-                      base = lt::string("?");
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                     }
-                    lt::call_fn("pushSql", &[base.clone()]);
-                    lt::call_fn("pushW", &[base.clone()]);
                     lt::call_fn("pushSql", &[lt::string("IN (")]);
                     lt::call_fn("pushW", &[lt::string("IN (")]);
                     let mut inFirst = lt::boolean(true);
@@ -3009,12 +3218,14 @@ impl SqlBuilder {
                           savedOrderW = lt::get_var("orderW");
                           savedHasOrder = lt::get_var("hasOrder");
                           savedAlias = lt::get_var("subAlias");
+                          savedWithFirst = lt::get_var("withFirst");
                           lt::set_var("sql", lt::buf_new());
                           lt::set_var("wsql", lt::buf_new());
                           lt::set_var("orderSql", lt::string(""));
                           lt::set_var("orderW", lt::string(""));
                           lt::set_var("hasOrder", lt::boolean(false));
                           lt::set_var("subAlias", lt::string(""));
+                          lt::set_var("withFirst", lt::boolean(true));
                           lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("iv"), "chain"), "values"), lt::number(0)]);
                           subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                           subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -3025,6 +3236,7 @@ impl SqlBuilder {
                           lt::set_var("orderW", savedOrderW.clone());
                           lt::set_var("hasOrder", savedHasOrder.clone());
                           lt::set_var("subAlias", savedAlias.clone());
+                          lt::set_var("withFirst", savedWithFirst.clone());
                           lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                           lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                           if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -3033,7 +3245,7 @@ impl SqlBuilder {
                           }
                         }
                         else {
-                          lt::call_fn("emitParam", &[lt::get_var("iv")]);
+                          lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_var("iv"), "chain"), "values"), lt::number(1)]);
                         }
                       }
                       else {
@@ -3053,12 +3265,12 @@ impl SqlBuilder {
                   first = lt::boolean(false);
                   if (lt::truthy(&hasLeft.clone())) {
                     base = left.clone();
+                    lt::call_fn("pushSql", &[base.clone()]);
+                    lt::call_fn("pushW", &[base.clone()]);
                   }
                   else {
-                    base = lt::string("?");
+                    panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call_fn("pushSql", &[base.clone()]);
-                  lt::call_fn("pushW", &[base.clone()]);
                   lt::call_fn("pushSql", &[lt::string("BETWEEN")]);
                   lt::call_fn("pushW", &[lt::string("BETWEEN")]);
                   if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), &lt::string("chain")))) {
@@ -3073,12 +3285,14 @@ impl SqlBuilder {
                       savedOrderW = lt::get_var("orderW");
                       savedHasOrder = lt::get_var("hasOrder");
                       savedAlias = lt::get_var("subAlias");
+                      savedWithFirst = lt::get_var("withFirst");
                       lt::set_var("sql", lt::buf_new());
                       lt::set_var("wsql", lt::buf_new());
                       lt::set_var("orderSql", lt::string(""));
                       lt::set_var("orderW", lt::string(""));
                       lt::set_var("hasOrder", lt::boolean(false));
                       lt::set_var("subAlias", lt::string(""));
+                      lt::set_var("withFirst", lt::boolean(true));
                       lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                       subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                       subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -3089,6 +3303,7 @@ impl SqlBuilder {
                       lt::set_var("orderW", savedOrderW.clone());
                       lt::set_var("hasOrder", savedHasOrder.clone());
                       lt::set_var("subAlias", savedAlias.clone());
+                      lt::set_var("withFirst", savedWithFirst.clone());
                       lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                       lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                       if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -3097,7 +3312,7 @@ impl SqlBuilder {
                       }
                     }
                     else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))]);
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                     }
                   }
                   else {
@@ -3117,12 +3332,14 @@ impl SqlBuilder {
                       savedOrderW = lt::get_var("orderW");
                       savedHasOrder = lt::get_var("hasOrder");
                       savedAlias = lt::get_var("subAlias");
+                      savedWithFirst = lt::get_var("withFirst");
                       lt::set_var("sql", lt::buf_new());
                       lt::set_var("wsql", lt::buf_new());
                       lt::set_var("orderSql", lt::string(""));
                       lt::set_var("orderW", lt::string(""));
                       lt::set_var("hasOrder", lt::boolean(false));
                       lt::set_var("subAlias", lt::string(""));
+                      lt::set_var("withFirst", lt::boolean(true));
                       lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                       subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                       subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -3133,6 +3350,7 @@ impl SqlBuilder {
                       lt::set_var("orderW", savedOrderW.clone());
                       lt::set_var("hasOrder", savedHasOrder.clone());
                       lt::set_var("subAlias", savedAlias.clone());
+                      lt::set_var("withFirst", savedWithFirst.clone());
                       lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                       lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                       if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -3141,7 +3359,7 @@ impl SqlBuilder {
                       }
                     }
                     else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument"))]);
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                     }
                   }
                   else {
@@ -3157,12 +3375,12 @@ impl SqlBuilder {
                   first = lt::boolean(false);
                   if (lt::truthy(&hasLeft.clone())) {
                     base = left.clone();
+                    lt::call_fn("pushSql", &[base.clone()]);
+                    lt::call_fn("pushW", &[base.clone()]);
                   }
                   else {
-                    base = lt::string("?");
+                    panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call_fn("pushSql", &[base.clone()]);
-                  lt::call_fn("pushW", &[base.clone()]);
                   lt::call_fn("pushSql", &[lt::string("IS NULL")]);
                   lt::call_fn("pushW", &[lt::string("IS NULL")]);
                   hasLeft = lt::boolean(false);
@@ -3175,12 +3393,12 @@ impl SqlBuilder {
                   first = lt::boolean(false);
                   if (lt::truthy(&hasLeft.clone())) {
                     base = left.clone();
+                    lt::call_fn("pushSql", &[base.clone()]);
+                    lt::call_fn("pushW", &[base.clone()]);
                   }
                   else {
-                    base = lt::string("?");
+                    panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call_fn("pushSql", &[base.clone()]);
-                  lt::call_fn("pushW", &[base.clone()]);
                   lt::call_fn("pushSql", &[lt::string("IS NOT NULL")]);
                   lt::call_fn("pushW", &[lt::string("IS NOT NULL")]);
                   hasLeft = lt::boolean(false);
@@ -3228,13 +3446,15 @@ impl SqlBuilder {
                 }
                 else if (lt::value_equals(&pn.clone(), &lt::string("as"))) {
                   if (lt::truthy(&hasLeft.clone())) {
-                    base = left.clone();
+                    if (lt::truthy(&hasLeft.clone())) {
+                      base = left.clone();
+                      lt::call_fn("pushSql", &[base.clone()]);
+                      lt::call_fn("pushW", &[base.clone()]);
+                    }
+                    else {
+                      panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
+                    }
                   }
-                  else {
-                    base = lt::string("?");
-                  }
-                  lt::call_fn("pushSql", &[base.clone()]);
-                  lt::call_fn("pushW", &[base.clone()]);
                   lt::call_fn("pushSql", &[lt::string("AS")]);
                   lt::call_fn("pushW", &[lt::string("AS")]);
                   lt::call_fn("emitIdent", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
@@ -3248,12 +3468,12 @@ impl SqlBuilder {
                   first = lt::boolean(false);
                   if (lt::truthy(&hasLeft.clone())) {
                     base = left.clone();
+                    lt::call_fn("pushSql", &[base.clone()]);
+                    lt::call_fn("pushW", &[base.clone()]);
                   }
                   else {
-                    base = lt::string("?");
+                    panic!("{}", lt::as_string(&lt::string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")));
                   }
-                  lt::call_fn("pushSql", &[base.clone()]);
-                  lt::call_fn("pushW", &[base.clone()]);
                   lt::call_fn("pushSql", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
                   lt::call_fn("pushW", &[lt::call_fn("asString", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(0)), &lt::string("argument"))])]);
                   if (lt::truthy(&lt::has(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), &lt::string("chain")))) {
@@ -3268,12 +3488,14 @@ impl SqlBuilder {
                       savedOrderW = lt::get_var("orderW");
                       savedHasOrder = lt::get_var("hasOrder");
                       savedAlias = lt::get_var("subAlias");
+                      savedWithFirst = lt::get_var("withFirst");
                       lt::set_var("sql", lt::buf_new());
                       lt::set_var("wsql", lt::buf_new());
                       lt::set_var("orderSql", lt::string(""));
                       lt::set_var("orderW", lt::string(""));
                       lt::set_var("hasOrder", lt::boolean(false));
                       lt::set_var("subAlias", lt::string(""));
+                      lt::set_var("withFirst", lt::boolean(true));
                       lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(0)]);
                       subSql = lt::trim(&lt::buf_str(&lt::get_var("sql")));
                       subW = lt::trim(&lt::buf_str(&lt::get_var("wsql")));
@@ -3284,6 +3506,7 @@ impl SqlBuilder {
                       lt::set_var("orderW", savedOrderW.clone());
                       lt::set_var("hasOrder", savedHasOrder.clone());
                       lt::set_var("subAlias", savedAlias.clone());
+                      lt::set_var("withFirst", savedWithFirst.clone());
                       lt::call_fn("pushSql", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subSql.clone(), &lt::string(")")))]);
                       lt::call_fn("pushW", &[lt::str_concat(&lt::string("("), &lt::str_concat(&subW.clone(), &lt::string(")")))]);
                       if (!lt::value_equals(&subAliasText.clone(), &lt::string(""))) {
@@ -3292,7 +3515,7 @@ impl SqlBuilder {
                       }
                     }
                     else {
-                      lt::call_fn("emitParam", &[lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument"))]);
+                      lt::call_fn("renderNodes", &[lt::get(&lt::get(&lt::get_key(&lt::index(&lt::get(&lt::get(&lt::get_var("node"), "functionCall"), "arguments"), &lt::number(1)), &lt::string("argument")), "chain"), "values"), lt::number(1)]);
                     }
                   }
                   else {

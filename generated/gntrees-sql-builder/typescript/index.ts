@@ -2524,8 +2524,16 @@ export class SqlBuilder {
             ordName = asString(on["functionCall"]["arguments"][0]["argument"]);
           }
         }
+      } else if (!!Object.prototype.hasOwnProperty.call(item, "string")) {
+        ordName = asString(item);
       }
-      if (ordName !== "") {
+      if (ordName === "") {
+        throw new Error(
+          String(
+            "sql-builder parse: order by item is not supported; use col(...) or a string",
+          ),
+        );
+      } else {
         tmp = identStr(ordName);
         orderSql = orderSql + (tmp + dir);
         orderW = orderW + (tmp + dir);
@@ -2545,7 +2553,7 @@ export class SqlBuilder {
       return null;
     }
     function flushOrder() {
-      if (!!hasOrder) {
+      if (!!hasOrder && orderSql !== "") {
         pushSql("ORDER");
         pushSql("BY");
         pushW("ORDER");
@@ -2563,11 +2571,13 @@ export class SqlBuilder {
       return null;
     }
     for (const dialectNode of root["schema"]["chain"]["chain"]["values"]) {
-      if (normName(dialectNode["functionCall"]["name"]) === "setdialect") {
-        dialect =
-          dialectNode["functionCall"]["arguments"][0]["argument"]["string"][
-            "value"
-          ];
+      if (!!Object.prototype.hasOwnProperty.call(dialectNode, "functionCall")) {
+        if (normName(dialectNode["functionCall"]["name"]) === "setdialect") {
+          dialect =
+            dialectNode["functionCall"]["arguments"][0]["argument"]["string"][
+              "value"
+            ];
+        }
       }
     }
     if (dialect === "") {
@@ -2593,6 +2603,7 @@ export class SqlBuilder {
       let savedOrderW = "";
       let savedHasOrder = false;
       let savedAlias = "";
+      let savedWithFirst = true;
       let subSql = "";
       let subW = "";
       let subAliasText = "";
@@ -2613,53 +2624,82 @@ export class SqlBuilder {
                 orderSql = orderSql + (" " + tmp);
                 orderW = orderW + (" " + tmp);
               }
+            } else if (!!Object.prototype.hasOwnProperty.call(node, "copy")) {
+              throw new Error(
+                String(
+                  "sql-builder parse: copy(...) is not supported; pass the builder directly",
+                ),
+              );
             } else {
               if (nameNorm === "with") {
-                savedSql = sql;
-                savedW = wsql;
-                savedOrderSql = orderSql;
-                savedOrderW = orderW;
-                savedHasOrder = hasOrder;
-                sql = [];
-                wsql = [];
-                orderSql = "";
-                orderW = "";
-                hasOrder = false;
-                renderNodes(
-                  node["functionCall"]["arguments"][0]["argument"]["chain"][
-                    "values"
-                  ],
-                  0,
-                );
-                subSql = sql.join("").trim();
-                subW = wsql.join("").trim();
-                sql = savedSql;
-                wsql = savedW;
-                orderSql = savedOrderSql;
-                orderW = savedOrderW;
-                hasOrder = savedHasOrder;
-                if (withFirst === false) {
-                  sql = (sql.push(","), sql);
-                  wsql = (wsql.push(","), wsql);
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "chain",
+                  )
+                ) {
+                  savedSql = sql;
+                  savedW = wsql;
+                  savedOrderSql = orderSql;
+                  savedOrderW = orderW;
+                  savedHasOrder = hasOrder;
+                  savedAlias = subAlias;
+                  savedWithFirst = withFirst;
+                  sql = [];
+                  wsql = [];
+                  orderSql = "";
+                  orderW = "";
+                  hasOrder = false;
+                  subAlias = "";
+                  withFirst = true;
+                  renderNodes(
+                    node["functionCall"]["arguments"][0]["argument"]["chain"][
+                      "values"
+                    ],
+                    0,
+                  );
+                  subSql = sql.join("").trim();
+                  subW = wsql.join("").trim();
+                  sql = savedSql;
+                  wsql = savedW;
+                  orderSql = savedOrderSql;
+                  orderW = savedOrderW;
+                  hasOrder = savedHasOrder;
+                  subAlias = savedAlias;
+                  withFirst = savedWithFirst;
+                  if (withFirst === false) {
+                    sql = (sql.push(","), sql);
+                    wsql = (wsql.push(","), wsql);
+                  } else {
+                    withFirst = false;
+                    pushSql("WITH");
+                    pushW("WITH");
+                  }
+                  pushSql(
+                    identStr(
+                      asString(
+                        node["functionCall"]["arguments"][1]["argument"],
+                      ),
+                    ),
+                  );
+                  pushW(
+                    identStr(
+                      asString(
+                        node["functionCall"]["arguments"][1]["argument"],
+                      ),
+                    ),
+                  );
+                  pushSql("AS");
+                  pushW("AS");
+                  pushSql("(" + (subSql + ")"));
+                  pushW("(" + (subW + ")"));
                 } else {
-                  withFirst = false;
-                  pushSql("WITH");
-                  pushW("WITH");
+                  throw new Error(
+                    String(
+                      "sql-builder parse: with() requires a builder statement",
+                    ),
+                  );
                 }
-                pushSql(
-                  identStr(
-                    asString(node["functionCall"]["arguments"][1]["argument"]),
-                  ),
-                );
-                pushW(
-                  identStr(
-                    asString(node["functionCall"]["arguments"][1]["argument"]),
-                  ),
-                );
-                pushSql("AS");
-                pushW("AS");
-                pushSql("(" + (subSql + ")"));
-                pushW("(" + (subW + ")"));
               } else if (nameNorm === "transaction") {
                 pushSql("BEGIN");
                 pushW("BEGIN");
@@ -2704,12 +2744,14 @@ export class SqlBuilder {
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = [];
                         wsql = [];
                         orderSql = "";
                         orderW = "";
                         hasOrder = false;
                         subAlias = "";
+                        withFirst = true;
                         renderNodes(txnItem["chain"]["values"], 0);
                         subSql = sql.join("").trim();
                         subW = wsql.join("").trim();
@@ -2720,6 +2762,7 @@ export class SqlBuilder {
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         pushSql("(" + (subSql + ")"));
                         pushW("(" + (subW + ")"));
                         if (subAliasText !== "") {
@@ -2727,7 +2770,7 @@ export class SqlBuilder {
                           pushW(subAliasText);
                         }
                       } else {
-                        emitParam(txnItem);
+                        renderNodes(txnItem["chain"]["values"], 1);
                       }
                     } else {
                       emitParam(txnItem);
@@ -2744,60 +2787,76 @@ export class SqlBuilder {
                 flushOrder();
                 pushSql("SELECT");
                 pushW("SELECT");
-                let firstItem = true;
-                for (const item of itemsOf(
-                  node["functionCall"]["arguments"][0]["argument"],
-                )) {
-                  if (firstItem === false) {
-                    sql = (sql.push(","), sql);
-                    wsql = (wsql.push(","), wsql);
-                  }
-                  firstItem = false;
-                  if (!!Object.prototype.hasOwnProperty.call(item, "chain")) {
-                    tmpRef = isRef(item["chain"]["values"]);
-                    if (tmpRef !== "") {
-                      emitIdent(tmpRef);
-                    } else if (
-                      firstKind(item["chain"]["values"]) === "select" ||
-                      firstKind(item["chain"]["values"]) === "with" ||
-                      firstKind(item["chain"]["values"]) === "values" ||
-                      firstKind(item["chain"]["values"]) === "insert" ||
-                      firstKind(item["chain"]["values"]) === "update" ||
-                      firstKind(item["chain"]["values"]) === "delete"
-                    ) {
-                      savedSql = sql;
-                      savedW = wsql;
-                      savedOrderSql = orderSql;
-                      savedOrderW = orderW;
-                      savedHasOrder = hasOrder;
-                      savedAlias = subAlias;
-                      sql = [];
-                      wsql = [];
-                      orderSql = "";
-                      orderW = "";
-                      hasOrder = false;
-                      subAlias = "";
-                      renderNodes(item["chain"]["values"], 0);
-                      subSql = sql.join("").trim();
-                      subW = wsql.join("").trim();
-                      subAliasText = subAlias;
-                      sql = savedSql;
-                      wsql = savedW;
-                      orderSql = savedOrderSql;
-                      orderW = savedOrderW;
-                      hasOrder = savedHasOrder;
-                      subAlias = savedAlias;
-                      pushSql("(" + (subSql + ")"));
-                      pushW("(" + (subW + ")"));
-                      if (subAliasText !== "") {
-                        pushSql(subAliasText);
-                        pushW(subAliasText);
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "object",
+                  )
+                ) {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)",
+                    ),
+                  );
+                } else {
+                  let firstItem = true;
+                  for (const item of itemsOf(
+                    node["functionCall"]["arguments"][0]["argument"],
+                  )) {
+                    if (firstItem === false) {
+                      sql = (sql.push(","), sql);
+                      wsql = (wsql.push(","), wsql);
+                    }
+                    firstItem = false;
+                    if (!!Object.prototype.hasOwnProperty.call(item, "chain")) {
+                      tmpRef = isRef(item["chain"]["values"]);
+                      if (tmpRef !== "") {
+                        emitIdent(tmpRef);
+                      } else if (
+                        firstKind(item["chain"]["values"]) === "select" ||
+                        firstKind(item["chain"]["values"]) === "with" ||
+                        firstKind(item["chain"]["values"]) === "values" ||
+                        firstKind(item["chain"]["values"]) === "insert" ||
+                        firstKind(item["chain"]["values"]) === "update" ||
+                        firstKind(item["chain"]["values"]) === "delete"
+                      ) {
+                        savedSql = sql;
+                        savedW = wsql;
+                        savedOrderSql = orderSql;
+                        savedOrderW = orderW;
+                        savedHasOrder = hasOrder;
+                        savedAlias = subAlias;
+                        savedWithFirst = withFirst;
+                        sql = [];
+                        wsql = [];
+                        orderSql = "";
+                        orderW = "";
+                        hasOrder = false;
+                        subAlias = "";
+                        withFirst = true;
+                        renderNodes(item["chain"]["values"], 0);
+                        subSql = sql.join("").trim();
+                        subW = wsql.join("").trim();
+                        subAliasText = subAlias;
+                        sql = savedSql;
+                        wsql = savedW;
+                        orderSql = savedOrderSql;
+                        orderW = savedOrderW;
+                        hasOrder = savedHasOrder;
+                        subAlias = savedAlias;
+                        withFirst = savedWithFirst;
+                        pushSql("(" + (subSql + ")"));
+                        pushW("(" + (subW + ")"));
+                        if (subAliasText !== "") {
+                          pushSql(subAliasText);
+                          pushW(subAliasText);
+                        }
+                      } else {
+                        renderNodes(item["chain"]["values"], 1);
                       }
                     } else {
-                      renderNodes(item["chain"]["values"], 1);
+                      emitParam(item);
                     }
-                  } else {
-                    emitParam(item);
                   }
                 }
               } else if (nameNorm === "from") {
@@ -2807,507 +2866,13 @@ export class SqlBuilder {
                 if (
                   !!Object.prototype.hasOwnProperty.call(
                     node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
+                    "string",
                   )
                 ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
-                  );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
-                  ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      0,
-                    );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
-                    }
-                  } else {
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      1,
-                    );
-                  }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
-                }
-              } else if (nameNorm === "join") {
-                flushOrder();
-                pushSql("JOIN");
-                pushW("JOIN");
-                if (
-                  !!Object.prototype.hasOwnProperty.call(
-                    node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
-                  )
-                ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
-                  );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
-                  ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      0,
-                    );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
-                    }
-                  } else {
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      1,
-                    );
-                  }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
-                }
-                pushSql("ON");
-                pushW("ON");
-                renderNodes(
-                  node["functionCall"]["arguments"][1]["argument"]["chain"][
-                    "values"
-                  ],
-                  1,
-                );
-              } else if (nameNorm === "leftjoin") {
-                flushOrder();
-                pushSql("LEFT JOIN");
-                pushW("LEFT JOIN");
-                if (
-                  !!Object.prototype.hasOwnProperty.call(
-                    node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
-                  )
-                ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
-                  );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
-                  ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      0,
-                    );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
-                    }
-                  } else {
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      1,
-                    );
-                  }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
-                }
-                pushSql("ON");
-                pushW("ON");
-                renderNodes(
-                  node["functionCall"]["arguments"][1]["argument"]["chain"][
-                    "values"
-                  ],
-                  1,
-                );
-              } else if (nameNorm === "rightjoin") {
-                flushOrder();
-                pushSql("RIGHT JOIN");
-                pushW("RIGHT JOIN");
-                if (
-                  !!Object.prototype.hasOwnProperty.call(
-                    node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
-                  )
-                ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
-                  );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
-                  ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      0,
-                    );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
-                    }
-                  } else {
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      1,
-                    );
-                  }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
-                }
-                pushSql("ON");
-                pushW("ON");
-                renderNodes(
-                  node["functionCall"]["arguments"][1]["argument"]["chain"][
-                    "values"
-                  ],
-                  1,
-                );
-              } else if (nameNorm === "innerjoin") {
-                flushOrder();
-                pushSql("INNER JOIN");
-                pushW("INNER JOIN");
-                if (
-                  !!Object.prototype.hasOwnProperty.call(
-                    node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
-                  )
-                ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
-                  );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
-                  ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      0,
-                    );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
-                    }
-                  } else {
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      1,
-                    );
-                  }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
-                }
-                pushSql("ON");
-                pushW("ON");
-                renderNodes(
-                  node["functionCall"]["arguments"][1]["argument"]["chain"][
-                    "values"
-                  ],
-                  1,
-                );
-              } else if (nameNorm === "fulljoin") {
-                if (dialect === "mysql") {
-                  throw new Error(
-                    String(
-                      "sql-builder parse: FULL JOIN is not supported by mysql",
-                    ),
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
                   );
                 } else {
-                  flushOrder();
-                  pushSql("FULL JOIN");
-                  pushW("FULL JOIN");
                   if (
                     !!Object.prototype.hasOwnProperty.call(
                       node["functionCall"]["arguments"][0]["argument"],
@@ -3359,12 +2924,14 @@ export class SqlBuilder {
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = [];
                       wsql = [];
                       orderSql = "";
                       orderW = "";
                       hasOrder = false;
                       subAlias = "";
+                      withFirst = true;
                       renderNodes(
                         node["functionCall"]["arguments"][0]["argument"][
                           "chain"
@@ -3380,6 +2947,7 @@ export class SqlBuilder {
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       pushSql("(" + (subSql + ")"));
                       pushW("(" + (subW + ")"));
                       if (subAliasText !== "") {
@@ -3397,150 +2965,65 @@ export class SqlBuilder {
                   } else {
                     emitParam(node["functionCall"]["arguments"][0]["argument"]);
                   }
-                  pushSql("ON");
-                  pushW("ON");
-                  renderNodes(
-                    node["functionCall"]["arguments"][1]["argument"]["chain"][
-                      "values"
-                    ],
-                    1,
-                  );
                 }
-              } else if (nameNorm === "crossjoin") {
+              } else if (nameNorm === "join") {
                 flushOrder();
-                pushSql("CROSS JOIN");
-                pushW("CROSS JOIN");
+                pushSql("JOIN");
+                pushW("JOIN");
                 if (
                   !!Object.prototype.hasOwnProperty.call(
                     node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
+                    "string",
                   )
                 ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
                   );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
-                  ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      0,
-                    );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
-                    }
-                  } else {
-                    renderNodes(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                      1,
-                    );
-                  }
                 } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
-                }
-                pushSql("ON");
-                pushW("ON");
-                renderNodes(
-                  node["functionCall"]["arguments"][1]["argument"]["chain"][
-                    "values"
-                  ],
-                  1,
-                );
-              } else if (nameNorm === "where") {
-                flushOrder();
-                pushSql("WHERE");
-                pushW("WHERE");
-                renderNodes(
-                  node["functionCall"]["arguments"][0]["argument"]["chain"][
-                    "values"
-                  ],
-                  1,
-                );
-              } else if (nameNorm === "groupby") {
-                flushOrder();
-                pushSql("GROUP BY");
-                pushW("GROUP BY");
-                let firstItem = true;
-                for (const item of itemsOf(
-                  node["functionCall"]["arguments"][0]["argument"],
-                )) {
-                  if (firstItem === false) {
-                    sql = (sql.push(","), sql);
-                    wsql = (wsql.push(","), wsql);
-                  }
-                  firstItem = false;
-                  if (!!Object.prototype.hasOwnProperty.call(item, "chain")) {
-                    tmpRef = isRef(item["chain"]["values"]);
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
+                  ) {
+                    tmpRef = isRef(
+                      node["functionCall"]["arguments"][0]["argument"]["chain"][
+                        "values"
+                      ],
+                    );
                     if (tmpRef !== "") {
                       emitIdent(tmpRef);
                     } else if (
-                      firstKind(item["chain"]["values"]) === "select" ||
-                      firstKind(item["chain"]["values"]) === "with" ||
-                      firstKind(item["chain"]["values"]) === "values" ||
-                      firstKind(item["chain"]["values"]) === "insert" ||
-                      firstKind(item["chain"]["values"]) === "update" ||
-                      firstKind(item["chain"]["values"]) === "delete"
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
                     ) {
                       savedSql = sql;
                       savedW = wsql;
@@ -3548,13 +3031,20 @@ export class SqlBuilder {
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = [];
                       wsql = [];
                       orderSql = "";
                       orderW = "";
                       hasOrder = false;
                       subAlias = "";
-                      renderNodes(item["chain"]["values"], 0);
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
                       subSql = sql.join("").trim();
                       subW = wsql.join("").trim();
                       subAliasText = subAlias;
@@ -3564,6 +3054,7 @@ export class SqlBuilder {
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       pushSql("(" + (subSql + ")"));
                       pushW("(" + (subW + ")"));
                       if (subAliasText !== "") {
@@ -3571,33 +3062,729 @@ export class SqlBuilder {
                         pushW(subAliasText);
                       }
                     } else {
-                      renderNodes(item["chain"]["values"], 1);
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
                     }
                   } else {
-                    emitParam(item);
+                    emitParam(node["functionCall"]["arguments"][0]["argument"]);
                   }
                 }
-              } else if (nameNorm === "having") {
+                pushSql("ON");
+                pushW("ON");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][1]["argument"],
+                    "chain",
+                  )
+                ) {
+                  renderNodes(
+                    node["functionCall"]["arguments"][1]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: where/having/join on requires a builder expression",
+                    ),
+                  );
+                }
+              } else if (nameNorm === "leftjoin") {
                 flushOrder();
-                pushSql("HAVING");
-                pushW("HAVING");
-                renderNodes(
-                  node["functionCall"]["arguments"][0]["argument"]["chain"][
-                    "values"
-                  ],
-                  1,
-                );
-              } else if (nameNorm === "returning") {
+                pushSql("LEFT JOIN");
+                pushW("LEFT JOIN");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "string",
+                  )
+                ) {
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
+                  );
+                } else {
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
+                  ) {
+                    tmpRef = isRef(
+                      node["functionCall"]["arguments"][0]["argument"]["chain"][
+                        "values"
+                      ],
+                    );
+                    if (tmpRef !== "") {
+                      emitIdent(tmpRef);
+                    } else if (
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
+                    ) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = [];
+                      wsql = [];
+                      orderSql = "";
+                      orderW = "";
+                      hasOrder = false;
+                      subAlias = "";
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
+                      subSql = sql.join("").trim();
+                      subW = wsql.join("").trim();
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql("(" + (subSql + ")"));
+                      pushW("(" + (subW + ")"));
+                      if (subAliasText !== "") {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    } else {
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
+                    }
+                  } else {
+                    emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                  }
+                }
+                pushSql("ON");
+                pushW("ON");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][1]["argument"],
+                    "chain",
+                  )
+                ) {
+                  renderNodes(
+                    node["functionCall"]["arguments"][1]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: where/having/join on requires a builder expression",
+                    ),
+                  );
+                }
+              } else if (nameNorm === "rightjoin") {
+                flushOrder();
+                pushSql("RIGHT JOIN");
+                pushW("RIGHT JOIN");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "string",
+                  )
+                ) {
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
+                  );
+                } else {
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
+                  ) {
+                    tmpRef = isRef(
+                      node["functionCall"]["arguments"][0]["argument"]["chain"][
+                        "values"
+                      ],
+                    );
+                    if (tmpRef !== "") {
+                      emitIdent(tmpRef);
+                    } else if (
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
+                    ) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = [];
+                      wsql = [];
+                      orderSql = "";
+                      orderW = "";
+                      hasOrder = false;
+                      subAlias = "";
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
+                      subSql = sql.join("").trim();
+                      subW = wsql.join("").trim();
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql("(" + (subSql + ")"));
+                      pushW("(" + (subW + ")"));
+                      if (subAliasText !== "") {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    } else {
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
+                    }
+                  } else {
+                    emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                  }
+                }
+                pushSql("ON");
+                pushW("ON");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][1]["argument"],
+                    "chain",
+                  )
+                ) {
+                  renderNodes(
+                    node["functionCall"]["arguments"][1]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: where/having/join on requires a builder expression",
+                    ),
+                  );
+                }
+              } else if (nameNorm === "innerjoin") {
+                flushOrder();
+                pushSql("INNER JOIN");
+                pushW("INNER JOIN");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "string",
+                  )
+                ) {
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
+                  );
+                } else {
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
+                  ) {
+                    tmpRef = isRef(
+                      node["functionCall"]["arguments"][0]["argument"]["chain"][
+                        "values"
+                      ],
+                    );
+                    if (tmpRef !== "") {
+                      emitIdent(tmpRef);
+                    } else if (
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
+                    ) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = [];
+                      wsql = [];
+                      orderSql = "";
+                      orderW = "";
+                      hasOrder = false;
+                      subAlias = "";
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
+                      subSql = sql.join("").trim();
+                      subW = wsql.join("").trim();
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql("(" + (subSql + ")"));
+                      pushW("(" + (subW + ")"));
+                      if (subAliasText !== "") {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    } else {
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
+                    }
+                  } else {
+                    emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                  }
+                }
+                pushSql("ON");
+                pushW("ON");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][1]["argument"],
+                    "chain",
+                  )
+                ) {
+                  renderNodes(
+                    node["functionCall"]["arguments"][1]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: where/having/join on requires a builder expression",
+                    ),
+                  );
+                }
+              } else if (nameNorm === "fulljoin") {
                 if (dialect === "mysql") {
                   throw new Error(
                     String(
-                      "sql-builder parse: RETURNING is not supported by mysql",
+                      "sql-builder parse: FULL JOIN is not supported by mysql",
                     ),
                   );
                 } else {
                   flushOrder();
-                  pushSql("RETURNING");
-                  pushW("RETURNING");
+                  pushSql("FULL JOIN");
+                  pushW("FULL JOIN");
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "string",
+                    )
+                  ) {
+                    emitIdent(
+                      asString(
+                        node["functionCall"]["arguments"][0]["argument"],
+                      ),
+                    );
+                  } else {
+                    if (
+                      !!Object.prototype.hasOwnProperty.call(
+                        node["functionCall"]["arguments"][0]["argument"],
+                        "chain",
+                      )
+                    ) {
+                      tmpRef = isRef(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      );
+                      if (tmpRef !== "") {
+                        emitIdent(tmpRef);
+                      } else if (
+                        firstKind(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                        ) === "select" ||
+                        firstKind(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                        ) === "with" ||
+                        firstKind(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                        ) === "values" ||
+                        firstKind(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                        ) === "insert" ||
+                        firstKind(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                        ) === "update" ||
+                        firstKind(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                        ) === "delete"
+                      ) {
+                        savedSql = sql;
+                        savedW = wsql;
+                        savedOrderSql = orderSql;
+                        savedOrderW = orderW;
+                        savedHasOrder = hasOrder;
+                        savedAlias = subAlias;
+                        savedWithFirst = withFirst;
+                        sql = [];
+                        wsql = [];
+                        orderSql = "";
+                        orderW = "";
+                        hasOrder = false;
+                        subAlias = "";
+                        withFirst = true;
+                        renderNodes(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                          0,
+                        );
+                        subSql = sql.join("").trim();
+                        subW = wsql.join("").trim();
+                        subAliasText = subAlias;
+                        sql = savedSql;
+                        wsql = savedW;
+                        orderSql = savedOrderSql;
+                        orderW = savedOrderW;
+                        hasOrder = savedHasOrder;
+                        subAlias = savedAlias;
+                        withFirst = savedWithFirst;
+                        pushSql("(" + (subSql + ")"));
+                        pushW("(" + (subW + ")"));
+                        if (subAliasText !== "") {
+                          pushSql(subAliasText);
+                          pushW(subAliasText);
+                        }
+                      } else {
+                        renderNodes(
+                          node["functionCall"]["arguments"][0]["argument"][
+                            "chain"
+                          ]["values"],
+                          1,
+                        );
+                      }
+                    } else {
+                      emitParam(
+                        node["functionCall"]["arguments"][0]["argument"],
+                      );
+                    }
+                  }
+                  pushSql("ON");
+                  pushW("ON");
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][1]["argument"],
+                      "chain",
+                    )
+                  ) {
+                    renderNodes(
+                      node["functionCall"]["arguments"][1]["argument"]["chain"][
+                        "values"
+                      ],
+                      1,
+                    );
+                  } else {
+                    throw new Error(
+                      String(
+                        "sql-builder parse: where/having/join on requires a builder expression",
+                      ),
+                    );
+                  }
+                }
+              } else if (nameNorm === "crossjoin") {
+                flushOrder();
+                pushSql("CROSS JOIN");
+                pushW("CROSS JOIN");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "string",
+                  )
+                ) {
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
+                  );
+                } else {
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
+                  ) {
+                    tmpRef = isRef(
+                      node["functionCall"]["arguments"][0]["argument"]["chain"][
+                        "values"
+                      ],
+                    );
+                    if (tmpRef !== "") {
+                      emitIdent(tmpRef);
+                    } else if (
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
+                    ) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = [];
+                      wsql = [];
+                      orderSql = "";
+                      orderW = "";
+                      hasOrder = false;
+                      subAlias = "";
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
+                      subSql = sql.join("").trim();
+                      subW = wsql.join("").trim();
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql("(" + (subSql + ")"));
+                      pushW("(" + (subW + ")"));
+                      if (subAliasText !== "") {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    } else {
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
+                    }
+                  } else {
+                    emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                  }
+                }
+                pushSql("ON");
+                pushW("ON");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][1]["argument"],
+                    "chain",
+                  )
+                ) {
+                  renderNodes(
+                    node["functionCall"]["arguments"][1]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: where/having/join on requires a builder expression",
+                    ),
+                  );
+                }
+              } else if (nameNorm === "where") {
+                flushOrder();
+                pushSql("WHERE");
+                pushW("WHERE");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "chain",
+                  )
+                ) {
+                  renderNodes(
+                    node["functionCall"]["arguments"][0]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: where/having/join on requires a builder expression",
+                    ),
+                  );
+                }
+              } else if (nameNorm === "groupby") {
+                flushOrder();
+                pushSql("GROUP BY");
+                pushW("GROUP BY");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "object",
+                  )
+                ) {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)",
+                    ),
+                  );
+                } else {
                   let firstItem = true;
                   for (const item of itemsOf(
                     node["functionCall"]["arguments"][0]["argument"],
@@ -3625,12 +3812,14 @@ export class SqlBuilder {
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = [];
                         wsql = [];
                         orderSql = "";
                         orderW = "";
                         hasOrder = false;
                         subAlias = "";
+                        withFirst = true;
                         renderNodes(item["chain"]["values"], 0);
                         subSql = sql.join("").trim();
                         subW = wsql.join("").trim();
@@ -3641,6 +3830,7 @@ export class SqlBuilder {
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         pushSql("(" + (subSql + ")"));
                         pushW("(" + (subW + ")"));
                         if (subAliasText !== "") {
@@ -3652,6 +3842,115 @@ export class SqlBuilder {
                       }
                     } else {
                       emitParam(item);
+                    }
+                  }
+                }
+              } else if (nameNorm === "having") {
+                flushOrder();
+                pushSql("HAVING");
+                pushW("HAVING");
+                if (
+                  !!Object.prototype.hasOwnProperty.call(
+                    node["functionCall"]["arguments"][0]["argument"],
+                    "chain",
+                  )
+                ) {
+                  renderNodes(
+                    node["functionCall"]["arguments"][0]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: where/having/join on requires a builder expression",
+                    ),
+                  );
+                }
+              } else if (nameNorm === "returning") {
+                if (dialect === "mysql") {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: RETURNING is not supported by mysql",
+                    ),
+                  );
+                } else {
+                  flushOrder();
+                  pushSql("RETURNING");
+                  pushW("RETURNING");
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "object",
+                    )
+                  ) {
+                    throw new Error(
+                      String(
+                        "sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)",
+                      ),
+                    );
+                  } else {
+                    let firstItem = true;
+                    for (const item of itemsOf(
+                      node["functionCall"]["arguments"][0]["argument"],
+                    )) {
+                      if (firstItem === false) {
+                        sql = (sql.push(","), sql);
+                        wsql = (wsql.push(","), wsql);
+                      }
+                      firstItem = false;
+                      if (
+                        !!Object.prototype.hasOwnProperty.call(item, "chain")
+                      ) {
+                        tmpRef = isRef(item["chain"]["values"]);
+                        if (tmpRef !== "") {
+                          emitIdent(tmpRef);
+                        } else if (
+                          firstKind(item["chain"]["values"]) === "select" ||
+                          firstKind(item["chain"]["values"]) === "with" ||
+                          firstKind(item["chain"]["values"]) === "values" ||
+                          firstKind(item["chain"]["values"]) === "insert" ||
+                          firstKind(item["chain"]["values"]) === "update" ||
+                          firstKind(item["chain"]["values"]) === "delete"
+                        ) {
+                          savedSql = sql;
+                          savedW = wsql;
+                          savedOrderSql = orderSql;
+                          savedOrderW = orderW;
+                          savedHasOrder = hasOrder;
+                          savedAlias = subAlias;
+                          savedWithFirst = withFirst;
+                          sql = [];
+                          wsql = [];
+                          orderSql = "";
+                          orderW = "";
+                          hasOrder = false;
+                          subAlias = "";
+                          withFirst = true;
+                          renderNodes(item["chain"]["values"], 0);
+                          subSql = sql.join("").trim();
+                          subW = wsql.join("").trim();
+                          subAliasText = subAlias;
+                          sql = savedSql;
+                          wsql = savedW;
+                          orderSql = savedOrderSql;
+                          orderW = savedOrderW;
+                          hasOrder = savedHasOrder;
+                          subAlias = savedAlias;
+                          withFirst = savedWithFirst;
+                          pushSql("(" + (subSql + ")"));
+                          pushW("(" + (subW + ")"));
+                          if (subAliasText !== "") {
+                            pushSql(subAliasText);
+                            pushW(subAliasText);
+                          }
+                        } else {
+                          renderNodes(item["chain"]["values"], 1);
+                        }
+                      } else {
+                        emitParam(item);
+                      }
                     }
                   }
                 }
@@ -3715,12 +4014,14 @@ export class SqlBuilder {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = [];
                     wsql = [];
                     orderSql = "";
                     orderW = "";
                     hasOrder = false;
                     subAlias = "";
+                    withFirst = true;
                     renderNodes(
                       node["functionCall"]["arguments"][0]["argument"]["chain"][
                         "values"
@@ -3736,6 +4037,7 @@ export class SqlBuilder {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql("(" + (subSql + ")"));
                     pushW("(" + (subW + ")"));
                     if (subAliasText !== "") {
@@ -3743,7 +4045,12 @@ export class SqlBuilder {
                       pushW(subAliasText);
                     }
                   } else {
-                    emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                    renderNodes(
+                      node["functionCall"]["arguments"][0]["argument"]["chain"][
+                        "values"
+                      ],
+                      1,
+                    );
                   }
                 } else {
                   emitParam(node["functionCall"]["arguments"][0]["argument"]);
@@ -3803,12 +4110,14 @@ export class SqlBuilder {
                     savedOrderW = orderW;
                     savedHasOrder = hasOrder;
                     savedAlias = subAlias;
+                    savedWithFirst = withFirst;
                     sql = [];
                     wsql = [];
                     orderSql = "";
                     orderW = "";
                     hasOrder = false;
                     subAlias = "";
+                    withFirst = true;
                     renderNodes(
                       node["functionCall"]["arguments"][0]["argument"]["chain"][
                         "values"
@@ -3824,6 +4133,7 @@ export class SqlBuilder {
                     orderW = savedOrderW;
                     hasOrder = savedHasOrder;
                     subAlias = savedAlias;
+                    withFirst = savedWithFirst;
                     pushSql("(" + (subSql + ")"));
                     pushW("(" + (subW + ")"));
                     if (subAliasText !== "") {
@@ -3831,7 +4141,12 @@ export class SqlBuilder {
                       pushW(subAliasText);
                     }
                   } else {
-                    emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                    renderNodes(
+                      node["functionCall"]["arguments"][0]["argument"]["chain"][
+                        "values"
+                      ],
+                      1,
+                    );
                   }
                 } else {
                   emitParam(node["functionCall"]["arguments"][0]["argument"]);
@@ -3850,86 +4165,105 @@ export class SqlBuilder {
                 if (
                   !!Object.prototype.hasOwnProperty.call(
                     node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
+                    "string",
                   )
                 ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
                   );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
+                } else {
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
                   ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
+                    tmpRef = isRef(
                       node["functionCall"]["arguments"][0]["argument"]["chain"][
                         "values"
                       ],
-                      0,
                     );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
+                    if (tmpRef !== "") {
+                      emitIdent(tmpRef);
+                    } else if (
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
+                    ) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = [];
+                      wsql = [];
+                      orderSql = "";
+                      orderW = "";
+                      hasOrder = false;
+                      subAlias = "";
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
+                      subSql = sql.join("").trim();
+                      subW = wsql.join("").trim();
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql("(" + (subSql + ")"));
+                      pushW("(" + (subW + ")"));
+                      if (subAliasText !== "") {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    } else {
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
                     }
                   } else {
                     emitParam(node["functionCall"]["arguments"][0]["argument"]);
                   }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
                 }
                 pushSql("SET");
                 pushW("SET");
@@ -4001,12 +4335,14 @@ export class SqlBuilder {
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = [];
                       wsql = [];
                       orderSql = "";
                       orderW = "";
                       hasOrder = false;
                       subAlias = "";
+                      withFirst = true;
                       renderNodes(
                         node["functionCall"]["arguments"][1]["argument"][
                           "object"
@@ -4022,6 +4358,7 @@ export class SqlBuilder {
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       pushSql("(" + (subSql + ")"));
                       pushW("(" + (subW + ")"));
                       if (subAliasText !== "") {
@@ -4029,10 +4366,11 @@ export class SqlBuilder {
                         pushW(subAliasText);
                       }
                     } else {
-                      emitParam(
+                      renderNodes(
                         node["functionCall"]["arguments"][1]["argument"][
                           "object"
-                        ]["value"][ak],
+                        ]["value"][ak]["chain"]["values"],
+                        1,
                       );
                     }
                   } else {
@@ -4051,86 +4389,105 @@ export class SqlBuilder {
                 if (
                   !!Object.prototype.hasOwnProperty.call(
                     node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
+                    "string",
                   )
                 ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
                   );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
+                } else {
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
                   ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
+                    tmpRef = isRef(
                       node["functionCall"]["arguments"][0]["argument"]["chain"][
                         "values"
                       ],
-                      0,
                     );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
+                    if (tmpRef !== "") {
+                      emitIdent(tmpRef);
+                    } else if (
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
+                    ) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = [];
+                      wsql = [];
+                      orderSql = "";
+                      orderW = "";
+                      hasOrder = false;
+                      subAlias = "";
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
+                      subSql = sql.join("").trim();
+                      subW = wsql.join("").trim();
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql("(" + (subSql + ")"));
+                      pushW("(" + (subW + ")"));
+                      if (subAliasText !== "") {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    } else {
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
                     }
                   } else {
                     emitParam(node["functionCall"]["arguments"][0]["argument"]);
                   }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
                 }
                 pushSql("(");
                 pushW("(");
@@ -4218,12 +4575,14 @@ export class SqlBuilder {
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = [];
                       wsql = [];
                       orderSql = "";
                       orderW = "";
                       hasOrder = false;
                       subAlias = "";
+                      withFirst = true;
                       renderNodes(
                         node["functionCall"]["arguments"][1]["argument"][
                           "object"
@@ -4239,6 +4598,7 @@ export class SqlBuilder {
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       pushSql("(" + (subSql + ")"));
                       pushW("(" + (subW + ")"));
                       if (subAliasText !== "") {
@@ -4246,10 +4606,11 @@ export class SqlBuilder {
                         pushW(subAliasText);
                       }
                     } else {
-                      emitParam(
+                      renderNodes(
                         node["functionCall"]["arguments"][1]["argument"][
                           "object"
-                        ]["value"][vk],
+                        ]["value"][vk]["chain"]["values"],
+                        1,
                       );
                     }
                   } else {
@@ -4270,86 +4631,105 @@ export class SqlBuilder {
                 if (
                   !!Object.prototype.hasOwnProperty.call(
                     node["functionCall"]["arguments"][0]["argument"],
-                    "chain",
+                    "string",
                   )
                 ) {
-                  tmpRef = isRef(
-                    node["functionCall"]["arguments"][0]["argument"]["chain"][
-                      "values"
-                    ],
+                  emitIdent(
+                    asString(node["functionCall"]["arguments"][0]["argument"]),
                   );
-                  if (tmpRef !== "") {
-                    emitIdent(tmpRef);
-                  } else if (
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "select" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "with" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "values" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "insert" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "update" ||
-                    firstKind(
-                      node["functionCall"]["arguments"][0]["argument"]["chain"][
-                        "values"
-                      ],
-                    ) === "delete"
+                } else {
+                  if (
+                    !!Object.prototype.hasOwnProperty.call(
+                      node["functionCall"]["arguments"][0]["argument"],
+                      "chain",
+                    )
                   ) {
-                    savedSql = sql;
-                    savedW = wsql;
-                    savedOrderSql = orderSql;
-                    savedOrderW = orderW;
-                    savedHasOrder = hasOrder;
-                    savedAlias = subAlias;
-                    sql = [];
-                    wsql = [];
-                    orderSql = "";
-                    orderW = "";
-                    hasOrder = false;
-                    subAlias = "";
-                    renderNodes(
+                    tmpRef = isRef(
                       node["functionCall"]["arguments"][0]["argument"]["chain"][
                         "values"
                       ],
-                      0,
                     );
-                    subSql = sql.join("").trim();
-                    subW = wsql.join("").trim();
-                    subAliasText = subAlias;
-                    sql = savedSql;
-                    wsql = savedW;
-                    orderSql = savedOrderSql;
-                    orderW = savedOrderW;
-                    hasOrder = savedHasOrder;
-                    subAlias = savedAlias;
-                    pushSql("(" + (subSql + ")"));
-                    pushW("(" + (subW + ")"));
-                    if (subAliasText !== "") {
-                      pushSql(subAliasText);
-                      pushW(subAliasText);
+                    if (tmpRef !== "") {
+                      emitIdent(tmpRef);
+                    } else if (
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "select" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "with" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "values" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "insert" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "update" ||
+                      firstKind(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                      ) === "delete"
+                    ) {
+                      savedSql = sql;
+                      savedW = wsql;
+                      savedOrderSql = orderSql;
+                      savedOrderW = orderW;
+                      savedHasOrder = hasOrder;
+                      savedAlias = subAlias;
+                      savedWithFirst = withFirst;
+                      sql = [];
+                      wsql = [];
+                      orderSql = "";
+                      orderW = "";
+                      hasOrder = false;
+                      subAlias = "";
+                      withFirst = true;
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        0,
+                      );
+                      subSql = sql.join("").trim();
+                      subW = wsql.join("").trim();
+                      subAliasText = subAlias;
+                      sql = savedSql;
+                      wsql = savedW;
+                      orderSql = savedOrderSql;
+                      orderW = savedOrderW;
+                      hasOrder = savedHasOrder;
+                      subAlias = savedAlias;
+                      withFirst = savedWithFirst;
+                      pushSql("(" + (subSql + ")"));
+                      pushW("(" + (subW + ")"));
+                      if (subAliasText !== "") {
+                        pushSql(subAliasText);
+                        pushW(subAliasText);
+                      }
+                    } else {
+                      renderNodes(
+                        node["functionCall"]["arguments"][0]["argument"][
+                          "chain"
+                        ]["values"],
+                        1,
+                      );
                     }
                   } else {
                     emitParam(node["functionCall"]["arguments"][0]["argument"]);
                   }
-                } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
                 }
               } else if (nameNorm === "set") {
                 pushSql("SET");
@@ -4422,12 +4802,14 @@ export class SqlBuilder {
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = [];
                       wsql = [];
                       orderSql = "";
                       orderW = "";
                       hasOrder = false;
                       subAlias = "";
+                      withFirst = true;
                       renderNodes(
                         node["functionCall"]["arguments"][0]["argument"][
                           "object"
@@ -4443,6 +4825,7 @@ export class SqlBuilder {
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       pushSql("(" + (subSql + ")"));
                       pushW("(" + (subW + ")"));
                       if (subAliasText !== "") {
@@ -4450,10 +4833,11 @@ export class SqlBuilder {
                         pushW(subAliasText);
                       }
                     } else {
-                      emitParam(
+                      renderNodes(
                         node["functionCall"]["arguments"][0]["argument"][
                           "object"
-                        ]["value"][ak],
+                        ]["value"][ak]["chain"]["values"],
+                        1,
                       );
                     }
                   } else {
@@ -4512,12 +4896,14 @@ export class SqlBuilder {
                           savedOrderW = orderW;
                           savedHasOrder = hasOrder;
                           savedAlias = subAlias;
+                          savedWithFirst = withFirst;
                           sql = [];
                           wsql = [];
                           orderSql = "";
                           orderW = "";
                           hasOrder = false;
                           subAlias = "";
+                          withFirst = true;
                           renderNodes(ti["chain"]["values"], 0);
                           subSql = sql.join("").trim();
                           subW = wsql.join("").trim();
@@ -4528,6 +4914,7 @@ export class SqlBuilder {
                           orderW = savedOrderW;
                           hasOrder = savedHasOrder;
                           subAlias = savedAlias;
+                          withFirst = savedWithFirst;
                           pushSql("(" + (subSql + ")"));
                           pushW("(" + (subW + ")"));
                           if (subAliasText !== "") {
@@ -4535,7 +4922,7 @@ export class SqlBuilder {
                             pushW(subAliasText);
                           }
                         } else {
-                          emitParam(ti);
+                          renderNodes(ti["chain"]["values"], 1);
                         }
                       } else {
                         emitParam(ti);
@@ -4576,12 +4963,14 @@ export class SqlBuilder {
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = [];
                         wsql = [];
                         orderSql = "";
                         orderW = "";
                         hasOrder = false;
                         subAlias = "";
+                        withFirst = true;
                         renderNodes(ti["chain"]["values"], 0);
                         subSql = sql.join("").trim();
                         subW = wsql.join("").trim();
@@ -4592,6 +4981,7 @@ export class SqlBuilder {
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         pushSql("(" + (subSql + ")"));
                         pushW("(" + (subW + ")"));
                         if (subAliasText !== "") {
@@ -4599,7 +4989,7 @@ export class SqlBuilder {
                           pushW(subAliasText);
                         }
                       } else {
-                        emitParam(ti);
+                        renderNodes(ti["chain"]["values"], 1);
                       }
                     } else {
                       emitParam(ti);
@@ -4713,12 +5103,14 @@ export class SqlBuilder {
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = [];
                         wsql = [];
                         orderSql = "";
                         orderW = "";
                         hasOrder = false;
                         subAlias = "";
+                        withFirst = true;
                         renderNodes(
                           node["functionCall"]["arguments"][1]["argument"][
                             "object"
@@ -4734,6 +5126,7 @@ export class SqlBuilder {
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         pushSql("(" + (subSql + ")"));
                         pushW("(" + (subW + ")"));
                         if (subAliasText !== "") {
@@ -4741,10 +5134,11 @@ export class SqlBuilder {
                           pushW(subAliasText);
                         }
                       } else {
-                        emitParam(
+                        renderNodes(
                           node["functionCall"]["arguments"][1]["argument"][
                             "object"
-                          ]["value"][ak],
+                          ]["value"][ak]["chain"]["values"],
+                          1,
                         );
                       }
                     } else {
@@ -4844,12 +5238,14 @@ export class SqlBuilder {
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = [];
                         wsql = [];
                         orderSql = "";
                         orderW = "";
                         hasOrder = false;
                         subAlias = "";
+                        withFirst = true;
                         renderNodes(
                           node["functionCall"]["arguments"][1]["argument"][
                             "object"
@@ -4865,6 +5261,7 @@ export class SqlBuilder {
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         pushSql("(" + (subSql + ")"));
                         pushW("(" + (subW + ")"));
                         if (subAliasText !== "") {
@@ -4872,10 +5269,11 @@ export class SqlBuilder {
                           pushW(subAliasText);
                         }
                       } else {
-                        emitParam(
+                        renderNodes(
                           node["functionCall"]["arguments"][1]["argument"][
                             "object"
-                          ]["value"][ak],
+                          ]["value"][ak]["chain"]["values"],
+                          1,
                         );
                       }
                     } else {
@@ -4919,11 +5317,15 @@ export class SqlBuilder {
               first = false;
               if (!!hasLeft) {
                 base = left;
+                pushSql(base);
+                pushW(base);
               } else {
-                base = "?";
+                throw new Error(
+                  String(
+                    "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                  ),
+                );
               }
-              pushSql(base);
-              pushW(base);
               pushSql(op);
               pushW(op);
               if (
@@ -4977,12 +5379,14 @@ export class SqlBuilder {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = [];
                   wsql = [];
                   orderSql = "";
                   orderW = "";
                   hasOrder = false;
                   subAlias = "";
+                  withFirst = true;
                   renderNodes(
                     node["functionCall"]["arguments"][0]["argument"]["chain"][
                       "values"
@@ -4998,6 +5402,7 @@ export class SqlBuilder {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql("(" + (subSql + ")"));
                   pushW("(" + (subW + ")"));
                   if (subAliasText !== "") {
@@ -5005,7 +5410,12 @@ export class SqlBuilder {
                     pushW(subAliasText);
                   }
                 } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                  renderNodes(
+                    node["functionCall"]["arguments"][0]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
                 }
               } else {
                 emitParam(node["functionCall"]["arguments"][0]["argument"]);
@@ -5070,12 +5480,14 @@ export class SqlBuilder {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = [];
                   wsql = [];
                   orderSql = "";
                   orderW = "";
                   hasOrder = false;
                   subAlias = "";
+                  withFirst = true;
                   renderNodes(
                     node["functionCall"]["arguments"][0]["argument"]["chain"][
                       "values"
@@ -5091,6 +5503,7 @@ export class SqlBuilder {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql("(" + (subSql + ")"));
                   pushW("(" + (subW + ")"));
                   if (subAliasText !== "") {
@@ -5098,7 +5511,12 @@ export class SqlBuilder {
                     pushW(subAliasText);
                   }
                 } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                  renderNodes(
+                    node["functionCall"]["arguments"][0]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
                 }
               } else {
                 emitParam(node["functionCall"]["arguments"][0]["argument"]);
@@ -5150,11 +5568,15 @@ export class SqlBuilder {
                   first = false;
                   if (!!hasLeft) {
                     base = left;
+                    pushSql(base);
+                    pushW(base);
                   } else {
-                    base = "?";
+                    throw new Error(
+                      String(
+                        "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                      ),
+                    );
                   }
-                  pushSql(base);
-                  pushW(base);
                   pushSql("IN");
                   pushW("IN");
                   savedSql = sql;
@@ -5163,12 +5585,14 @@ export class SqlBuilder {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = [];
                   wsql = [];
                   orderSql = "";
                   orderW = "";
                   hasOrder = false;
                   subAlias = "";
+                  withFirst = true;
                   renderNodes(
                     node["functionCall"]["arguments"][0]["argument"]["chain"][
                       "values"
@@ -5184,6 +5608,7 @@ export class SqlBuilder {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql("(" + (subSql + ")"));
                   pushW("(" + (subW + ")"));
                   if (subAliasText !== "") {
@@ -5198,11 +5623,15 @@ export class SqlBuilder {
                   first = false;
                   if (!!hasLeft) {
                     base = left;
+                    pushSql(base);
+                    pushW(base);
                   } else {
-                    base = "?";
+                    throw new Error(
+                      String(
+                        "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                      ),
+                    );
                   }
-                  pushSql(base);
-                  pushW(base);
                   pushSql("IN (");
                   pushW("IN (");
                   let inFirst = true;
@@ -5232,12 +5661,14 @@ export class SqlBuilder {
                         savedOrderW = orderW;
                         savedHasOrder = hasOrder;
                         savedAlias = subAlias;
+                        savedWithFirst = withFirst;
                         sql = [];
                         wsql = [];
                         orderSql = "";
                         orderW = "";
                         hasOrder = false;
                         subAlias = "";
+                        withFirst = true;
                         renderNodes(iv["chain"]["values"], 0);
                         subSql = sql.join("").trim();
                         subW = wsql.join("").trim();
@@ -5248,6 +5679,7 @@ export class SqlBuilder {
                         orderW = savedOrderW;
                         hasOrder = savedHasOrder;
                         subAlias = savedAlias;
+                        withFirst = savedWithFirst;
                         pushSql("(" + (subSql + ")"));
                         pushW("(" + (subW + ")"));
                         if (subAliasText !== "") {
@@ -5255,7 +5687,7 @@ export class SqlBuilder {
                           pushW(subAliasText);
                         }
                       } else {
-                        emitParam(iv);
+                        renderNodes(iv["chain"]["values"], 1);
                       }
                     } else {
                       emitParam(iv);
@@ -5272,11 +5704,15 @@ export class SqlBuilder {
                 first = false;
                 if (!!hasLeft) {
                   base = left;
+                  pushSql(base);
+                  pushW(base);
                 } else {
-                  base = "?";
+                  throw new Error(
+                    String(
+                      "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                    ),
+                  );
                 }
-                pushSql(base);
-                pushW(base);
                 pushSql("IN (");
                 pushW("IN (");
                 let inFirst = true;
@@ -5306,12 +5742,14 @@ export class SqlBuilder {
                       savedOrderW = orderW;
                       savedHasOrder = hasOrder;
                       savedAlias = subAlias;
+                      savedWithFirst = withFirst;
                       sql = [];
                       wsql = [];
                       orderSql = "";
                       orderW = "";
                       hasOrder = false;
                       subAlias = "";
+                      withFirst = true;
                       renderNodes(iv["chain"]["values"], 0);
                       subSql = sql.join("").trim();
                       subW = wsql.join("").trim();
@@ -5322,6 +5760,7 @@ export class SqlBuilder {
                       orderW = savedOrderW;
                       hasOrder = savedHasOrder;
                       subAlias = savedAlias;
+                      withFirst = savedWithFirst;
                       pushSql("(" + (subSql + ")"));
                       pushW("(" + (subW + ")"));
                       if (subAliasText !== "") {
@@ -5329,7 +5768,7 @@ export class SqlBuilder {
                         pushW(subAliasText);
                       }
                     } else {
-                      emitParam(iv);
+                      renderNodes(iv["chain"]["values"], 1);
                     }
                   } else {
                     emitParam(iv);
@@ -5347,11 +5786,15 @@ export class SqlBuilder {
               first = false;
               if (!!hasLeft) {
                 base = left;
+                pushSql(base);
+                pushW(base);
               } else {
-                base = "?";
+                throw new Error(
+                  String(
+                    "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                  ),
+                );
               }
-              pushSql(base);
-              pushW(base);
               pushSql("BETWEEN");
               pushW("BETWEEN");
               if (
@@ -5405,12 +5848,14 @@ export class SqlBuilder {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = [];
                   wsql = [];
                   orderSql = "";
                   orderW = "";
                   hasOrder = false;
                   subAlias = "";
+                  withFirst = true;
                   renderNodes(
                     node["functionCall"]["arguments"][0]["argument"]["chain"][
                       "values"
@@ -5426,6 +5871,7 @@ export class SqlBuilder {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql("(" + (subSql + ")"));
                   pushW("(" + (subW + ")"));
                   if (subAliasText !== "") {
@@ -5433,7 +5879,12 @@ export class SqlBuilder {
                     pushW(subAliasText);
                   }
                 } else {
-                  emitParam(node["functionCall"]["arguments"][0]["argument"]);
+                  renderNodes(
+                    node["functionCall"]["arguments"][0]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
                 }
               } else {
                 emitParam(node["functionCall"]["arguments"][0]["argument"]);
@@ -5491,12 +5942,14 @@ export class SqlBuilder {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = [];
                   wsql = [];
                   orderSql = "";
                   orderW = "";
                   hasOrder = false;
                   subAlias = "";
+                  withFirst = true;
                   renderNodes(
                     node["functionCall"]["arguments"][1]["argument"]["chain"][
                       "values"
@@ -5512,6 +5965,7 @@ export class SqlBuilder {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql("(" + (subSql + ")"));
                   pushW("(" + (subW + ")"));
                   if (subAliasText !== "") {
@@ -5519,7 +5973,12 @@ export class SqlBuilder {
                     pushW(subAliasText);
                   }
                 } else {
-                  emitParam(node["functionCall"]["arguments"][1]["argument"]);
+                  renderNodes(
+                    node["functionCall"]["arguments"][1]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
                 }
               } else {
                 emitParam(node["functionCall"]["arguments"][1]["argument"]);
@@ -5533,11 +5992,15 @@ export class SqlBuilder {
               first = false;
               if (!!hasLeft) {
                 base = left;
+                pushSql(base);
+                pushW(base);
               } else {
-                base = "?";
+                throw new Error(
+                  String(
+                    "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                  ),
+                );
               }
-              pushSql(base);
-              pushW(base);
               pushSql("IS NULL");
               pushW("IS NULL");
               hasLeft = false;
@@ -5549,11 +6012,15 @@ export class SqlBuilder {
               first = false;
               if (!!hasLeft) {
                 base = left;
+                pushSql(base);
+                pushW(base);
               } else {
-                base = "?";
+                throw new Error(
+                  String(
+                    "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                  ),
+                );
               }
-              pushSql(base);
-              pushW(base);
               pushSql("IS NOT NULL");
               pushW("IS NOT NULL");
               hasLeft = false;
@@ -5603,12 +6070,18 @@ export class SqlBuilder {
               hasLeft = false;
             } else if (pn === "as") {
               if (!!hasLeft) {
-                base = left;
-              } else {
-                base = "?";
+                if (!!hasLeft) {
+                  base = left;
+                  pushSql(base);
+                  pushW(base);
+                } else {
+                  throw new Error(
+                    String(
+                      "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                    ),
+                  );
+                }
               }
-              pushSql(base);
-              pushW(base);
               pushSql("AS");
               pushW("AS");
               emitIdent(
@@ -5623,11 +6096,15 @@ export class SqlBuilder {
               first = false;
               if (!!hasLeft) {
                 base = left;
+                pushSql(base);
+                pushW(base);
               } else {
-                base = "?";
+                throw new Error(
+                  String(
+                    "sql-builder parse: expression is missing a left operand (chained operators are not supported)",
+                  ),
+                );
               }
-              pushSql(base);
-              pushW(base);
               pushSql(
                 asString(node["functionCall"]["arguments"][0]["argument"]),
               );
@@ -5683,12 +6160,14 @@ export class SqlBuilder {
                   savedOrderW = orderW;
                   savedHasOrder = hasOrder;
                   savedAlias = subAlias;
+                  savedWithFirst = withFirst;
                   sql = [];
                   wsql = [];
                   orderSql = "";
                   orderW = "";
                   hasOrder = false;
                   subAlias = "";
+                  withFirst = true;
                   renderNodes(
                     node["functionCall"]["arguments"][1]["argument"]["chain"][
                       "values"
@@ -5704,6 +6183,7 @@ export class SqlBuilder {
                   orderW = savedOrderW;
                   hasOrder = savedHasOrder;
                   subAlias = savedAlias;
+                  withFirst = savedWithFirst;
                   pushSql("(" + (subSql + ")"));
                   pushW("(" + (subW + ")"));
                   if (subAliasText !== "") {
@@ -5711,7 +6191,12 @@ export class SqlBuilder {
                     pushW(subAliasText);
                   }
                 } else {
-                  emitParam(node["functionCall"]["arguments"][1]["argument"]);
+                  renderNodes(
+                    node["functionCall"]["arguments"][1]["argument"]["chain"][
+                      "values"
+                    ],
+                    1,
+                  );
                 }
               } else {
                 emitParam(node["functionCall"]["arguments"][1]["argument"]);

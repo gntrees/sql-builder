@@ -1037,7 +1037,13 @@ final class SqlBuilder: Structure {
               }
             }
           }
-          if !Lt.valueEquals(ordName, Lt.string("")) {
+          else if Lt.truthy(Lt.has(item, Lt.string("string"))) {
+            ordName = __fns["asString"]!([item])
+          }
+          if Lt.valueEquals(ordName, Lt.string("")) {
+            fatalError(Lt.asString(Lt.string("sql-builder parse: order by item is not supported; use col(...) or a string")))
+          }
+          else {
             tmp = __fns["identStr"]!([ordName])
             orderSql = Lt.strConcat(orderSql, Lt.strConcat(tmp, dir))
             orderW = Lt.strConcat(orderW, Lt.strConcat(tmp, dir))
@@ -1060,7 +1066,7 @@ final class SqlBuilder: Structure {
           return Lt.nullValue()
         }
         __fns["flushOrder"] = { (__a: [Any?]) -> Any? in
-          if Lt.truthy(hasOrder) {
+          if Lt.truthy(hasOrder) && !Lt.valueEquals(orderSql, Lt.string("")) {
             __fns["pushSql"]!([Lt.string("ORDER")])
             __fns["pushSql"]!([Lt.string("BY")])
             __fns["pushW"]!([Lt.string("ORDER")])
@@ -1079,8 +1085,10 @@ final class SqlBuilder: Structure {
           return Lt.nullValue()
         }
         for dialectNode in Lt.arrayItems(Lt.get(Lt.get(Lt.get(Lt.get(root, "schema"), "chain"), "chain"), "values")) {
-          if Lt.valueEquals(__fns["normName"]!([Lt.get(Lt.get(dialectNode, "functionCall"), "name")]), Lt.string("setdialect")) {
-            dialect = Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(dialectNode, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string")), Lt.string("value"))
+          if Lt.truthy(Lt.has(dialectNode, Lt.string("functionCall"))) {
+            if Lt.valueEquals(__fns["normName"]!([Lt.get(Lt.get(dialectNode, "functionCall"), "name")]), Lt.string("setdialect")) {
+              dialect = Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(dialectNode, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string")), Lt.string("value"))
+            }
           }
         }
         if Lt.valueEquals(dialect, Lt.string("")) {
@@ -1104,6 +1112,7 @@ final class SqlBuilder: Structure {
           var savedOrderW: Any? = Lt.string("")
           var savedHasOrder: Any? = Lt.boolean(false)
           var savedAlias: Any? = Lt.string("")
+          var savedWithFirst: Any? = Lt.boolean(true)
           var subSql: Any? = Lt.string("")
           var subW: Any? = Lt.string("")
           var subAliasText: Any? = Lt.string("")
@@ -1126,41 +1135,55 @@ final class SqlBuilder: Structure {
                     orderW = Lt.strConcat(orderW, Lt.strConcat(Lt.string(" "), tmp))
                   }
                 }
+                else if Lt.truthy(Lt.has(node, Lt.string("copy"))) {
+                  fatalError(Lt.asString(Lt.string("sql-builder parse: copy(...) is not supported; pass the builder directly")))
+                }
                 else {
                   if Lt.valueEquals(nameNorm, Lt.string("with")) {
-                    savedSql = sql
-                    savedW = wsql
-                    savedOrderSql = orderSql
-                    savedOrderW = orderW
-                    savedHasOrder = hasOrder
-                    sql = Lt.bufNew()
-                    wsql = Lt.bufNew()
-                    orderSql = Lt.string("")
-                    orderW = Lt.string("")
-                    hasOrder = Lt.boolean(false)
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                    subSql = Lt.trim(Lt.bufStr(sql))
-                    subW = Lt.trim(Lt.bufStr(wsql))
-                    sql = savedSql
-                    wsql = savedW
-                    orderSql = savedOrderSql
-                    orderW = savedOrderW
-                    hasOrder = savedHasOrder
-                    if Lt.valueEquals(withFirst, Lt.boolean(false)) {
-                      sql = Lt.bufAppend(sql, Lt.string(","))
-                      wsql = Lt.bufAppend(wsql, Lt.string(","))
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                      savedSql = sql
+                      savedW = wsql
+                      savedOrderSql = orderSql
+                      savedOrderW = orderW
+                      savedHasOrder = hasOrder
+                      savedAlias = subAlias
+                      savedWithFirst = withFirst
+                      sql = Lt.bufNew()
+                      wsql = Lt.bufNew()
+                      orderSql = Lt.string("")
+                      orderW = Lt.string("")
+                      hasOrder = Lt.boolean(false)
+                      subAlias = Lt.string("")
+                      withFirst = Lt.boolean(true)
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                      subSql = Lt.trim(Lt.bufStr(sql))
+                      subW = Lt.trim(Lt.bufStr(wsql))
+                      sql = savedSql
+                      wsql = savedW
+                      orderSql = savedOrderSql
+                      orderW = savedOrderW
+                      hasOrder = savedHasOrder
+                      subAlias = savedAlias
+                      withFirst = savedWithFirst
+                      if Lt.valueEquals(withFirst, Lt.boolean(false)) {
+                        sql = Lt.bufAppend(sql, Lt.string(","))
+                        wsql = Lt.bufAppend(wsql, Lt.string(","))
+                      }
+                      else {
+                        withFirst = Lt.boolean(false)
+                        __fns["pushSql"]!([Lt.string("WITH")])
+                        __fns["pushW"]!([Lt.string("WITH")])
+                      }
+                      __fns["pushSql"]!([__fns["identStr"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument"))])])])
+                      __fns["pushW"]!([__fns["identStr"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument"))])])])
+                      __fns["pushSql"]!([Lt.string("AS")])
+                      __fns["pushW"]!([Lt.string("AS")])
+                      __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                      __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                     }
                     else {
-                      withFirst = Lt.boolean(false)
-                      __fns["pushSql"]!([Lt.string("WITH")])
-                      __fns["pushW"]!([Lt.string("WITH")])
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: with() requires a builder statement")))
                     }
-                    __fns["pushSql"]!([__fns["identStr"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument"))])])])
-                    __fns["pushW"]!([__fns["identStr"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument"))])])])
-                    __fns["pushSql"]!([Lt.string("AS")])
-                    __fns["pushW"]!([Lt.string("AS")])
-                    __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                    __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                   }
                   else if Lt.valueEquals(nameNorm, Lt.string("transaction")) {
                     __fns["pushSql"]!([Lt.string("BEGIN")])
@@ -1194,12 +1217,14 @@ final class SqlBuilder: Structure {
                             savedOrderW = orderW
                             savedHasOrder = hasOrder
                             savedAlias = subAlias
+                            savedWithFirst = withFirst
                             sql = Lt.bufNew()
                             wsql = Lt.bufNew()
                             orderSql = Lt.string("")
                             orderW = Lt.string("")
                             hasOrder = Lt.boolean(false)
                             subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
                             __fns["renderNodes"]!([Lt.get(Lt.get(txnItem, "chain"), "values"), Lt.number(0)])
                             subSql = Lt.trim(Lt.bufStr(sql))
                             subW = Lt.trim(Lt.bufStr(wsql))
@@ -1210,6 +1235,7 @@ final class SqlBuilder: Structure {
                             orderW = savedOrderW
                             hasOrder = savedHasOrder
                             subAlias = savedAlias
+                            withFirst = savedWithFirst
                             __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                             __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                             if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -1218,7 +1244,7 @@ final class SqlBuilder: Structure {
                             }
                           }
                           else {
-                            __fns["emitParam"]!([txnItem])
+                            __fns["renderNodes"]!([Lt.get(Lt.get(txnItem, "chain"), "values"), Lt.number(1)])
                           }
                         }
                         else {
@@ -1237,484 +1263,10 @@ final class SqlBuilder: Structure {
                     __fns["flushOrder"]!([])
                     __fns["pushSql"]!([Lt.string("SELECT")])
                     __fns["pushW"]!([Lt.string("SELECT")])
-                    var firstItem: Any? = Lt.boolean(true)
-                    for item in Lt.arrayItems(__fns["itemsOf"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])) {
-                      if Lt.valueEquals(firstItem, Lt.boolean(false)) {
-                        sql = Lt.bufAppend(sql, Lt.string(","))
-                        wsql = Lt.bufAppend(wsql, Lt.string(","))
-                      }
-                      firstItem = Lt.boolean(false)
-                      if Lt.truthy(Lt.has(item, Lt.string("chain"))) {
-                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(item, "chain"), "values")])
-                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                          __fns["emitIdent"]!([tmpRef])
-                        }
-                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("delete"))))) {
-                          savedSql = sql
-                          savedW = wsql
-                          savedOrderSql = orderSql
-                          savedOrderW = orderW
-                          savedHasOrder = hasOrder
-                          savedAlias = subAlias
-                          sql = Lt.bufNew()
-                          wsql = Lt.bufNew()
-                          orderSql = Lt.string("")
-                          orderW = Lt.string("")
-                          hasOrder = Lt.boolean(false)
-                          subAlias = Lt.string("")
-                          __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(0)])
-                          subSql = Lt.trim(Lt.bufStr(sql))
-                          subW = Lt.trim(Lt.bufStr(wsql))
-                          subAliasText = subAlias
-                          sql = savedSql
-                          wsql = savedW
-                          orderSql = savedOrderSql
-                          orderW = savedOrderW
-                          hasOrder = savedHasOrder
-                          subAlias = savedAlias
-                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                            __fns["pushSql"]!([subAliasText])
-                            __fns["pushW"]!([subAliasText])
-                          }
-                        }
-                        else {
-                          __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(1)])
-                        }
-                      }
-                      else {
-                        __fns["emitParam"]!([item])
-                      }
-                    }
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("from")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("FROM")])
-                    __fns["pushW"]!([Lt.string("FROM")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
-                        }
-                      }
-                      else {
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                      }
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("object"))) {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")))
                     }
                     else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
-                    }
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("join")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("JOIN")])
-                    __fns["pushW"]!([Lt.string("JOIN")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
-                        }
-                      }
-                      else {
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                      }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
-                    }
-                    __fns["pushSql"]!([Lt.string("ON")])
-                    __fns["pushW"]!([Lt.string("ON")])
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("leftjoin")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("LEFT JOIN")])
-                    __fns["pushW"]!([Lt.string("LEFT JOIN")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
-                        }
-                      }
-                      else {
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                      }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
-                    }
-                    __fns["pushSql"]!([Lt.string("ON")])
-                    __fns["pushW"]!([Lt.string("ON")])
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("rightjoin")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("RIGHT JOIN")])
-                    __fns["pushW"]!([Lt.string("RIGHT JOIN")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
-                        }
-                      }
-                      else {
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                      }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
-                    }
-                    __fns["pushSql"]!([Lt.string("ON")])
-                    __fns["pushW"]!([Lt.string("ON")])
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("innerjoin")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("INNER JOIN")])
-                    __fns["pushW"]!([Lt.string("INNER JOIN")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
-                        }
-                      }
-                      else {
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                      }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
-                    }
-                    __fns["pushSql"]!([Lt.string("ON")])
-                    __fns["pushW"]!([Lt.string("ON")])
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("fulljoin")) {
-                    if Lt.valueEquals(dialect, Lt.string("mysql")) {
-                      fatalError(Lt.asString(Lt.string("sql-builder parse: FULL JOIN is not supported by mysql")))
-                    }
-                    else {
-                      __fns["flushOrder"]!([])
-                      __fns["pushSql"]!([Lt.string("FULL JOIN")])
-                      __fns["pushW"]!([Lt.string("FULL JOIN")])
-                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                          __fns["emitIdent"]!([tmpRef])
-                        }
-                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                          savedSql = sql
-                          savedW = wsql
-                          savedOrderSql = orderSql
-                          savedOrderW = orderW
-                          savedHasOrder = hasOrder
-                          savedAlias = subAlias
-                          sql = Lt.bufNew()
-                          wsql = Lt.bufNew()
-                          orderSql = Lt.string("")
-                          orderW = Lt.string("")
-                          hasOrder = Lt.boolean(false)
-                          subAlias = Lt.string("")
-                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                          subSql = Lt.trim(Lt.bufStr(sql))
-                          subW = Lt.trim(Lt.bufStr(wsql))
-                          subAliasText = subAlias
-                          sql = savedSql
-                          wsql = savedW
-                          orderSql = savedOrderSql
-                          orderW = savedOrderW
-                          hasOrder = savedHasOrder
-                          subAlias = savedAlias
-                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                            __fns["pushSql"]!([subAliasText])
-                            __fns["pushW"]!([subAliasText])
-                          }
-                        }
-                        else {
-                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                        }
-                      }
-                      else {
-                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
-                      }
-                      __fns["pushSql"]!([Lt.string("ON")])
-                      __fns["pushW"]!([Lt.string("ON")])
-                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                    }
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("crossjoin")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("CROSS JOIN")])
-                    __fns["pushW"]!([Lt.string("CROSS JOIN")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
-                        }
-                      }
-                      else {
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                      }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
-                    }
-                    __fns["pushSql"]!([Lt.string("ON")])
-                    __fns["pushW"]!([Lt.string("ON")])
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("where")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("WHERE")])
-                    __fns["pushW"]!([Lt.string("WHERE")])
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("groupby")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("GROUP BY")])
-                    __fns["pushW"]!([Lt.string("GROUP BY")])
-                    var firstItem: Any? = Lt.boolean(true)
-                    for item in Lt.arrayItems(__fns["itemsOf"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])) {
-                      if Lt.valueEquals(firstItem, Lt.boolean(false)) {
-                        sql = Lt.bufAppend(sql, Lt.string(","))
-                        wsql = Lt.bufAppend(wsql, Lt.string(","))
-                      }
-                      firstItem = Lt.boolean(false)
-                      if Lt.truthy(Lt.has(item, Lt.string("chain"))) {
-                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(item, "chain"), "values")])
-                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                          __fns["emitIdent"]!([tmpRef])
-                        }
-                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("delete"))))) {
-                          savedSql = sql
-                          savedW = wsql
-                          savedOrderSql = orderSql
-                          savedOrderW = orderW
-                          savedHasOrder = hasOrder
-                          savedAlias = subAlias
-                          sql = Lt.bufNew()
-                          wsql = Lt.bufNew()
-                          orderSql = Lt.string("")
-                          orderW = Lt.string("")
-                          hasOrder = Lt.boolean(false)
-                          subAlias = Lt.string("")
-                          __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(0)])
-                          subSql = Lt.trim(Lt.bufStr(sql))
-                          subW = Lt.trim(Lt.bufStr(wsql))
-                          subAliasText = subAlias
-                          sql = savedSql
-                          wsql = savedW
-                          orderSql = savedOrderSql
-                          orderW = savedOrderW
-                          hasOrder = savedHasOrder
-                          subAlias = savedAlias
-                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                            __fns["pushSql"]!([subAliasText])
-                            __fns["pushW"]!([subAliasText])
-                          }
-                        }
-                        else {
-                          __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(1)])
-                        }
-                      }
-                      else {
-                        __fns["emitParam"]!([item])
-                      }
-                    }
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("having")) {
-                    __fns["flushOrder"]!([])
-                    __fns["pushSql"]!([Lt.string("HAVING")])
-                    __fns["pushW"]!([Lt.string("HAVING")])
-                    __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
-                  }
-                  else if Lt.valueEquals(nameNorm, Lt.string("returning")) {
-                    if Lt.valueEquals(dialect, Lt.string("mysql")) {
-                      fatalError(Lt.asString(Lt.string("sql-builder parse: RETURNING is not supported by mysql")))
-                    }
-                    else {
-                      __fns["flushOrder"]!([])
-                      __fns["pushSql"]!([Lt.string("RETURNING")])
-                      __fns["pushW"]!([Lt.string("RETURNING")])
                       var firstItem: Any? = Lt.boolean(true)
                       for item in Lt.arrayItems(__fns["itemsOf"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])) {
                         if Lt.valueEquals(firstItem, Lt.boolean(false)) {
@@ -1734,12 +1286,14 @@ final class SqlBuilder: Structure {
                             savedOrderW = orderW
                             savedHasOrder = hasOrder
                             savedAlias = subAlias
+                            savedWithFirst = withFirst
                             sql = Lt.bufNew()
                             wsql = Lt.bufNew()
                             orderSql = Lt.string("")
                             orderW = Lt.string("")
                             hasOrder = Lt.boolean(false)
                             subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
                             __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(0)])
                             subSql = Lt.trim(Lt.bufStr(sql))
                             subW = Lt.trim(Lt.bufStr(wsql))
@@ -1750,6 +1304,7 @@ final class SqlBuilder: Structure {
                             orderW = savedOrderW
                             hasOrder = savedHasOrder
                             subAlias = savedAlias
+                            withFirst = savedWithFirst
                             __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                             __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                             if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -1763,6 +1318,597 @@ final class SqlBuilder: Structure {
                         }
                         else {
                           __fns["emitParam"]!([item])
+                        }
+                      }
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("from")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("FROM")])
+                    __fns["pushW"]!([Lt.string("FROM")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                        }
+                      }
+                      else {
+                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      }
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("join")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("JOIN")])
+                    __fns["pushW"]!([Lt.string("JOIN")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                        }
+                      }
+                      else {
+                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      }
+                    }
+                    __fns["pushSql"]!([Lt.string("ON")])
+                    __fns["pushW"]!([Lt.string("ON")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), Lt.string("chain"))) {
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("leftjoin")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("LEFT JOIN")])
+                    __fns["pushW"]!([Lt.string("LEFT JOIN")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                        }
+                      }
+                      else {
+                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      }
+                    }
+                    __fns["pushSql"]!([Lt.string("ON")])
+                    __fns["pushW"]!([Lt.string("ON")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), Lt.string("chain"))) {
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("rightjoin")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("RIGHT JOIN")])
+                    __fns["pushW"]!([Lt.string("RIGHT JOIN")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                        }
+                      }
+                      else {
+                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      }
+                    }
+                    __fns["pushSql"]!([Lt.string("ON")])
+                    __fns["pushW"]!([Lt.string("ON")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), Lt.string("chain"))) {
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("innerjoin")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("INNER JOIN")])
+                    __fns["pushW"]!([Lt.string("INNER JOIN")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                        }
+                      }
+                      else {
+                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      }
+                    }
+                    __fns["pushSql"]!([Lt.string("ON")])
+                    __fns["pushW"]!([Lt.string("ON")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), Lt.string("chain"))) {
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("fulljoin")) {
+                    if Lt.valueEquals(dialect, Lt.string("mysql")) {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: FULL JOIN is not supported by mysql")))
+                    }
+                    else {
+                      __fns["flushOrder"]!([])
+                      __fns["pushSql"]!([Lt.string("FULL JOIN")])
+                      __fns["pushW"]!([Lt.string("FULL JOIN")])
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                        __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                      }
+                      else {
+                        if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                          tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                          if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                            __fns["emitIdent"]!([tmpRef])
+                          }
+                          else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                            savedSql = sql
+                            savedW = wsql
+                            savedOrderSql = orderSql
+                            savedOrderW = orderW
+                            savedHasOrder = hasOrder
+                            savedAlias = subAlias
+                            savedWithFirst = withFirst
+                            sql = Lt.bufNew()
+                            wsql = Lt.bufNew()
+                            orderSql = Lt.string("")
+                            orderW = Lt.string("")
+                            hasOrder = Lt.boolean(false)
+                            subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
+                            __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                            subSql = Lt.trim(Lt.bufStr(sql))
+                            subW = Lt.trim(Lt.bufStr(wsql))
+                            subAliasText = subAlias
+                            sql = savedSql
+                            wsql = savedW
+                            orderSql = savedOrderSql
+                            orderW = savedOrderW
+                            hasOrder = savedHasOrder
+                            subAlias = savedAlias
+                            withFirst = savedWithFirst
+                            __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                            __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                            if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                              __fns["pushSql"]!([subAliasText])
+                              __fns["pushW"]!([subAliasText])
+                            }
+                          }
+                          else {
+                            __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                          }
+                        }
+                        else {
+                          __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                        }
+                      }
+                      __fns["pushSql"]!([Lt.string("ON")])
+                      __fns["pushW"]!([Lt.string("ON")])
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), Lt.string("chain"))) {
+                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                      }
+                      else {
+                        fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                      }
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("crossjoin")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("CROSS JOIN")])
+                    __fns["pushW"]!([Lt.string("CROSS JOIN")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                        }
+                      }
+                      else {
+                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      }
+                    }
+                    __fns["pushSql"]!([Lt.string("ON")])
+                    __fns["pushW"]!([Lt.string("ON")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), Lt.string("chain"))) {
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("where")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("WHERE")])
+                    __fns["pushW"]!([Lt.string("WHERE")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("groupby")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("GROUP BY")])
+                    __fns["pushW"]!([Lt.string("GROUP BY")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("object"))) {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")))
+                    }
+                    else {
+                      var firstItem: Any? = Lt.boolean(true)
+                      for item in Lt.arrayItems(__fns["itemsOf"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])) {
+                        if Lt.valueEquals(firstItem, Lt.boolean(false)) {
+                          sql = Lt.bufAppend(sql, Lt.string(","))
+                          wsql = Lt.bufAppend(wsql, Lt.string(","))
+                        }
+                        firstItem = Lt.boolean(false)
+                        if Lt.truthy(Lt.has(item, Lt.string("chain"))) {
+                          tmpRef = __fns["isRef"]!([Lt.get(Lt.get(item, "chain"), "values")])
+                          if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                            __fns["emitIdent"]!([tmpRef])
+                          }
+                          else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("delete"))))) {
+                            savedSql = sql
+                            savedW = wsql
+                            savedOrderSql = orderSql
+                            savedOrderW = orderW
+                            savedHasOrder = hasOrder
+                            savedAlias = subAlias
+                            savedWithFirst = withFirst
+                            sql = Lt.bufNew()
+                            wsql = Lt.bufNew()
+                            orderSql = Lt.string("")
+                            orderW = Lt.string("")
+                            hasOrder = Lt.boolean(false)
+                            subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
+                            __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(0)])
+                            subSql = Lt.trim(Lt.bufStr(sql))
+                            subW = Lt.trim(Lt.bufStr(wsql))
+                            subAliasText = subAlias
+                            sql = savedSql
+                            wsql = savedW
+                            orderSql = savedOrderSql
+                            orderW = savedOrderW
+                            hasOrder = savedHasOrder
+                            subAlias = savedAlias
+                            withFirst = savedWithFirst
+                            __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                            __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                            if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                              __fns["pushSql"]!([subAliasText])
+                              __fns["pushW"]!([subAliasText])
+                            }
+                          }
+                          else {
+                            __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(1)])
+                          }
+                        }
+                        else {
+                          __fns["emitParam"]!([item])
+                        }
+                      }
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("having")) {
+                    __fns["flushOrder"]!([])
+                    __fns["pushSql"]!([Lt.string("HAVING")])
+                    __fns["pushW"]!([Lt.string("HAVING")])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: where/having/join on requires a builder expression")))
+                    }
+                  }
+                  else if Lt.valueEquals(nameNorm, Lt.string("returning")) {
+                    if Lt.valueEquals(dialect, Lt.string("mysql")) {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: RETURNING is not supported by mysql")))
+                    }
+                    else {
+                      __fns["flushOrder"]!([])
+                      __fns["pushSql"]!([Lt.string("RETURNING")])
+                      __fns["pushW"]!([Lt.string("RETURNING")])
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("object"))) {
+                        fatalError(Lt.asString(Lt.string("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")))
+                      }
+                      else {
+                        var firstItem: Any? = Lt.boolean(true)
+                        for item in Lt.arrayItems(__fns["itemsOf"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])) {
+                          if Lt.valueEquals(firstItem, Lt.boolean(false)) {
+                            sql = Lt.bufAppend(sql, Lt.string(","))
+                            wsql = Lt.bufAppend(wsql, Lt.string(","))
+                          }
+                          firstItem = Lt.boolean(false)
+                          if Lt.truthy(Lt.has(item, Lt.string("chain"))) {
+                            tmpRef = __fns["isRef"]!([Lt.get(Lt.get(item, "chain"), "values")])
+                            if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                              __fns["emitIdent"]!([tmpRef])
+                            }
+                            else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(item, "chain"), "values")]), Lt.string("delete"))))) {
+                              savedSql = sql
+                              savedW = wsql
+                              savedOrderSql = orderSql
+                              savedOrderW = orderW
+                              savedHasOrder = hasOrder
+                              savedAlias = subAlias
+                              savedWithFirst = withFirst
+                              sql = Lt.bufNew()
+                              wsql = Lt.bufNew()
+                              orderSql = Lt.string("")
+                              orderW = Lt.string("")
+                              hasOrder = Lt.boolean(false)
+                              subAlias = Lt.string("")
+                              withFirst = Lt.boolean(true)
+                              __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(0)])
+                              subSql = Lt.trim(Lt.bufStr(sql))
+                              subW = Lt.trim(Lt.bufStr(wsql))
+                              subAliasText = subAlias
+                              sql = savedSql
+                              wsql = savedW
+                              orderSql = savedOrderSql
+                              orderW = savedOrderW
+                              hasOrder = savedHasOrder
+                              subAlias = savedAlias
+                              withFirst = savedWithFirst
+                              __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                              __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                              if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                                __fns["pushSql"]!([subAliasText])
+                                __fns["pushW"]!([subAliasText])
+                              }
+                            }
+                            else {
+                              __fns["renderNodes"]!([Lt.get(Lt.get(item, "chain"), "values"), Lt.number(1)])
+                            }
+                          }
+                          else {
+                            __fns["emitParam"]!([item])
+                          }
                         }
                       }
                     }
@@ -1789,12 +1935,14 @@ final class SqlBuilder: Structure {
                         savedOrderW = orderW
                         savedHasOrder = hasOrder
                         savedAlias = subAlias
+                        savedWithFirst = withFirst
                         sql = Lt.bufNew()
                         wsql = Lt.bufNew()
                         orderSql = Lt.string("")
                         orderW = Lt.string("")
                         hasOrder = Lt.boolean(false)
                         subAlias = Lt.string("")
+                        withFirst = Lt.boolean(true)
                         __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                         subSql = Lt.trim(Lt.bufStr(sql))
                         subW = Lt.trim(Lt.bufStr(wsql))
@@ -1805,6 +1953,7 @@ final class SqlBuilder: Structure {
                         orderW = savedOrderW
                         hasOrder = savedHasOrder
                         subAlias = savedAlias
+                        withFirst = savedWithFirst
                         __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                         __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                         if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -1813,7 +1962,7 @@ final class SqlBuilder: Structure {
                         }
                       }
                       else {
-                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                       }
                     }
                     else {
@@ -1836,12 +1985,14 @@ final class SqlBuilder: Structure {
                         savedOrderW = orderW
                         savedHasOrder = hasOrder
                         savedAlias = subAlias
+                        savedWithFirst = withFirst
                         sql = Lt.bufNew()
                         wsql = Lt.bufNew()
                         orderSql = Lt.string("")
                         orderW = Lt.string("")
                         hasOrder = Lt.boolean(false)
                         subAlias = Lt.string("")
+                        withFirst = Lt.boolean(true)
                         __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                         subSql = Lt.trim(Lt.bufStr(sql))
                         subW = Lt.trim(Lt.bufStr(wsql))
@@ -1852,6 +2003,7 @@ final class SqlBuilder: Structure {
                         orderW = savedOrderW
                         hasOrder = savedHasOrder
                         subAlias = savedAlias
+                        withFirst = savedWithFirst
                         __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                         __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                         if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -1860,7 +2012,7 @@ final class SqlBuilder: Structure {
                         }
                       }
                       else {
-                        __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                       }
                     }
                     else {
@@ -1876,47 +2028,55 @@ final class SqlBuilder: Structure {
                   else if Lt.valueEquals(nameNorm, Lt.string("update")) {
                     __fns["pushSql"]!([Lt.string("UPDATE")])
                     __fns["pushW"]!([Lt.string("UPDATE")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                         }
                       }
                       else {
                         __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
                       }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
                     }
                     __fns["pushSql"]!([Lt.string("SET")])
                     __fns["pushW"]!([Lt.string("SET")])
@@ -1943,12 +2103,14 @@ final class SqlBuilder: Structure {
                           savedOrderW = orderW
                           savedHasOrder = hasOrder
                           savedAlias = subAlias
+                          savedWithFirst = withFirst
                           sql = Lt.bufNew()
                           wsql = Lt.bufNew()
                           orderSql = Lt.string("")
                           orderW = Lt.string("")
                           hasOrder = Lt.boolean(false)
                           subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
                           __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(0)])
                           subSql = Lt.trim(Lt.bufStr(sql))
                           subW = Lt.trim(Lt.bufStr(wsql))
@@ -1959,6 +2121,7 @@ final class SqlBuilder: Structure {
                           orderW = savedOrderW
                           hasOrder = savedHasOrder
                           subAlias = savedAlias
+                          withFirst = savedWithFirst
                           __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                           __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                           if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -1967,7 +2130,7 @@ final class SqlBuilder: Structure {
                           }
                         }
                         else {
-                          __fns["emitParam"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak)])
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(1)])
                         }
                       }
                       else {
@@ -1980,47 +2143,55 @@ final class SqlBuilder: Structure {
                     __fns["pushW"]!([Lt.string("INSERT")])
                     __fns["pushSql"]!([Lt.string("INTO")])
                     __fns["pushW"]!([Lt.string("INTO")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                         }
                       }
                       else {
                         __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
                       }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
                     }
                     __fns["pushSql"]!([Lt.string("(")])
                     __fns["pushW"]!([Lt.string("(")])
@@ -2059,12 +2230,14 @@ final class SqlBuilder: Structure {
                           savedOrderW = orderW
                           savedHasOrder = hasOrder
                           savedAlias = subAlias
+                          savedWithFirst = withFirst
                           sql = Lt.bufNew()
                           wsql = Lt.bufNew()
                           orderSql = Lt.string("")
                           orderW = Lt.string("")
                           hasOrder = Lt.boolean(false)
                           subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
                           __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), vk), "chain"), "values"), Lt.number(0)])
                           subSql = Lt.trim(Lt.bufStr(sql))
                           subW = Lt.trim(Lt.bufStr(wsql))
@@ -2075,6 +2248,7 @@ final class SqlBuilder: Structure {
                           orderW = savedOrderW
                           hasOrder = savedHasOrder
                           subAlias = savedAlias
+                          withFirst = savedWithFirst
                           __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                           __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                           if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2083,7 +2257,7 @@ final class SqlBuilder: Structure {
                           }
                         }
                         else {
-                          __fns["emitParam"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), vk)])
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), vk), "chain"), "values"), Lt.number(1)])
                         }
                       }
                       else {
@@ -2098,47 +2272,55 @@ final class SqlBuilder: Structure {
                     __fns["pushW"]!([Lt.string("DELETE")])
                     __fns["pushSql"]!([Lt.string("FROM")])
                     __fns["pushW"]!([Lt.string("FROM")])
-                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
-                      tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
-                      if !Lt.valueEquals(tmpRef, Lt.string("")) {
-                        __fns["emitIdent"]!([tmpRef])
-                      }
-                      else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
-                        savedSql = sql
-                        savedW = wsql
-                        savedOrderSql = orderSql
-                        savedOrderW = orderW
-                        savedHasOrder = hasOrder
-                        savedAlias = subAlias
-                        sql = Lt.bufNew()
-                        wsql = Lt.bufNew()
-                        orderSql = Lt.string("")
-                        orderW = Lt.string("")
-                        hasOrder = Lt.boolean(false)
-                        subAlias = Lt.string("")
-                        __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
-                        subSql = Lt.trim(Lt.bufStr(sql))
-                        subW = Lt.trim(Lt.bufStr(wsql))
-                        subAliasText = subAlias
-                        sql = savedSql
-                        wsql = savedW
-                        orderSql = savedOrderSql
-                        orderW = savedOrderW
-                        hasOrder = savedHasOrder
-                        subAlias = savedAlias
-                        __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
-                        __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
-                        if !Lt.valueEquals(subAliasText, Lt.string("")) {
-                          __fns["pushSql"]!([subAliasText])
-                          __fns["pushW"]!([subAliasText])
+                    if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("string"))) {
+                      __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
+                    }
+                    else {
+                      if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
+                        tmpRef = __fns["isRef"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")])
+                        if !Lt.valueEquals(tmpRef, Lt.string("")) {
+                          __fns["emitIdent"]!([tmpRef])
+                        }
+                        else if (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("select")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("with"))) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("values")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("insert")) || (Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("update")) || Lt.valueEquals(__fns["firstKind"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values")]), Lt.string("delete"))))) {
+                          savedSql = sql
+                          savedW = wsql
+                          savedOrderSql = orderSql
+                          savedOrderW = orderW
+                          savedHasOrder = hasOrder
+                          savedAlias = subAlias
+                          savedWithFirst = withFirst
+                          sql = Lt.bufNew()
+                          wsql = Lt.bufNew()
+                          orderSql = Lt.string("")
+                          orderW = Lt.string("")
+                          hasOrder = Lt.boolean(false)
+                          subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
+                          subSql = Lt.trim(Lt.bufStr(sql))
+                          subW = Lt.trim(Lt.bufStr(wsql))
+                          subAliasText = subAlias
+                          sql = savedSql
+                          wsql = savedW
+                          orderSql = savedOrderSql
+                          orderW = savedOrderW
+                          hasOrder = savedHasOrder
+                          subAlias = savedAlias
+                          withFirst = savedWithFirst
+                          __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
+                          __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
+                          if !Lt.valueEquals(subAliasText, Lt.string("")) {
+                            __fns["pushSql"]!([subAliasText])
+                            __fns["pushW"]!([subAliasText])
+                          }
+                        }
+                        else {
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                         }
                       }
                       else {
                         __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
                       }
-                    }
-                    else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
                     }
                   }
                   else if Lt.valueEquals(nameNorm, Lt.string("set")) {
@@ -2167,12 +2349,14 @@ final class SqlBuilder: Structure {
                           savedOrderW = orderW
                           savedHasOrder = hasOrder
                           savedAlias = subAlias
+                          savedWithFirst = withFirst
                           sql = Lt.bufNew()
                           wsql = Lt.bufNew()
                           orderSql = Lt.string("")
                           orderW = Lt.string("")
                           hasOrder = Lt.boolean(false)
                           subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
                           __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(0)])
                           subSql = Lt.trim(Lt.bufStr(sql))
                           subW = Lt.trim(Lt.bufStr(wsql))
@@ -2183,6 +2367,7 @@ final class SqlBuilder: Structure {
                           orderW = savedOrderW
                           hasOrder = savedHasOrder
                           subAlias = savedAlias
+                          withFirst = savedWithFirst
                           __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                           __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                           if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2191,7 +2376,7 @@ final class SqlBuilder: Structure {
                           }
                         }
                         else {
-                          __fns["emitParam"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "object"), "value"), ak)])
+                          __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(1)])
                         }
                       }
                       else {
@@ -2236,12 +2421,14 @@ final class SqlBuilder: Structure {
                               savedOrderW = orderW
                               savedHasOrder = hasOrder
                               savedAlias = subAlias
+                              savedWithFirst = withFirst
                               sql = Lt.bufNew()
                               wsql = Lt.bufNew()
                               orderSql = Lt.string("")
                               orderW = Lt.string("")
                               hasOrder = Lt.boolean(false)
                               subAlias = Lt.string("")
+                              withFirst = Lt.boolean(true)
                               __fns["renderNodes"]!([Lt.get(Lt.get(ti, "chain"), "values"), Lt.number(0)])
                               subSql = Lt.trim(Lt.bufStr(sql))
                               subW = Lt.trim(Lt.bufStr(wsql))
@@ -2252,6 +2439,7 @@ final class SqlBuilder: Structure {
                               orderW = savedOrderW
                               hasOrder = savedHasOrder
                               subAlias = savedAlias
+                              withFirst = savedWithFirst
                               __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                               __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                               if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2260,7 +2448,7 @@ final class SqlBuilder: Structure {
                               }
                             }
                             else {
-                              __fns["emitParam"]!([ti])
+                              __fns["renderNodes"]!([Lt.get(Lt.get(ti, "chain"), "values"), Lt.number(1)])
                             }
                           }
                           else {
@@ -2297,12 +2485,14 @@ final class SqlBuilder: Structure {
                             savedOrderW = orderW
                             savedHasOrder = hasOrder
                             savedAlias = subAlias
+                            savedWithFirst = withFirst
                             sql = Lt.bufNew()
                             wsql = Lt.bufNew()
                             orderSql = Lt.string("")
                             orderW = Lt.string("")
                             hasOrder = Lt.boolean(false)
                             subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
                             __fns["renderNodes"]!([Lt.get(Lt.get(ti, "chain"), "values"), Lt.number(0)])
                             subSql = Lt.trim(Lt.bufStr(sql))
                             subW = Lt.trim(Lt.bufStr(wsql))
@@ -2313,6 +2503,7 @@ final class SqlBuilder: Structure {
                             orderW = savedOrderW
                             hasOrder = savedHasOrder
                             subAlias = savedAlias
+                            withFirst = savedWithFirst
                             __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                             __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                             if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2321,7 +2512,7 @@ final class SqlBuilder: Structure {
                             }
                           }
                           else {
-                            __fns["emitParam"]!([ti])
+                            __fns["renderNodes"]!([Lt.get(Lt.get(ti, "chain"), "values"), Lt.number(1)])
                           }
                         }
                         else {
@@ -2382,12 +2573,14 @@ final class SqlBuilder: Structure {
                             savedOrderW = orderW
                             savedHasOrder = hasOrder
                             savedAlias = subAlias
+                            savedWithFirst = withFirst
                             sql = Lt.bufNew()
                             wsql = Lt.bufNew()
                             orderSql = Lt.string("")
                             orderW = Lt.string("")
                             hasOrder = Lt.boolean(false)
                             subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
                             __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(0)])
                             subSql = Lt.trim(Lt.bufStr(sql))
                             subW = Lt.trim(Lt.bufStr(wsql))
@@ -2398,6 +2591,7 @@ final class SqlBuilder: Structure {
                             orderW = savedOrderW
                             hasOrder = savedHasOrder
                             subAlias = savedAlias
+                            withFirst = savedWithFirst
                             __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                             __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                             if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2406,7 +2600,7 @@ final class SqlBuilder: Structure {
                             }
                           }
                           else {
-                            __fns["emitParam"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak)])
+                            __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(1)])
                           }
                         }
                         else {
@@ -2450,12 +2644,14 @@ final class SqlBuilder: Structure {
                             savedOrderW = orderW
                             savedHasOrder = hasOrder
                             savedAlias = subAlias
+                            savedWithFirst = withFirst
                             sql = Lt.bufNew()
                             wsql = Lt.bufNew()
                             orderSql = Lt.string("")
                             orderW = Lt.string("")
                             hasOrder = Lt.boolean(false)
                             subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
                             __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(0)])
                             subSql = Lt.trim(Lt.bufStr(sql))
                             subW = Lt.trim(Lt.bufStr(wsql))
@@ -2466,6 +2662,7 @@ final class SqlBuilder: Structure {
                             orderW = savedOrderW
                             hasOrder = savedHasOrder
                             subAlias = savedAlias
+                            withFirst = savedWithFirst
                             __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                             __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                             if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2474,7 +2671,7 @@ final class SqlBuilder: Structure {
                             }
                           }
                           else {
-                            __fns["emitParam"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak)])
+                            __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "object"), "value"), ak), "chain"), "values"), Lt.number(1)])
                           }
                         }
                         else {
@@ -2513,12 +2710,12 @@ final class SqlBuilder: Structure {
                   first = Lt.boolean(false)
                   if Lt.truthy(hasLeft) {
                     base = left
+                    __fns["pushSql"]!([base])
+                    __fns["pushW"]!([base])
                   }
                   else {
-                    base = Lt.string("?")
+                    fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                   }
-                  __fns["pushSql"]!([base])
-                  __fns["pushW"]!([base])
                   __fns["pushSql"]!([op])
                   __fns["pushW"]!([op])
                   if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
@@ -2533,12 +2730,14 @@ final class SqlBuilder: Structure {
                       savedOrderW = orderW
                       savedHasOrder = hasOrder
                       savedAlias = subAlias
+                      savedWithFirst = withFirst
                       sql = Lt.bufNew()
                       wsql = Lt.bufNew()
                       orderSql = Lt.string("")
                       orderW = Lt.string("")
                       hasOrder = Lt.boolean(false)
                       subAlias = Lt.string("")
+                      withFirst = Lt.boolean(true)
                       __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                       subSql = Lt.trim(Lt.bufStr(sql))
                       subW = Lt.trim(Lt.bufStr(wsql))
@@ -2549,6 +2748,7 @@ final class SqlBuilder: Structure {
                       orderW = savedOrderW
                       hasOrder = savedHasOrder
                       subAlias = savedAlias
+                      withFirst = savedWithFirst
                       __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                       __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                       if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2557,7 +2757,7 @@ final class SqlBuilder: Structure {
                       }
                     }
                     else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                     }
                   }
                   else {
@@ -2585,12 +2785,14 @@ final class SqlBuilder: Structure {
                       savedOrderW = orderW
                       savedHasOrder = hasOrder
                       savedAlias = subAlias
+                      savedWithFirst = withFirst
                       sql = Lt.bufNew()
                       wsql = Lt.bufNew()
                       orderSql = Lt.string("")
                       orderW = Lt.string("")
                       hasOrder = Lt.boolean(false)
                       subAlias = Lt.string("")
+                      withFirst = Lt.boolean(true)
                       __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                       subSql = Lt.trim(Lt.bufStr(sql))
                       subW = Lt.trim(Lt.bufStr(wsql))
@@ -2601,6 +2803,7 @@ final class SqlBuilder: Structure {
                       orderW = savedOrderW
                       hasOrder = savedHasOrder
                       subAlias = savedAlias
+                      withFirst = savedWithFirst
                       __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                       __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                       if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2609,7 +2812,7 @@ final class SqlBuilder: Structure {
                       }
                     }
                     else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                     }
                   }
                   else {
@@ -2627,12 +2830,12 @@ final class SqlBuilder: Structure {
                       first = Lt.boolean(false)
                       if Lt.truthy(hasLeft) {
                         base = left
+                        __fns["pushSql"]!([base])
+                        __fns["pushW"]!([base])
                       }
                       else {
-                        base = Lt.string("?")
+                        fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                       }
-                      __fns["pushSql"]!([base])
-                      __fns["pushW"]!([base])
                       __fns["pushSql"]!([Lt.string("IN")])
                       __fns["pushW"]!([Lt.string("IN")])
                       savedSql = sql
@@ -2641,12 +2844,14 @@ final class SqlBuilder: Structure {
                       savedOrderW = orderW
                       savedHasOrder = hasOrder
                       savedAlias = subAlias
+                      savedWithFirst = withFirst
                       sql = Lt.bufNew()
                       wsql = Lt.bufNew()
                       orderSql = Lt.string("")
                       orderW = Lt.string("")
                       hasOrder = Lt.boolean(false)
                       subAlias = Lt.string("")
+                      withFirst = Lt.boolean(true)
                       __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                       subSql = Lt.trim(Lt.bufStr(sql))
                       subW = Lt.trim(Lt.bufStr(wsql))
@@ -2657,6 +2862,7 @@ final class SqlBuilder: Structure {
                       orderW = savedOrderW
                       hasOrder = savedHasOrder
                       subAlias = savedAlias
+                      withFirst = savedWithFirst
                       __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                       __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                       if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2672,12 +2878,12 @@ final class SqlBuilder: Structure {
                       first = Lt.boolean(false)
                       if Lt.truthy(hasLeft) {
                         base = left
+                        __fns["pushSql"]!([base])
+                        __fns["pushW"]!([base])
                       }
                       else {
-                        base = Lt.string("?")
+                        fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                       }
-                      __fns["pushSql"]!([base])
-                      __fns["pushW"]!([base])
                       __fns["pushSql"]!([Lt.string("IN (")])
                       __fns["pushW"]!([Lt.string("IN (")])
                       var inFirst: Any? = Lt.boolean(true)
@@ -2699,12 +2905,14 @@ final class SqlBuilder: Structure {
                             savedOrderW = orderW
                             savedHasOrder = hasOrder
                             savedAlias = subAlias
+                            savedWithFirst = withFirst
                             sql = Lt.bufNew()
                             wsql = Lt.bufNew()
                             orderSql = Lt.string("")
                             orderW = Lt.string("")
                             hasOrder = Lt.boolean(false)
                             subAlias = Lt.string("")
+                            withFirst = Lt.boolean(true)
                             __fns["renderNodes"]!([Lt.get(Lt.get(iv, "chain"), "values"), Lt.number(0)])
                             subSql = Lt.trim(Lt.bufStr(sql))
                             subW = Lt.trim(Lt.bufStr(wsql))
@@ -2715,6 +2923,7 @@ final class SqlBuilder: Structure {
                             orderW = savedOrderW
                             hasOrder = savedHasOrder
                             subAlias = savedAlias
+                            withFirst = savedWithFirst
                             __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                             __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                             if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2723,7 +2932,7 @@ final class SqlBuilder: Structure {
                             }
                           }
                           else {
-                            __fns["emitParam"]!([iv])
+                            __fns["renderNodes"]!([Lt.get(Lt.get(iv, "chain"), "values"), Lt.number(1)])
                           }
                         }
                         else {
@@ -2742,12 +2951,12 @@ final class SqlBuilder: Structure {
                     first = Lt.boolean(false)
                     if Lt.truthy(hasLeft) {
                       base = left
+                      __fns["pushSql"]!([base])
+                      __fns["pushW"]!([base])
                     }
                     else {
-                      base = Lt.string("?")
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                     }
-                    __fns["pushSql"]!([base])
-                    __fns["pushW"]!([base])
                     __fns["pushSql"]!([Lt.string("IN (")])
                     __fns["pushW"]!([Lt.string("IN (")])
                     var inFirst: Any? = Lt.boolean(true)
@@ -2769,12 +2978,14 @@ final class SqlBuilder: Structure {
                           savedOrderW = orderW
                           savedHasOrder = hasOrder
                           savedAlias = subAlias
+                          savedWithFirst = withFirst
                           sql = Lt.bufNew()
                           wsql = Lt.bufNew()
                           orderSql = Lt.string("")
                           orderW = Lt.string("")
                           hasOrder = Lt.boolean(false)
                           subAlias = Lt.string("")
+                          withFirst = Lt.boolean(true)
                           __fns["renderNodes"]!([Lt.get(Lt.get(iv, "chain"), "values"), Lt.number(0)])
                           subSql = Lt.trim(Lt.bufStr(sql))
                           subW = Lt.trim(Lt.bufStr(wsql))
@@ -2785,6 +2996,7 @@ final class SqlBuilder: Structure {
                           orderW = savedOrderW
                           hasOrder = savedHasOrder
                           subAlias = savedAlias
+                          withFirst = savedWithFirst
                           __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                           __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                           if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2793,7 +3005,7 @@ final class SqlBuilder: Structure {
                           }
                         }
                         else {
-                          __fns["emitParam"]!([iv])
+                          __fns["renderNodes"]!([Lt.get(Lt.get(iv, "chain"), "values"), Lt.number(1)])
                         }
                       }
                       else {
@@ -2813,12 +3025,12 @@ final class SqlBuilder: Structure {
                   first = Lt.boolean(false)
                   if Lt.truthy(hasLeft) {
                     base = left
+                    __fns["pushSql"]!([base])
+                    __fns["pushW"]!([base])
                   }
                   else {
-                    base = Lt.string("?")
+                    fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                   }
-                  __fns["pushSql"]!([base])
-                  __fns["pushW"]!([base])
                   __fns["pushSql"]!([Lt.string("BETWEEN")])
                   __fns["pushW"]!([Lt.string("BETWEEN")])
                   if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), Lt.string("chain"))) {
@@ -2833,12 +3045,14 @@ final class SqlBuilder: Structure {
                       savedOrderW = orderW
                       savedHasOrder = hasOrder
                       savedAlias = subAlias
+                      savedWithFirst = withFirst
                       sql = Lt.bufNew()
                       wsql = Lt.bufNew()
                       orderSql = Lt.string("")
                       orderW = Lt.string("")
                       hasOrder = Lt.boolean(false)
                       subAlias = Lt.string("")
+                      withFirst = Lt.boolean(true)
                       __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                       subSql = Lt.trim(Lt.bufStr(sql))
                       subW = Lt.trim(Lt.bufStr(wsql))
@@ -2849,6 +3063,7 @@ final class SqlBuilder: Structure {
                       orderW = savedOrderW
                       hasOrder = savedHasOrder
                       subAlias = savedAlias
+                      withFirst = savedWithFirst
                       __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                       __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                       if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2857,7 +3072,7 @@ final class SqlBuilder: Structure {
                       }
                     }
                     else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                     }
                   }
                   else {
@@ -2877,12 +3092,14 @@ final class SqlBuilder: Structure {
                       savedOrderW = orderW
                       savedHasOrder = hasOrder
                       savedAlias = subAlias
+                      savedWithFirst = withFirst
                       sql = Lt.bufNew()
                       wsql = Lt.bufNew()
                       orderSql = Lt.string("")
                       orderW = Lt.string("")
                       hasOrder = Lt.boolean(false)
                       subAlias = Lt.string("")
+                      withFirst = Lt.boolean(true)
                       __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                       subSql = Lt.trim(Lt.bufStr(sql))
                       subW = Lt.trim(Lt.bufStr(wsql))
@@ -2893,6 +3110,7 @@ final class SqlBuilder: Structure {
                       orderW = savedOrderW
                       hasOrder = savedHasOrder
                       subAlias = savedAlias
+                      withFirst = savedWithFirst
                       __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                       __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                       if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -2901,7 +3119,7 @@ final class SqlBuilder: Structure {
                       }
                     }
                     else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument"))])
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                     }
                   }
                   else {
@@ -2917,12 +3135,12 @@ final class SqlBuilder: Structure {
                   first = Lt.boolean(false)
                   if Lt.truthy(hasLeft) {
                     base = left
+                    __fns["pushSql"]!([base])
+                    __fns["pushW"]!([base])
                   }
                   else {
-                    base = Lt.string("?")
+                    fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                   }
-                  __fns["pushSql"]!([base])
-                  __fns["pushW"]!([base])
                   __fns["pushSql"]!([Lt.string("IS NULL")])
                   __fns["pushW"]!([Lt.string("IS NULL")])
                   hasLeft = Lt.boolean(false)
@@ -2935,12 +3153,12 @@ final class SqlBuilder: Structure {
                   first = Lt.boolean(false)
                   if Lt.truthy(hasLeft) {
                     base = left
+                    __fns["pushSql"]!([base])
+                    __fns["pushW"]!([base])
                   }
                   else {
-                    base = Lt.string("?")
+                    fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                   }
-                  __fns["pushSql"]!([base])
-                  __fns["pushW"]!([base])
                   __fns["pushSql"]!([Lt.string("IS NOT NULL")])
                   __fns["pushW"]!([Lt.string("IS NOT NULL")])
                   hasLeft = Lt.boolean(false)
@@ -2987,13 +3205,15 @@ final class SqlBuilder: Structure {
                 }
                 else if Lt.valueEquals(pn, Lt.string("as")) {
                   if Lt.truthy(hasLeft) {
-                    base = left
+                    if Lt.truthy(hasLeft) {
+                      base = left
+                      __fns["pushSql"]!([base])
+                      __fns["pushW"]!([base])
+                    }
+                    else {
+                      fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
+                    }
                   }
-                  else {
-                    base = Lt.string("?")
-                  }
-                  __fns["pushSql"]!([base])
-                  __fns["pushW"]!([base])
                   __fns["pushSql"]!([Lt.string("AS")])
                   __fns["pushW"]!([Lt.string("AS")])
                   __fns["emitIdent"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
@@ -3007,12 +3227,12 @@ final class SqlBuilder: Structure {
                   first = Lt.boolean(false)
                   if Lt.truthy(hasLeft) {
                     base = left
+                    __fns["pushSql"]!([base])
+                    __fns["pushW"]!([base])
                   }
                   else {
-                    base = Lt.string("?")
+                    fatalError(Lt.asString(Lt.string("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
                   }
-                  __fns["pushSql"]!([base])
-                  __fns["pushW"]!([base])
                   __fns["pushSql"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
                   __fns["pushW"]!([__fns["asString"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(0)), Lt.string("argument"))])])
                   if Lt.truthy(Lt.has(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), Lt.string("chain"))) {
@@ -3027,12 +3247,14 @@ final class SqlBuilder: Structure {
                       savedOrderW = orderW
                       savedHasOrder = hasOrder
                       savedAlias = subAlias
+                      savedWithFirst = withFirst
                       sql = Lt.bufNew()
                       wsql = Lt.bufNew()
                       orderSql = Lt.string("")
                       orderW = Lt.string("")
                       hasOrder = Lt.boolean(false)
                       subAlias = Lt.string("")
+                      withFirst = Lt.boolean(true)
                       __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(0)])
                       subSql = Lt.trim(Lt.bufStr(sql))
                       subW = Lt.trim(Lt.bufStr(wsql))
@@ -3043,6 +3265,7 @@ final class SqlBuilder: Structure {
                       orderW = savedOrderW
                       hasOrder = savedHasOrder
                       subAlias = savedAlias
+                      withFirst = savedWithFirst
                       __fns["pushSql"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subSql, Lt.string(")")))])
                       __fns["pushW"]!([Lt.strConcat(Lt.string("("), Lt.strConcat(subW, Lt.string(")")))])
                       if !Lt.valueEquals(subAliasText, Lt.string("")) {
@@ -3051,7 +3274,7 @@ final class SqlBuilder: Structure {
                       }
                     }
                     else {
-                      __fns["emitParam"]!([Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument"))])
+                      __fns["renderNodes"]!([Lt.get(Lt.get(Lt.get(Lt.index(Lt.get(Lt.get(node, "functionCall"), "arguments"), Lt.number(1)), Lt.string("argument")), "chain"), "values"), Lt.number(1)])
                     }
                   }
                   else {

@@ -1078,7 +1078,13 @@ class SqlBuilder
               }
             }
           }
-          if ($ordName !== '') {
+          elseif (lt_truthy(lt_has($item, 'string'))) {
+            $ordName = $asString($item);
+          }
+          if ($ordName === '') {
+            throw new Exception(lt_to_string('sql-builder parse: order by item is not supported; use col(...) or a string'));
+          }
+          else {
             $tmp = $identStr($ordName);
             $orderSql = ($orderSql . ($tmp . $dir));
             $orderW = ($orderW . ($tmp . $dir));
@@ -1098,7 +1104,7 @@ class SqlBuilder
           return null;
         };
         $flushOrder = function() use (&$dialect, &$quote, &$sql, &$wsql, &$params, &$orderSql, &$orderW, &$hasOrder, &$tmp, &$tmp2, &$tmpRef, &$subAlias, &$withFirst, &$normName, &$pushSql, &$pushW, &$asString, &$identStr, &$literalOf, &$opOf, &$itemsOf, &$isRef, &$emitParam, &$emitIdent, &$emitRaw, &$conflictTarget, &$firstKind, &$emitOrderItem, &$emitOrderList, &$flushOrder) {
-          if (lt_truthy($hasOrder)) {
+          if (lt_truthy($hasOrder) && ($orderSql !== '')) {
             $pushSql('ORDER');
             $pushSql('BY');
             $pushW('ORDER');
@@ -1116,8 +1122,10 @@ class SqlBuilder
           return null;
         };
         foreach (lt_get(lt_get(lt_get(lt_get($root, 'schema'), 'chain'), 'chain'), 'values') as $dialectNode) {
-          if ($normName(lt_get(lt_get($dialectNode, 'functionCall'), 'name')) === 'setdialect') {
-            $dialect = lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($dialectNode, 'functionCall'), 'arguments'), 0), 'argument'), 'string'), 'value');
+          if (lt_truthy(lt_has($dialectNode, 'functionCall'))) {
+            if ($normName(lt_get(lt_get($dialectNode, 'functionCall'), 'name')) === 'setdialect') {
+              $dialect = lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($dialectNode, 'functionCall'), 'arguments'), 0), 'argument'), 'string'), 'value');
+            }
           }
         }
         if ($dialect === '') {
@@ -1139,6 +1147,7 @@ class SqlBuilder
           $savedOrderW = '';
           $savedHasOrder = false;
           $savedAlias = '';
+          $savedWithFirst = true;
           $subSql = '';
           $subW = '';
           $subAliasText = '';
@@ -1161,41 +1170,55 @@ class SqlBuilder
                     $orderW = ($orderW . (' ' . $tmp));
                   }
                 }
+                elseif (lt_truthy(lt_has($node, 'copy'))) {
+                  throw new Exception(lt_to_string('sql-builder parse: copy(...) is not supported; pass the builder directly'));
+                }
                 else {
                   if ($nameNorm === 'with') {
-                    $savedSql = $sql;
-                    $savedW = $wsql;
-                    $savedOrderSql = $orderSql;
-                    $savedOrderW = $orderW;
-                    $savedHasOrder = $hasOrder;
-                    $sql = [];
-                    $wsql = [];
-                    $orderSql = '';
-                    $orderW = '';
-                    $hasOrder = false;
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                    $subSql = trim(lt_buf_str($sql));
-                    $subW = trim(lt_buf_str($wsql));
-                    $sql = $savedSql;
-                    $wsql = $savedW;
-                    $orderSql = $savedOrderSql;
-                    $orderW = $savedOrderW;
-                    $hasOrder = $savedHasOrder;
-                    if ($withFirst === false) {
-                      $sql = array_merge($sql, [',']);
-                      $wsql = array_merge($wsql, [',']);
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                      $savedSql = $sql;
+                      $savedW = $wsql;
+                      $savedOrderSql = $orderSql;
+                      $savedOrderW = $orderW;
+                      $savedHasOrder = $hasOrder;
+                      $savedAlias = $subAlias;
+                      $savedWithFirst = $withFirst;
+                      $sql = [];
+                      $wsql = [];
+                      $orderSql = '';
+                      $orderW = '';
+                      $hasOrder = false;
+                      $subAlias = '';
+                      $withFirst = true;
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                      $subSql = trim(lt_buf_str($sql));
+                      $subW = trim(lt_buf_str($wsql));
+                      $sql = $savedSql;
+                      $wsql = $savedW;
+                      $orderSql = $savedOrderSql;
+                      $orderW = $savedOrderW;
+                      $hasOrder = $savedHasOrder;
+                      $subAlias = $savedAlias;
+                      $withFirst = $savedWithFirst;
+                      if ($withFirst === false) {
+                        $sql = array_merge($sql, [',']);
+                        $wsql = array_merge($wsql, [',']);
+                      }
+                      else {
+                        $withFirst = false;
+                        $pushSql('WITH');
+                        $pushW('WITH');
+                      }
+                      $pushSql($identStr($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'))));
+                      $pushW($identStr($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'))));
+                      $pushSql('AS');
+                      $pushW('AS');
+                      $pushSql(('(' . ($subSql . ')')));
+                      $pushW(('(' . ($subW . ')')));
                     }
                     else {
-                      $withFirst = false;
-                      $pushSql('WITH');
-                      $pushW('WITH');
+                      throw new Exception(lt_to_string('sql-builder parse: with() requires a builder statement'));
                     }
-                    $pushSql($identStr($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'))));
-                    $pushW($identStr($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'))));
-                    $pushSql('AS');
-                    $pushW('AS');
-                    $pushSql(('(' . ($subSql . ')')));
-                    $pushW(('(' . ($subW . ')')));
                   }
                   elseif ($nameNorm === 'transaction') {
                     $pushSql('BEGIN');
@@ -1229,12 +1252,14 @@ class SqlBuilder
                             $savedOrderW = $orderW;
                             $savedHasOrder = $hasOrder;
                             $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
                             $sql = [];
                             $wsql = [];
                             $orderSql = '';
                             $orderW = '';
                             $hasOrder = false;
                             $subAlias = '';
+                            $withFirst = true;
                             $renderNodes(lt_get(lt_get($txnItem, 'chain'), 'values'), 0);
                             $subSql = trim(lt_buf_str($sql));
                             $subW = trim(lt_buf_str($wsql));
@@ -1245,6 +1270,7 @@ class SqlBuilder
                             $orderW = $savedOrderW;
                             $hasOrder = $savedHasOrder;
                             $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
                             $pushSql(('(' . ($subSql . ')')));
                             $pushW(('(' . ($subW . ')')));
                             if ($subAliasText !== '') {
@@ -1253,7 +1279,7 @@ class SqlBuilder
                             }
                           }
                           else {
-                            $emitParam($txnItem);
+                            $renderNodes(lt_get(lt_get($txnItem, 'chain'), 'values'), 1);
                           }
                         }
                         else {
@@ -1272,484 +1298,10 @@ class SqlBuilder
                     $flushOrder();
                     $pushSql('SELECT');
                     $pushW('SELECT');
-                    $firstItem = true;
-                    foreach ($itemsOf(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')) as $item) {
-                      if ($firstItem === false) {
-                        $sql = array_merge($sql, [',']);
-                        $wsql = array_merge($wsql, [',']);
-                      }
-                      $firstItem = false;
-                      if (lt_truthy(lt_has($item, 'chain'))) {
-                        $tmpRef = $isRef(lt_get(lt_get($item, 'chain'), 'values'));
-                        if ($tmpRef !== '') {
-                          $emitIdent($tmpRef);
-                        }
-                        elseif ((($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'delete'))))) {
-                          $savedSql = $sql;
-                          $savedW = $wsql;
-                          $savedOrderSql = $orderSql;
-                          $savedOrderW = $orderW;
-                          $savedHasOrder = $hasOrder;
-                          $savedAlias = $subAlias;
-                          $sql = [];
-                          $wsql = [];
-                          $orderSql = '';
-                          $orderW = '';
-                          $hasOrder = false;
-                          $subAlias = '';
-                          $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 0);
-                          $subSql = trim(lt_buf_str($sql));
-                          $subW = trim(lt_buf_str($wsql));
-                          $subAliasText = $subAlias;
-                          $sql = $savedSql;
-                          $wsql = $savedW;
-                          $orderSql = $savedOrderSql;
-                          $orderW = $savedOrderW;
-                          $hasOrder = $savedHasOrder;
-                          $subAlias = $savedAlias;
-                          $pushSql(('(' . ($subSql . ')')));
-                          $pushW(('(' . ($subW . ')')));
-                          if ($subAliasText !== '') {
-                            $pushSql($subAliasText);
-                            $pushW($subAliasText);
-                          }
-                        }
-                        else {
-                          $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 1);
-                        }
-                      }
-                      else {
-                        $emitParam($item);
-                      }
-                    }
-                  }
-                  elseif ($nameNorm === 'from') {
-                    $flushOrder();
-                    $pushSql('FROM');
-                    $pushW('FROM');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
-                        }
-                      }
-                      else {
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                      }
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'object'))) {
+                      throw new Exception(lt_to_string('sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)'));
                     }
                     else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
-                    }
-                  }
-                  elseif ($nameNorm === 'join') {
-                    $flushOrder();
-                    $pushSql('JOIN');
-                    $pushW('JOIN');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
-                        }
-                      }
-                      else {
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                      }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
-                    }
-                    $pushSql('ON');
-                    $pushW('ON');
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
-                  }
-                  elseif ($nameNorm === 'leftjoin') {
-                    $flushOrder();
-                    $pushSql('LEFT JOIN');
-                    $pushW('LEFT JOIN');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
-                        }
-                      }
-                      else {
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                      }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
-                    }
-                    $pushSql('ON');
-                    $pushW('ON');
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
-                  }
-                  elseif ($nameNorm === 'rightjoin') {
-                    $flushOrder();
-                    $pushSql('RIGHT JOIN');
-                    $pushW('RIGHT JOIN');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
-                        }
-                      }
-                      else {
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                      }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
-                    }
-                    $pushSql('ON');
-                    $pushW('ON');
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
-                  }
-                  elseif ($nameNorm === 'innerjoin') {
-                    $flushOrder();
-                    $pushSql('INNER JOIN');
-                    $pushW('INNER JOIN');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
-                        }
-                      }
-                      else {
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                      }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
-                    }
-                    $pushSql('ON');
-                    $pushW('ON');
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
-                  }
-                  elseif ($nameNorm === 'fulljoin') {
-                    if ($dialect === 'mysql') {
-                      throw new Exception(lt_to_string('sql-builder parse: FULL JOIN is not supported by mysql'));
-                    }
-                    else {
-                      $flushOrder();
-                      $pushSql('FULL JOIN');
-                      $pushW('FULL JOIN');
-                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                        if ($tmpRef !== '') {
-                          $emitIdent($tmpRef);
-                        }
-                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                          $savedSql = $sql;
-                          $savedW = $wsql;
-                          $savedOrderSql = $orderSql;
-                          $savedOrderW = $orderW;
-                          $savedHasOrder = $hasOrder;
-                          $savedAlias = $subAlias;
-                          $sql = [];
-                          $wsql = [];
-                          $orderSql = '';
-                          $orderW = '';
-                          $hasOrder = false;
-                          $subAlias = '';
-                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                          $subSql = trim(lt_buf_str($sql));
-                          $subW = trim(lt_buf_str($wsql));
-                          $subAliasText = $subAlias;
-                          $sql = $savedSql;
-                          $wsql = $savedW;
-                          $orderSql = $savedOrderSql;
-                          $orderW = $savedOrderW;
-                          $hasOrder = $savedHasOrder;
-                          $subAlias = $savedAlias;
-                          $pushSql(('(' . ($subSql . ')')));
-                          $pushW(('(' . ($subW . ')')));
-                          if ($subAliasText !== '') {
-                            $pushSql($subAliasText);
-                            $pushW($subAliasText);
-                          }
-                        }
-                        else {
-                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                        }
-                      }
-                      else {
-                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
-                      }
-                      $pushSql('ON');
-                      $pushW('ON');
-                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
-                    }
-                  }
-                  elseif ($nameNorm === 'crossjoin') {
-                    $flushOrder();
-                    $pushSql('CROSS JOIN');
-                    $pushW('CROSS JOIN');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
-                        }
-                      }
-                      else {
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                      }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
-                    }
-                    $pushSql('ON');
-                    $pushW('ON');
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
-                  }
-                  elseif ($nameNorm === 'where') {
-                    $flushOrder();
-                    $pushSql('WHERE');
-                    $pushW('WHERE');
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                  }
-                  elseif ($nameNorm === 'groupby') {
-                    $flushOrder();
-                    $pushSql('GROUP BY');
-                    $pushW('GROUP BY');
-                    $firstItem = true;
-                    foreach ($itemsOf(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')) as $item) {
-                      if ($firstItem === false) {
-                        $sql = array_merge($sql, [',']);
-                        $wsql = array_merge($wsql, [',']);
-                      }
-                      $firstItem = false;
-                      if (lt_truthy(lt_has($item, 'chain'))) {
-                        $tmpRef = $isRef(lt_get(lt_get($item, 'chain'), 'values'));
-                        if ($tmpRef !== '') {
-                          $emitIdent($tmpRef);
-                        }
-                        elseif ((($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'delete'))))) {
-                          $savedSql = $sql;
-                          $savedW = $wsql;
-                          $savedOrderSql = $orderSql;
-                          $savedOrderW = $orderW;
-                          $savedHasOrder = $hasOrder;
-                          $savedAlias = $subAlias;
-                          $sql = [];
-                          $wsql = [];
-                          $orderSql = '';
-                          $orderW = '';
-                          $hasOrder = false;
-                          $subAlias = '';
-                          $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 0);
-                          $subSql = trim(lt_buf_str($sql));
-                          $subW = trim(lt_buf_str($wsql));
-                          $subAliasText = $subAlias;
-                          $sql = $savedSql;
-                          $wsql = $savedW;
-                          $orderSql = $savedOrderSql;
-                          $orderW = $savedOrderW;
-                          $hasOrder = $savedHasOrder;
-                          $subAlias = $savedAlias;
-                          $pushSql(('(' . ($subSql . ')')));
-                          $pushW(('(' . ($subW . ')')));
-                          if ($subAliasText !== '') {
-                            $pushSql($subAliasText);
-                            $pushW($subAliasText);
-                          }
-                        }
-                        else {
-                          $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 1);
-                        }
-                      }
-                      else {
-                        $emitParam($item);
-                      }
-                    }
-                  }
-                  elseif ($nameNorm === 'having') {
-                    $flushOrder();
-                    $pushSql('HAVING');
-                    $pushW('HAVING');
-                    $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
-                  }
-                  elseif ($nameNorm === 'returning') {
-                    if ($dialect === 'mysql') {
-                      throw new Exception(lt_to_string('sql-builder parse: RETURNING is not supported by mysql'));
-                    }
-                    else {
-                      $flushOrder();
-                      $pushSql('RETURNING');
-                      $pushW('RETURNING');
                       $firstItem = true;
                       foreach ($itemsOf(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')) as $item) {
                         if ($firstItem === false) {
@@ -1769,12 +1321,14 @@ class SqlBuilder
                             $savedOrderW = $orderW;
                             $savedHasOrder = $hasOrder;
                             $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
                             $sql = [];
                             $wsql = [];
                             $orderSql = '';
                             $orderW = '';
                             $hasOrder = false;
                             $subAlias = '';
+                            $withFirst = true;
                             $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 0);
                             $subSql = trim(lt_buf_str($sql));
                             $subW = trim(lt_buf_str($wsql));
@@ -1785,6 +1339,7 @@ class SqlBuilder
                             $orderW = $savedOrderW;
                             $hasOrder = $savedHasOrder;
                             $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
                             $pushSql(('(' . ($subSql . ')')));
                             $pushW(('(' . ($subW . ')')));
                             if ($subAliasText !== '') {
@@ -1798,6 +1353,597 @@ class SqlBuilder
                         }
                         else {
                           $emitParam($item);
+                        }
+                      }
+                    }
+                  }
+                  elseif ($nameNorm === 'from') {
+                    $flushOrder();
+                    $pushSql('FROM');
+                    $pushW('FROM');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                        }
+                      }
+                      else {
+                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      }
+                    }
+                  }
+                  elseif ($nameNorm === 'join') {
+                    $flushOrder();
+                    $pushSql('JOIN');
+                    $pushW('JOIN');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                        }
+                      }
+                      else {
+                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      }
+                    }
+                    $pushSql('ON');
+                    $pushW('ON');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'))) {
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                    }
+                  }
+                  elseif ($nameNorm === 'leftjoin') {
+                    $flushOrder();
+                    $pushSql('LEFT JOIN');
+                    $pushW('LEFT JOIN');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                        }
+                      }
+                      else {
+                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      }
+                    }
+                    $pushSql('ON');
+                    $pushW('ON');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'))) {
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                    }
+                  }
+                  elseif ($nameNorm === 'rightjoin') {
+                    $flushOrder();
+                    $pushSql('RIGHT JOIN');
+                    $pushW('RIGHT JOIN');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                        }
+                      }
+                      else {
+                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      }
+                    }
+                    $pushSql('ON');
+                    $pushW('ON');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'))) {
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                    }
+                  }
+                  elseif ($nameNorm === 'innerjoin') {
+                    $flushOrder();
+                    $pushSql('INNER JOIN');
+                    $pushW('INNER JOIN');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                        }
+                      }
+                      else {
+                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      }
+                    }
+                    $pushSql('ON');
+                    $pushW('ON');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'))) {
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                    }
+                  }
+                  elseif ($nameNorm === 'fulljoin') {
+                    if ($dialect === 'mysql') {
+                      throw new Exception(lt_to_string('sql-builder parse: FULL JOIN is not supported by mysql'));
+                    }
+                    else {
+                      $flushOrder();
+                      $pushSql('FULL JOIN');
+                      $pushW('FULL JOIN');
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                        $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                      }
+                      else {
+                        if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                          $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                          if ($tmpRef !== '') {
+                            $emitIdent($tmpRef);
+                          }
+                          elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                            $savedSql = $sql;
+                            $savedW = $wsql;
+                            $savedOrderSql = $orderSql;
+                            $savedOrderW = $orderW;
+                            $savedHasOrder = $hasOrder;
+                            $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
+                            $sql = [];
+                            $wsql = [];
+                            $orderSql = '';
+                            $orderW = '';
+                            $hasOrder = false;
+                            $subAlias = '';
+                            $withFirst = true;
+                            $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                            $subSql = trim(lt_buf_str($sql));
+                            $subW = trim(lt_buf_str($wsql));
+                            $subAliasText = $subAlias;
+                            $sql = $savedSql;
+                            $wsql = $savedW;
+                            $orderSql = $savedOrderSql;
+                            $orderW = $savedOrderW;
+                            $hasOrder = $savedHasOrder;
+                            $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
+                            $pushSql(('(' . ($subSql . ')')));
+                            $pushW(('(' . ($subW . ')')));
+                            if ($subAliasText !== '') {
+                              $pushSql($subAliasText);
+                              $pushW($subAliasText);
+                            }
+                          }
+                          else {
+                            $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                          }
+                        }
+                        else {
+                          $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                        }
+                      }
+                      $pushSql('ON');
+                      $pushW('ON');
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'))) {
+                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
+                      }
+                      else {
+                        throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                      }
+                    }
+                  }
+                  elseif ($nameNorm === 'crossjoin') {
+                    $flushOrder();
+                    $pushSql('CROSS JOIN');
+                    $pushW('CROSS JOIN');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                        }
+                      }
+                      else {
+                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      }
+                    }
+                    $pushSql('ON');
+                    $pushW('ON');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'))) {
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                    }
+                  }
+                  elseif ($nameNorm === 'where') {
+                    $flushOrder();
+                    $pushSql('WHERE');
+                    $pushW('WHERE');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                    }
+                  }
+                  elseif ($nameNorm === 'groupby') {
+                    $flushOrder();
+                    $pushSql('GROUP BY');
+                    $pushW('GROUP BY');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'object'))) {
+                      throw new Exception(lt_to_string('sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)'));
+                    }
+                    else {
+                      $firstItem = true;
+                      foreach ($itemsOf(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')) as $item) {
+                        if ($firstItem === false) {
+                          $sql = array_merge($sql, [',']);
+                          $wsql = array_merge($wsql, [',']);
+                        }
+                        $firstItem = false;
+                        if (lt_truthy(lt_has($item, 'chain'))) {
+                          $tmpRef = $isRef(lt_get(lt_get($item, 'chain'), 'values'));
+                          if ($tmpRef !== '') {
+                            $emitIdent($tmpRef);
+                          }
+                          elseif ((($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'delete'))))) {
+                            $savedSql = $sql;
+                            $savedW = $wsql;
+                            $savedOrderSql = $orderSql;
+                            $savedOrderW = $orderW;
+                            $savedHasOrder = $hasOrder;
+                            $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
+                            $sql = [];
+                            $wsql = [];
+                            $orderSql = '';
+                            $orderW = '';
+                            $hasOrder = false;
+                            $subAlias = '';
+                            $withFirst = true;
+                            $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 0);
+                            $subSql = trim(lt_buf_str($sql));
+                            $subW = trim(lt_buf_str($wsql));
+                            $subAliasText = $subAlias;
+                            $sql = $savedSql;
+                            $wsql = $savedW;
+                            $orderSql = $savedOrderSql;
+                            $orderW = $savedOrderW;
+                            $hasOrder = $savedHasOrder;
+                            $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
+                            $pushSql(('(' . ($subSql . ')')));
+                            $pushW(('(' . ($subW . ')')));
+                            if ($subAliasText !== '') {
+                              $pushSql($subAliasText);
+                              $pushW($subAliasText);
+                            }
+                          }
+                          else {
+                            $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 1);
+                          }
+                        }
+                        else {
+                          $emitParam($item);
+                        }
+                      }
+                    }
+                  }
+                  elseif ($nameNorm === 'having') {
+                    $flushOrder();
+                    $pushSql('HAVING');
+                    $pushW('HAVING');
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: where/having/join on requires a builder expression'));
+                    }
+                  }
+                  elseif ($nameNorm === 'returning') {
+                    if ($dialect === 'mysql') {
+                      throw new Exception(lt_to_string('sql-builder parse: RETURNING is not supported by mysql'));
+                    }
+                    else {
+                      $flushOrder();
+                      $pushSql('RETURNING');
+                      $pushW('RETURNING');
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'object'))) {
+                        throw new Exception(lt_to_string('sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)'));
+                      }
+                      else {
+                        $firstItem = true;
+                        foreach ($itemsOf(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')) as $item) {
+                          if ($firstItem === false) {
+                            $sql = array_merge($sql, [',']);
+                            $wsql = array_merge($wsql, [',']);
+                          }
+                          $firstItem = false;
+                          if (lt_truthy(lt_has($item, 'chain'))) {
+                            $tmpRef = $isRef(lt_get(lt_get($item, 'chain'), 'values'));
+                            if ($tmpRef !== '') {
+                              $emitIdent($tmpRef);
+                            }
+                            elseif ((($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get($item, 'chain'), 'values')) === 'delete'))))) {
+                              $savedSql = $sql;
+                              $savedW = $wsql;
+                              $savedOrderSql = $orderSql;
+                              $savedOrderW = $orderW;
+                              $savedHasOrder = $hasOrder;
+                              $savedAlias = $subAlias;
+                              $savedWithFirst = $withFirst;
+                              $sql = [];
+                              $wsql = [];
+                              $orderSql = '';
+                              $orderW = '';
+                              $hasOrder = false;
+                              $subAlias = '';
+                              $withFirst = true;
+                              $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 0);
+                              $subSql = trim(lt_buf_str($sql));
+                              $subW = trim(lt_buf_str($wsql));
+                              $subAliasText = $subAlias;
+                              $sql = $savedSql;
+                              $wsql = $savedW;
+                              $orderSql = $savedOrderSql;
+                              $orderW = $savedOrderW;
+                              $hasOrder = $savedHasOrder;
+                              $subAlias = $savedAlias;
+                              $withFirst = $savedWithFirst;
+                              $pushSql(('(' . ($subSql . ')')));
+                              $pushW(('(' . ($subW . ')')));
+                              if ($subAliasText !== '') {
+                                $pushSql($subAliasText);
+                                $pushW($subAliasText);
+                              }
+                            }
+                            else {
+                              $renderNodes(lt_get(lt_get($item, 'chain'), 'values'), 1);
+                            }
+                          }
+                          else {
+                            $emitParam($item);
+                          }
                         }
                       }
                     }
@@ -1824,12 +1970,14 @@ class SqlBuilder
                         $savedOrderW = $orderW;
                         $savedHasOrder = $hasOrder;
                         $savedAlias = $subAlias;
+                        $savedWithFirst = $withFirst;
                         $sql = [];
                         $wsql = [];
                         $orderSql = '';
                         $orderW = '';
                         $hasOrder = false;
                         $subAlias = '';
+                        $withFirst = true;
                         $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
                         $subSql = trim(lt_buf_str($sql));
                         $subW = trim(lt_buf_str($wsql));
@@ -1840,6 +1988,7 @@ class SqlBuilder
                         $orderW = $savedOrderW;
                         $hasOrder = $savedHasOrder;
                         $subAlias = $savedAlias;
+                        $withFirst = $savedWithFirst;
                         $pushSql(('(' . ($subSql . ')')));
                         $pushW(('(' . ($subW . ')')));
                         if ($subAliasText !== '') {
@@ -1848,7 +1997,7 @@ class SqlBuilder
                         }
                       }
                       else {
-                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                       }
                     }
                     else {
@@ -1871,12 +2020,14 @@ class SqlBuilder
                         $savedOrderW = $orderW;
                         $savedHasOrder = $hasOrder;
                         $savedAlias = $subAlias;
+                        $savedWithFirst = $withFirst;
                         $sql = [];
                         $wsql = [];
                         $orderSql = '';
                         $orderW = '';
                         $hasOrder = false;
                         $subAlias = '';
+                        $withFirst = true;
                         $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
                         $subSql = trim(lt_buf_str($sql));
                         $subW = trim(lt_buf_str($wsql));
@@ -1887,6 +2038,7 @@ class SqlBuilder
                         $orderW = $savedOrderW;
                         $hasOrder = $savedHasOrder;
                         $subAlias = $savedAlias;
+                        $withFirst = $savedWithFirst;
                         $pushSql(('(' . ($subSql . ')')));
                         $pushW(('(' . ($subW . ')')));
                         if ($subAliasText !== '') {
@@ -1895,7 +2047,7 @@ class SqlBuilder
                         }
                       }
                       else {
-                        $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                       }
                     }
                     else {
@@ -1911,47 +2063,55 @@ class SqlBuilder
                   elseif ($nameNorm === 'update') {
                     $pushSql('UPDATE');
                     $pushW('UPDATE');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                         }
                       }
                       else {
                         $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
                       }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
                     }
                     $pushSql('SET');
                     $pushW('SET');
@@ -1978,12 +2138,14 @@ class SqlBuilder
                           $savedOrderW = $orderW;
                           $savedHasOrder = $hasOrder;
                           $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
                           $sql = [];
                           $wsql = [];
                           $orderSql = '';
                           $orderW = '';
                           $hasOrder = false;
                           $subAlias = '';
+                          $withFirst = true;
                           $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 0);
                           $subSql = trim(lt_buf_str($sql));
                           $subW = trim(lt_buf_str($wsql));
@@ -1994,6 +2156,7 @@ class SqlBuilder
                           $orderW = $savedOrderW;
                           $hasOrder = $savedHasOrder;
                           $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
                           $pushSql(('(' . ($subSql . ')')));
                           $pushW(('(' . ($subW . ')')));
                           if ($subAliasText !== '') {
@@ -2002,7 +2165,7 @@ class SqlBuilder
                           }
                         }
                         else {
-                          $emitParam(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak));
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 1);
                         }
                       }
                       else {
@@ -2015,47 +2178,55 @@ class SqlBuilder
                     $pushW('INSERT');
                     $pushSql('INTO');
                     $pushW('INTO');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                         }
                       }
                       else {
                         $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
                       }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
                     }
                     $pushSql('(');
                     $pushW('(');
@@ -2094,12 +2265,14 @@ class SqlBuilder
                           $savedOrderW = $orderW;
                           $savedHasOrder = $hasOrder;
                           $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
                           $sql = [];
                           $wsql = [];
                           $orderSql = '';
                           $orderW = '';
                           $hasOrder = false;
                           $subAlias = '';
+                          $withFirst = true;
                           $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $vk), 'chain'), 'values'), 0);
                           $subSql = trim(lt_buf_str($sql));
                           $subW = trim(lt_buf_str($wsql));
@@ -2110,6 +2283,7 @@ class SqlBuilder
                           $orderW = $savedOrderW;
                           $hasOrder = $savedHasOrder;
                           $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
                           $pushSql(('(' . ($subSql . ')')));
                           $pushW(('(' . ($subW . ')')));
                           if ($subAliasText !== '') {
@@ -2118,7 +2292,7 @@ class SqlBuilder
                           }
                         }
                         else {
-                          $emitParam(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $vk));
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $vk), 'chain'), 'values'), 1);
                         }
                       }
                       else {
@@ -2133,47 +2307,55 @@ class SqlBuilder
                     $pushW('DELETE');
                     $pushSql('FROM');
                     $pushW('FROM');
-                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
-                      $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
-                      if ($tmpRef !== '') {
-                        $emitIdent($tmpRef);
-                      }
-                      elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
-                        $savedSql = $sql;
-                        $savedW = $wsql;
-                        $savedOrderSql = $orderSql;
-                        $savedOrderW = $orderW;
-                        $savedHasOrder = $hasOrder;
-                        $savedAlias = $subAlias;
-                        $sql = [];
-                        $wsql = [];
-                        $orderSql = '';
-                        $orderW = '';
-                        $hasOrder = false;
-                        $subAlias = '';
-                        $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
-                        $subSql = trim(lt_buf_str($sql));
-                        $subW = trim(lt_buf_str($wsql));
-                        $subAliasText = $subAlias;
-                        $sql = $savedSql;
-                        $wsql = $savedW;
-                        $orderSql = $savedOrderSql;
-                        $orderW = $savedOrderW;
-                        $hasOrder = $savedHasOrder;
-                        $subAlias = $savedAlias;
-                        $pushSql(('(' . ($subSql . ')')));
-                        $pushW(('(' . ($subW . ')')));
-                        if ($subAliasText !== '') {
-                          $pushSql($subAliasText);
-                          $pushW($subAliasText);
+                    if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'string'))) {
+                      $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
+                    }
+                    else {
+                      if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
+                        $tmpRef = $isRef(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'));
+                        if ($tmpRef !== '') {
+                          $emitIdent($tmpRef);
+                        }
+                        elseif ((($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'select') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'with')) || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'values') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'insert') || (($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'update') || ($firstKind(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values')) === 'delete'))))) {
+                          $savedSql = $sql;
+                          $savedW = $wsql;
+                          $savedOrderSql = $orderSql;
+                          $savedOrderW = $orderW;
+                          $savedHasOrder = $hasOrder;
+                          $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
+                          $sql = [];
+                          $wsql = [];
+                          $orderSql = '';
+                          $orderW = '';
+                          $hasOrder = false;
+                          $subAlias = '';
+                          $withFirst = true;
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
+                          $subSql = trim(lt_buf_str($sql));
+                          $subW = trim(lt_buf_str($wsql));
+                          $subAliasText = $subAlias;
+                          $sql = $savedSql;
+                          $wsql = $savedW;
+                          $orderSql = $savedOrderSql;
+                          $orderW = $savedOrderW;
+                          $hasOrder = $savedHasOrder;
+                          $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
+                          $pushSql(('(' . ($subSql . ')')));
+                          $pushW(('(' . ($subW . ')')));
+                          if ($subAliasText !== '') {
+                            $pushSql($subAliasText);
+                            $pushW($subAliasText);
+                          }
+                        }
+                        else {
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                         }
                       }
                       else {
                         $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
                       }
-                    }
-                    else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
                     }
                   }
                   elseif ($nameNorm === 'set') {
@@ -2202,12 +2384,14 @@ class SqlBuilder
                           $savedOrderW = $orderW;
                           $savedHasOrder = $hasOrder;
                           $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
                           $sql = [];
                           $wsql = [];
                           $orderSql = '';
                           $orderW = '';
                           $hasOrder = false;
                           $subAlias = '';
+                          $withFirst = true;
                           $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 0);
                           $subSql = trim(lt_buf_str($sql));
                           $subW = trim(lt_buf_str($wsql));
@@ -2218,6 +2402,7 @@ class SqlBuilder
                           $orderW = $savedOrderW;
                           $hasOrder = $savedHasOrder;
                           $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
                           $pushSql(('(' . ($subSql . ')')));
                           $pushW(('(' . ($subW . ')')));
                           if ($subAliasText !== '') {
@@ -2226,7 +2411,7 @@ class SqlBuilder
                           }
                         }
                         else {
-                          $emitParam(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'object'), 'value'), $ak));
+                          $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 1);
                         }
                       }
                       else {
@@ -2271,12 +2456,14 @@ class SqlBuilder
                               $savedOrderW = $orderW;
                               $savedHasOrder = $hasOrder;
                               $savedAlias = $subAlias;
+                              $savedWithFirst = $withFirst;
                               $sql = [];
                               $wsql = [];
                               $orderSql = '';
                               $orderW = '';
                               $hasOrder = false;
                               $subAlias = '';
+                              $withFirst = true;
                               $renderNodes(lt_get(lt_get($ti, 'chain'), 'values'), 0);
                               $subSql = trim(lt_buf_str($sql));
                               $subW = trim(lt_buf_str($wsql));
@@ -2287,6 +2474,7 @@ class SqlBuilder
                               $orderW = $savedOrderW;
                               $hasOrder = $savedHasOrder;
                               $subAlias = $savedAlias;
+                              $withFirst = $savedWithFirst;
                               $pushSql(('(' . ($subSql . ')')));
                               $pushW(('(' . ($subW . ')')));
                               if ($subAliasText !== '') {
@@ -2295,7 +2483,7 @@ class SqlBuilder
                               }
                             }
                             else {
-                              $emitParam($ti);
+                              $renderNodes(lt_get(lt_get($ti, 'chain'), 'values'), 1);
                             }
                           }
                           else {
@@ -2332,12 +2520,14 @@ class SqlBuilder
                             $savedOrderW = $orderW;
                             $savedHasOrder = $hasOrder;
                             $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
                             $sql = [];
                             $wsql = [];
                             $orderSql = '';
                             $orderW = '';
                             $hasOrder = false;
                             $subAlias = '';
+                            $withFirst = true;
                             $renderNodes(lt_get(lt_get($ti, 'chain'), 'values'), 0);
                             $subSql = trim(lt_buf_str($sql));
                             $subW = trim(lt_buf_str($wsql));
@@ -2348,6 +2538,7 @@ class SqlBuilder
                             $orderW = $savedOrderW;
                             $hasOrder = $savedHasOrder;
                             $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
                             $pushSql(('(' . ($subSql . ')')));
                             $pushW(('(' . ($subW . ')')));
                             if ($subAliasText !== '') {
@@ -2356,7 +2547,7 @@ class SqlBuilder
                             }
                           }
                           else {
-                            $emitParam($ti);
+                            $renderNodes(lt_get(lt_get($ti, 'chain'), 'values'), 1);
                           }
                         }
                         else {
@@ -2417,12 +2608,14 @@ class SqlBuilder
                             $savedOrderW = $orderW;
                             $savedHasOrder = $hasOrder;
                             $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
                             $sql = [];
                             $wsql = [];
                             $orderSql = '';
                             $orderW = '';
                             $hasOrder = false;
                             $subAlias = '';
+                            $withFirst = true;
                             $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 0);
                             $subSql = trim(lt_buf_str($sql));
                             $subW = trim(lt_buf_str($wsql));
@@ -2433,6 +2626,7 @@ class SqlBuilder
                             $orderW = $savedOrderW;
                             $hasOrder = $savedHasOrder;
                             $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
                             $pushSql(('(' . ($subSql . ')')));
                             $pushW(('(' . ($subW . ')')));
                             if ($subAliasText !== '') {
@@ -2441,7 +2635,7 @@ class SqlBuilder
                             }
                           }
                           else {
-                            $emitParam(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak));
+                            $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 1);
                           }
                         }
                         else {
@@ -2485,12 +2679,14 @@ class SqlBuilder
                             $savedOrderW = $orderW;
                             $savedHasOrder = $hasOrder;
                             $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
                             $sql = [];
                             $wsql = [];
                             $orderSql = '';
                             $orderW = '';
                             $hasOrder = false;
                             $subAlias = '';
+                            $withFirst = true;
                             $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 0);
                             $subSql = trim(lt_buf_str($sql));
                             $subW = trim(lt_buf_str($wsql));
@@ -2501,6 +2697,7 @@ class SqlBuilder
                             $orderW = $savedOrderW;
                             $hasOrder = $savedHasOrder;
                             $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
                             $pushSql(('(' . ($subSql . ')')));
                             $pushW(('(' . ($subW . ')')));
                             if ($subAliasText !== '') {
@@ -2509,7 +2706,7 @@ class SqlBuilder
                             }
                           }
                           else {
-                            $emitParam(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak));
+                            $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'object'), 'value'), $ak), 'chain'), 'values'), 1);
                           }
                         }
                         else {
@@ -2548,12 +2745,12 @@ class SqlBuilder
                   $first = false;
                   if (lt_truthy($hasLeft)) {
                     $base = $left;
+                    $pushSql($base);
+                    $pushW($base);
                   }
                   else {
-                    $base = '?';
+                    throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                   }
-                  $pushSql($base);
-                  $pushW($base);
                   $pushSql($op);
                   $pushW($op);
                   if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
@@ -2568,12 +2765,14 @@ class SqlBuilder
                       $savedOrderW = $orderW;
                       $savedHasOrder = $hasOrder;
                       $savedAlias = $subAlias;
+                      $savedWithFirst = $withFirst;
                       $sql = [];
                       $wsql = [];
                       $orderSql = '';
                       $orderW = '';
                       $hasOrder = false;
                       $subAlias = '';
+                      $withFirst = true;
                       $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
                       $subSql = trim(lt_buf_str($sql));
                       $subW = trim(lt_buf_str($wsql));
@@ -2584,6 +2783,7 @@ class SqlBuilder
                       $orderW = $savedOrderW;
                       $hasOrder = $savedHasOrder;
                       $subAlias = $savedAlias;
+                      $withFirst = $savedWithFirst;
                       $pushSql(('(' . ($subSql . ')')));
                       $pushW(('(' . ($subW . ')')));
                       if ($subAliasText !== '') {
@@ -2592,7 +2792,7 @@ class SqlBuilder
                       }
                     }
                     else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                     }
                   }
                   else {
@@ -2620,12 +2820,14 @@ class SqlBuilder
                       $savedOrderW = $orderW;
                       $savedHasOrder = $hasOrder;
                       $savedAlias = $subAlias;
+                      $savedWithFirst = $withFirst;
                       $sql = [];
                       $wsql = [];
                       $orderSql = '';
                       $orderW = '';
                       $hasOrder = false;
                       $subAlias = '';
+                      $withFirst = true;
                       $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
                       $subSql = trim(lt_buf_str($sql));
                       $subW = trim(lt_buf_str($wsql));
@@ -2636,6 +2838,7 @@ class SqlBuilder
                       $orderW = $savedOrderW;
                       $hasOrder = $savedHasOrder;
                       $subAlias = $savedAlias;
+                      $withFirst = $savedWithFirst;
                       $pushSql(('(' . ($subSql . ')')));
                       $pushW(('(' . ($subW . ')')));
                       if ($subAliasText !== '') {
@@ -2644,7 +2847,7 @@ class SqlBuilder
                       }
                     }
                     else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                     }
                   }
                   else {
@@ -2662,12 +2865,12 @@ class SqlBuilder
                       $first = false;
                       if (lt_truthy($hasLeft)) {
                         $base = $left;
+                        $pushSql($base);
+                        $pushW($base);
                       }
                       else {
-                        $base = '?';
+                        throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                       }
-                      $pushSql($base);
-                      $pushW($base);
                       $pushSql('IN');
                       $pushW('IN');
                       $savedSql = $sql;
@@ -2676,12 +2879,14 @@ class SqlBuilder
                       $savedOrderW = $orderW;
                       $savedHasOrder = $hasOrder;
                       $savedAlias = $subAlias;
+                      $savedWithFirst = $withFirst;
                       $sql = [];
                       $wsql = [];
                       $orderSql = '';
                       $orderW = '';
                       $hasOrder = false;
                       $subAlias = '';
+                      $withFirst = true;
                       $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
                       $subSql = trim(lt_buf_str($sql));
                       $subW = trim(lt_buf_str($wsql));
@@ -2692,6 +2897,7 @@ class SqlBuilder
                       $orderW = $savedOrderW;
                       $hasOrder = $savedHasOrder;
                       $subAlias = $savedAlias;
+                      $withFirst = $savedWithFirst;
                       $pushSql(('(' . ($subSql . ')')));
                       $pushW(('(' . ($subW . ')')));
                       if ($subAliasText !== '') {
@@ -2707,12 +2913,12 @@ class SqlBuilder
                       $first = false;
                       if (lt_truthy($hasLeft)) {
                         $base = $left;
+                        $pushSql($base);
+                        $pushW($base);
                       }
                       else {
-                        $base = '?';
+                        throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                       }
-                      $pushSql($base);
-                      $pushW($base);
                       $pushSql('IN (');
                       $pushW('IN (');
                       $inFirst = true;
@@ -2734,12 +2940,14 @@ class SqlBuilder
                             $savedOrderW = $orderW;
                             $savedHasOrder = $hasOrder;
                             $savedAlias = $subAlias;
+                            $savedWithFirst = $withFirst;
                             $sql = [];
                             $wsql = [];
                             $orderSql = '';
                             $orderW = '';
                             $hasOrder = false;
                             $subAlias = '';
+                            $withFirst = true;
                             $renderNodes(lt_get(lt_get($iv, 'chain'), 'values'), 0);
                             $subSql = trim(lt_buf_str($sql));
                             $subW = trim(lt_buf_str($wsql));
@@ -2750,6 +2958,7 @@ class SqlBuilder
                             $orderW = $savedOrderW;
                             $hasOrder = $savedHasOrder;
                             $subAlias = $savedAlias;
+                            $withFirst = $savedWithFirst;
                             $pushSql(('(' . ($subSql . ')')));
                             $pushW(('(' . ($subW . ')')));
                             if ($subAliasText !== '') {
@@ -2758,7 +2967,7 @@ class SqlBuilder
                             }
                           }
                           else {
-                            $emitParam($iv);
+                            $renderNodes(lt_get(lt_get($iv, 'chain'), 'values'), 1);
                           }
                         }
                         else {
@@ -2777,12 +2986,12 @@ class SqlBuilder
                     $first = false;
                     if (lt_truthy($hasLeft)) {
                       $base = $left;
+                      $pushSql($base);
+                      $pushW($base);
                     }
                     else {
-                      $base = '?';
+                      throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                     }
-                    $pushSql($base);
-                    $pushW($base);
                     $pushSql('IN (');
                     $pushW('IN (');
                     $inFirst = true;
@@ -2804,12 +3013,14 @@ class SqlBuilder
                           $savedOrderW = $orderW;
                           $savedHasOrder = $hasOrder;
                           $savedAlias = $subAlias;
+                          $savedWithFirst = $withFirst;
                           $sql = [];
                           $wsql = [];
                           $orderSql = '';
                           $orderW = '';
                           $hasOrder = false;
                           $subAlias = '';
+                          $withFirst = true;
                           $renderNodes(lt_get(lt_get($iv, 'chain'), 'values'), 0);
                           $subSql = trim(lt_buf_str($sql));
                           $subW = trim(lt_buf_str($wsql));
@@ -2820,6 +3031,7 @@ class SqlBuilder
                           $orderW = $savedOrderW;
                           $hasOrder = $savedHasOrder;
                           $subAlias = $savedAlias;
+                          $withFirst = $savedWithFirst;
                           $pushSql(('(' . ($subSql . ')')));
                           $pushW(('(' . ($subW . ')')));
                           if ($subAliasText !== '') {
@@ -2828,7 +3040,7 @@ class SqlBuilder
                           }
                         }
                         else {
-                          $emitParam($iv);
+                          $renderNodes(lt_get(lt_get($iv, 'chain'), 'values'), 1);
                         }
                       }
                       else {
@@ -2848,12 +3060,12 @@ class SqlBuilder
                   $first = false;
                   if (lt_truthy($hasLeft)) {
                     $base = $left;
+                    $pushSql($base);
+                    $pushW($base);
                   }
                   else {
-                    $base = '?';
+                    throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                   }
-                  $pushSql($base);
-                  $pushW($base);
                   $pushSql('BETWEEN');
                   $pushW('BETWEEN');
                   if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'))) {
@@ -2868,12 +3080,14 @@ class SqlBuilder
                       $savedOrderW = $orderW;
                       $savedHasOrder = $hasOrder;
                       $savedAlias = $subAlias;
+                      $savedWithFirst = $withFirst;
                       $sql = [];
                       $wsql = [];
                       $orderSql = '';
                       $orderW = '';
                       $hasOrder = false;
                       $subAlias = '';
+                      $withFirst = true;
                       $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 0);
                       $subSql = trim(lt_buf_str($sql));
                       $subW = trim(lt_buf_str($wsql));
@@ -2884,6 +3098,7 @@ class SqlBuilder
                       $orderW = $savedOrderW;
                       $hasOrder = $savedHasOrder;
                       $subAlias = $savedAlias;
+                      $withFirst = $savedWithFirst;
                       $pushSql(('(' . ($subSql . ')')));
                       $pushW(('(' . ($subW . ')')));
                       if ($subAliasText !== '') {
@@ -2892,7 +3107,7 @@ class SqlBuilder
                       }
                     }
                     else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'));
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument'), 'chain'), 'values'), 1);
                     }
                   }
                   else {
@@ -2912,12 +3127,14 @@ class SqlBuilder
                       $savedOrderW = $orderW;
                       $savedHasOrder = $hasOrder;
                       $savedAlias = $subAlias;
+                      $savedWithFirst = $withFirst;
                       $sql = [];
                       $wsql = [];
                       $orderSql = '';
                       $orderW = '';
                       $hasOrder = false;
                       $subAlias = '';
+                      $withFirst = true;
                       $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 0);
                       $subSql = trim(lt_buf_str($sql));
                       $subW = trim(lt_buf_str($wsql));
@@ -2928,6 +3145,7 @@ class SqlBuilder
                       $orderW = $savedOrderW;
                       $hasOrder = $savedHasOrder;
                       $subAlias = $savedAlias;
+                      $withFirst = $savedWithFirst;
                       $pushSql(('(' . ($subSql . ')')));
                       $pushW(('(' . ($subW . ')')));
                       if ($subAliasText !== '') {
@@ -2936,7 +3154,7 @@ class SqlBuilder
                       }
                     }
                     else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'));
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
                     }
                   }
                   else {
@@ -2952,12 +3170,12 @@ class SqlBuilder
                   $first = false;
                   if (lt_truthy($hasLeft)) {
                     $base = $left;
+                    $pushSql($base);
+                    $pushW($base);
                   }
                   else {
-                    $base = '?';
+                    throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                   }
-                  $pushSql($base);
-                  $pushW($base);
                   $pushSql('IS NULL');
                   $pushW('IS NULL');
                   $hasLeft = false;
@@ -2970,12 +3188,12 @@ class SqlBuilder
                   $first = false;
                   if (lt_truthy($hasLeft)) {
                     $base = $left;
+                    $pushSql($base);
+                    $pushW($base);
                   }
                   else {
-                    $base = '?';
+                    throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                   }
-                  $pushSql($base);
-                  $pushW($base);
                   $pushSql('IS NOT NULL');
                   $pushW('IS NOT NULL');
                   $hasLeft = false;
@@ -3022,13 +3240,15 @@ class SqlBuilder
                 }
                 elseif ($pn === 'as') {
                   if (lt_truthy($hasLeft)) {
-                    $base = $left;
+                    if (lt_truthy($hasLeft)) {
+                      $base = $left;
+                      $pushSql($base);
+                      $pushW($base);
+                    }
+                    else {
+                      throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
+                    }
                   }
-                  else {
-                    $base = '?';
-                  }
-                  $pushSql($base);
-                  $pushW($base);
                   $pushSql('AS');
                   $pushW('AS');
                   $emitIdent($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
@@ -3042,12 +3262,12 @@ class SqlBuilder
                   $first = false;
                   if (lt_truthy($hasLeft)) {
                     $base = $left;
+                    $pushSql($base);
+                    $pushW($base);
                   }
                   else {
-                    $base = '?';
+                    throw new Exception(lt_to_string('sql-builder parse: expression is missing a left operand (chained operators are not supported)'));
                   }
-                  $pushSql($base);
-                  $pushW($base);
                   $pushSql($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
                   $pushW($asString(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 0), 'argument')));
                   if (lt_truthy(lt_has(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'))) {
@@ -3062,12 +3282,14 @@ class SqlBuilder
                       $savedOrderW = $orderW;
                       $savedHasOrder = $hasOrder;
                       $savedAlias = $subAlias;
+                      $savedWithFirst = $withFirst;
                       $sql = [];
                       $wsql = [];
                       $orderSql = '';
                       $orderW = '';
                       $hasOrder = false;
                       $subAlias = '';
+                      $withFirst = true;
                       $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 0);
                       $subSql = trim(lt_buf_str($sql));
                       $subW = trim(lt_buf_str($wsql));
@@ -3078,6 +3300,7 @@ class SqlBuilder
                       $orderW = $savedOrderW;
                       $hasOrder = $savedHasOrder;
                       $subAlias = $savedAlias;
+                      $withFirst = $savedWithFirst;
                       $pushSql(('(' . ($subSql . ')')));
                       $pushW(('(' . ($subW . ')')));
                       if ($subAliasText !== '') {
@@ -3086,7 +3309,7 @@ class SqlBuilder
                       }
                     }
                     else {
-                      $emitParam(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'));
+                      $renderNodes(lt_get(lt_get(lt_get(lt_get(lt_get(lt_get($node, 'functionCall'), 'arguments'), 1), 'argument'), 'chain'), 'values'), 1);
                     }
                   }
                   else {

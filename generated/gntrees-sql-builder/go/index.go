@@ -1338,8 +1338,12 @@ func (b *SqlBuilder) Parse() any {
 	        ordName = ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(on, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	      }
 	    }
+	  } else if ltTruthy(ltHas(item, ltString("string"))) {
+	    ordName = ltCall(__fns, "asString", item)
 	  }
-	  if ltValueNotEquals(ordName, ltString("")) {
+	  if ltValueEquals(ordName, ltString("")) {
+	    panic(ltToString(ltString("sql-builder parse: order by item is not supported; use col(...) or a string")))
+	  } else {
 	    tmp = ltCall(__fns, "identStr", ordName)
 	    orderSql = ltStrConcat(orderSql, ltStrConcat(tmp, dir))
 	    orderW = ltStrConcat(orderW, ltStrConcat(tmp, dir))
@@ -1360,7 +1364,7 @@ func (b *SqlBuilder) Parse() any {
 	  return ltNull()
 	}
 	__fns["flushOrder"] = func(__a ...any) any {
-	  if ltTruthy(hasOrder) {
+	  if ltAnd(ltTruthy(hasOrder), ltValueNotEquals(orderSql, ltString(""))) {
 	    ltCall(__fns, "pushSql", ltString("ORDER"))
 	    ltCall(__fns, "pushSql", ltString("BY"))
 	    ltCall(__fns, "pushW", ltString("ORDER"))
@@ -1378,8 +1382,10 @@ func (b *SqlBuilder) Parse() any {
 	  return ltNull()
 	}
 	for _, dialectNode := range ltItems(ltGet(ltGet(ltGet(ltGet(root, "schema"), "chain"), "chain"), "values")) {
-	  if ltValueEquals(ltCall(__fns, "normName", ltGet(ltGet(dialectNode, "functionCall"), "name")), ltString("setdialect")) {
-	    dialect = ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(dialectNode, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string")), ltString("value"))
+	  if ltTruthy(ltHas(dialectNode, ltString("functionCall"))) {
+	    if ltValueEquals(ltCall(__fns, "normName", ltGet(ltGet(dialectNode, "functionCall"), "name")), ltString("setdialect")) {
+	      dialect = ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(dialectNode, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string")), ltString("value"))
+	    }
 	  }
 	}
 	if ltValueEquals(dialect, ltString("")) {
@@ -1401,6 +1407,7 @@ func (b *SqlBuilder) Parse() any {
 	  var savedOrderW any = ltString("")
 	  var savedHasOrder any = ltBool(false)
 	  var savedAlias any = ltString("")
+	  var savedWithFirst any = ltBool(true)
 	  var subSql any = ltString("")
 	  var subW any = ltString("")
 	  var subAliasText any = ltString("")
@@ -1421,40 +1428,52 @@ func (b *SqlBuilder) Parse() any {
 	            orderSql = ltStrConcat(orderSql, ltStrConcat(ltString(" "), tmp))
 	            orderW = ltStrConcat(orderW, ltStrConcat(ltString(" "), tmp))
 	          }
+	        } else if ltTruthy(ltHas(node, ltString("copy"))) {
+	          panic(ltToString(ltString("sql-builder parse: copy(...) is not supported; pass the builder directly")))
 	        } else {
 	          if ltValueEquals(nameNorm, ltString("with")) {
-	            savedSql = sql
-	            savedW = wsql
-	            savedOrderSql = orderSql
-	            savedOrderW = orderW
-	            savedHasOrder = hasOrder
-	            sql = ltBufNew()
-	            wsql = ltBufNew()
-	            orderSql = ltString("")
-	            orderW = ltString("")
-	            hasOrder = ltBool(false)
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	            subSql = ltTrim(ltBufStr(sql))
-	            subW = ltTrim(ltBufStr(wsql))
-	            sql = savedSql
-	            wsql = savedW
-	            orderSql = savedOrderSql
-	            orderW = savedOrderW
-	            hasOrder = savedHasOrder
-	            if ltValueEquals(withFirst, ltBool(false)) {
-	              sql = ltBufAppend(sql, ltString(","))
-	              wsql = ltBufAppend(wsql, ltString(","))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	              savedSql = sql
+	              savedW = wsql
+	              savedOrderSql = orderSql
+	              savedOrderW = orderW
+	              savedHasOrder = hasOrder
+	              savedAlias = subAlias
+	              savedWithFirst = withFirst
+	              sql = ltBufNew()
+	              wsql = ltBufNew()
+	              orderSql = ltString("")
+	              orderW = ltString("")
+	              hasOrder = ltBool(false)
+	              subAlias = ltString("")
+	              withFirst = ltBool(true)
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	              subSql = ltTrim(ltBufStr(sql))
+	              subW = ltTrim(ltBufStr(wsql))
+	              sql = savedSql
+	              wsql = savedW
+	              orderSql = savedOrderSql
+	              orderW = savedOrderW
+	              hasOrder = savedHasOrder
+	              subAlias = savedAlias
+	              withFirst = savedWithFirst
+	              if ltValueEquals(withFirst, ltBool(false)) {
+	                sql = ltBufAppend(sql, ltString(","))
+	                wsql = ltBufAppend(wsql, ltString(","))
+	              } else {
+	                withFirst = ltBool(false)
+	                ltCall(__fns, "pushSql", ltString("WITH"))
+	                ltCall(__fns, "pushW", ltString("WITH"))
+	              }
+	              ltCall(__fns, "pushSql", ltCall(__fns, "identStr", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))))
+	              ltCall(__fns, "pushW", ltCall(__fns, "identStr", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))))
+	              ltCall(__fns, "pushSql", ltString("AS"))
+	              ltCall(__fns, "pushW", ltString("AS"))
+	              ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	              ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	            } else {
-	              withFirst = ltBool(false)
-	              ltCall(__fns, "pushSql", ltString("WITH"))
-	              ltCall(__fns, "pushW", ltString("WITH"))
+	              panic(ltToString(ltString("sql-builder parse: with() requires a builder statement")))
 	            }
-	            ltCall(__fns, "pushSql", ltCall(__fns, "identStr", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))))
-	            ltCall(__fns, "pushW", ltCall(__fns, "identStr", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))))
-	            ltCall(__fns, "pushSql", ltString("AS"))
-	            ltCall(__fns, "pushW", ltString("AS"))
-	            ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	            ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	          } else if ltValueEquals(nameNorm, ltString("transaction")) {
 	            ltCall(__fns, "pushSql", ltString("BEGIN"))
 	            ltCall(__fns, "pushW", ltString("BEGIN"))
@@ -1484,12 +1503,14 @@ func (b *SqlBuilder) Parse() any {
 	                    savedOrderW = orderW
 	                    savedHasOrder = hasOrder
 	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
 	                    sql = ltBufNew()
 	                    wsql = ltBufNew()
 	                    orderSql = ltString("")
 	                    orderW = ltString("")
 	                    hasOrder = ltBool(false)
 	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
 	                    ltCall(__fns, "renderNodes", ltGet(ltGet(txnItem, "chain"), "values"), ltNumber(0))
 	                    subSql = ltTrim(ltBufStr(sql))
 	                    subW = ltTrim(ltBufStr(wsql))
@@ -1500,6 +1521,7 @@ func (b *SqlBuilder) Parse() any {
 	                    orderW = savedOrderW
 	                    hasOrder = savedHasOrder
 	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
 	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                    if ltValueNotEquals(subAliasText, ltString("")) {
@@ -1507,7 +1529,7 @@ func (b *SqlBuilder) Parse() any {
 	                      ltCall(__fns, "pushW", subAliasText)
 	                    }
 	                  } else {
-	                    ltCall(__fns, "emitParam", txnItem)
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(txnItem, "chain"), "values"), ltNumber(1))
 	                  }
 	                } else {
 	                  ltCall(__fns, "emitParam", txnItem)
@@ -1524,444 +1546,9 @@ func (b *SqlBuilder) Parse() any {
 	            ltCall(__fns, "flushOrder")
 	            ltCall(__fns, "pushSql", ltString("SELECT"))
 	            ltCall(__fns, "pushW", ltString("SELECT"))
-	            var firstItem any = ltBool(true)
-	            for _, item := range ltItems(ltCall(__fns, "itemsOf", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))) {
-	              if ltValueEquals(firstItem, ltBool(false)) {
-	                sql = ltBufAppend(sql, ltString(","))
-	                wsql = ltBufAppend(wsql, ltString(","))
-	              }
-	              firstItem = ltBool(false)
-	              if ltTruthy(ltHas(item, ltString("chain"))) {
-	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(item, "chain"), "values"))
-	                if ltValueNotEquals(tmpRef, ltString("")) {
-	                  ltCall(__fns, "emitIdent", tmpRef)
-	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("delete")))))) {
-	                  savedSql = sql
-	                  savedW = wsql
-	                  savedOrderSql = orderSql
-	                  savedOrderW = orderW
-	                  savedHasOrder = hasOrder
-	                  savedAlias = subAlias
-	                  sql = ltBufNew()
-	                  wsql = ltBufNew()
-	                  orderSql = ltString("")
-	                  orderW = ltString("")
-	                  hasOrder = ltBool(false)
-	                  subAlias = ltString("")
-	                  ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(0))
-	                  subSql = ltTrim(ltBufStr(sql))
-	                  subW = ltTrim(ltBufStr(wsql))
-	                  subAliasText = subAlias
-	                  sql = savedSql
-	                  wsql = savedW
-	                  orderSql = savedOrderSql
-	                  orderW = savedOrderW
-	                  hasOrder = savedHasOrder
-	                  subAlias = savedAlias
-	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                  if ltValueNotEquals(subAliasText, ltString("")) {
-	                    ltCall(__fns, "pushSql", subAliasText)
-	                    ltCall(__fns, "pushW", subAliasText)
-	                  }
-	                } else {
-	                  ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(1))
-	                }
-	              } else {
-	                ltCall(__fns, "emitParam", item)
-	              }
-	            }
-	          } else if ltValueEquals(nameNorm, ltString("from")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("FROM"))
-	            ltCall(__fns, "pushW", ltString("FROM"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
-	                }
-	              } else {
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	              }
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("object"))) {
+	              panic(ltToString(ltString("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")))
 	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
-	            }
-	          } else if ltValueEquals(nameNorm, ltString("join")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("JOIN"))
-	            ltCall(__fns, "pushW", ltString("JOIN"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
-	                }
-	              } else {
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
-	            }
-	            ltCall(__fns, "pushSql", ltString("ON"))
-	            ltCall(__fns, "pushW", ltString("ON"))
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	          } else if ltValueEquals(nameNorm, ltString("leftjoin")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("LEFT JOIN"))
-	            ltCall(__fns, "pushW", ltString("LEFT JOIN"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
-	                }
-	              } else {
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
-	            }
-	            ltCall(__fns, "pushSql", ltString("ON"))
-	            ltCall(__fns, "pushW", ltString("ON"))
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	          } else if ltValueEquals(nameNorm, ltString("rightjoin")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("RIGHT JOIN"))
-	            ltCall(__fns, "pushW", ltString("RIGHT JOIN"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
-	                }
-	              } else {
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
-	            }
-	            ltCall(__fns, "pushSql", ltString("ON"))
-	            ltCall(__fns, "pushW", ltString("ON"))
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	          } else if ltValueEquals(nameNorm, ltString("innerjoin")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("INNER JOIN"))
-	            ltCall(__fns, "pushW", ltString("INNER JOIN"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
-	                }
-	              } else {
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
-	            }
-	            ltCall(__fns, "pushSql", ltString("ON"))
-	            ltCall(__fns, "pushW", ltString("ON"))
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	          } else if ltValueEquals(nameNorm, ltString("fulljoin")) {
-	            if ltValueEquals(dialect, ltString("mysql")) {
-	              panic(ltToString(ltString("sql-builder parse: FULL JOIN is not supported by mysql")))
-	            } else {
-	              ltCall(__fns, "flushOrder")
-	              ltCall(__fns, "pushSql", ltString("FULL JOIN"))
-	              ltCall(__fns, "pushW", ltString("FULL JOIN"))
-	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	                if ltValueNotEquals(tmpRef, ltString("")) {
-	                  ltCall(__fns, "emitIdent", tmpRef)
-	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                  savedSql = sql
-	                  savedW = wsql
-	                  savedOrderSql = orderSql
-	                  savedOrderW = orderW
-	                  savedHasOrder = hasOrder
-	                  savedAlias = subAlias
-	                  sql = ltBufNew()
-	                  wsql = ltBufNew()
-	                  orderSql = ltString("")
-	                  orderW = ltString("")
-	                  hasOrder = ltBool(false)
-	                  subAlias = ltString("")
-	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                  subSql = ltTrim(ltBufStr(sql))
-	                  subW = ltTrim(ltBufStr(wsql))
-	                  subAliasText = subAlias
-	                  sql = savedSql
-	                  wsql = savedW
-	                  orderSql = savedOrderSql
-	                  orderW = savedOrderW
-	                  hasOrder = savedHasOrder
-	                  subAlias = savedAlias
-	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                  if ltValueNotEquals(subAliasText, ltString("")) {
-	                    ltCall(__fns, "pushSql", subAliasText)
-	                    ltCall(__fns, "pushW", subAliasText)
-	                  }
-	                } else {
-	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	                }
-	              } else {
-	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
-	              }
-	              ltCall(__fns, "pushSql", ltString("ON"))
-	              ltCall(__fns, "pushW", ltString("ON"))
-	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	            }
-	          } else if ltValueEquals(nameNorm, ltString("crossjoin")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("CROSS JOIN"))
-	            ltCall(__fns, "pushW", ltString("CROSS JOIN"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
-	                }
-	              } else {
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
-	            }
-	            ltCall(__fns, "pushSql", ltString("ON"))
-	            ltCall(__fns, "pushW", ltString("ON"))
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	          } else if ltValueEquals(nameNorm, ltString("where")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("WHERE"))
-	            ltCall(__fns, "pushW", ltString("WHERE"))
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	          } else if ltValueEquals(nameNorm, ltString("groupby")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("GROUP BY"))
-	            ltCall(__fns, "pushW", ltString("GROUP BY"))
-	            var firstItem any = ltBool(true)
-	            for _, item := range ltItems(ltCall(__fns, "itemsOf", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))) {
-	              if ltValueEquals(firstItem, ltBool(false)) {
-	                sql = ltBufAppend(sql, ltString(","))
-	                wsql = ltBufAppend(wsql, ltString(","))
-	              }
-	              firstItem = ltBool(false)
-	              if ltTruthy(ltHas(item, ltString("chain"))) {
-	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(item, "chain"), "values"))
-	                if ltValueNotEquals(tmpRef, ltString("")) {
-	                  ltCall(__fns, "emitIdent", tmpRef)
-	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("delete")))))) {
-	                  savedSql = sql
-	                  savedW = wsql
-	                  savedOrderSql = orderSql
-	                  savedOrderW = orderW
-	                  savedHasOrder = hasOrder
-	                  savedAlias = subAlias
-	                  sql = ltBufNew()
-	                  wsql = ltBufNew()
-	                  orderSql = ltString("")
-	                  orderW = ltString("")
-	                  hasOrder = ltBool(false)
-	                  subAlias = ltString("")
-	                  ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(0))
-	                  subSql = ltTrim(ltBufStr(sql))
-	                  subW = ltTrim(ltBufStr(wsql))
-	                  subAliasText = subAlias
-	                  sql = savedSql
-	                  wsql = savedW
-	                  orderSql = savedOrderSql
-	                  orderW = savedOrderW
-	                  hasOrder = savedHasOrder
-	                  subAlias = savedAlias
-	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                  if ltValueNotEquals(subAliasText, ltString("")) {
-	                    ltCall(__fns, "pushSql", subAliasText)
-	                    ltCall(__fns, "pushW", subAliasText)
-	                  }
-	                } else {
-	                  ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(1))
-	                }
-	              } else {
-	                ltCall(__fns, "emitParam", item)
-	              }
-	            }
-	          } else if ltValueEquals(nameNorm, ltString("having")) {
-	            ltCall(__fns, "flushOrder")
-	            ltCall(__fns, "pushSql", ltString("HAVING"))
-	            ltCall(__fns, "pushW", ltString("HAVING"))
-	            ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
-	          } else if ltValueEquals(nameNorm, ltString("returning")) {
-	            if ltValueEquals(dialect, ltString("mysql")) {
-	              panic(ltToString(ltString("sql-builder parse: RETURNING is not supported by mysql")))
-	            } else {
-	              ltCall(__fns, "flushOrder")
-	              ltCall(__fns, "pushSql", ltString("RETURNING"))
-	              ltCall(__fns, "pushW", ltString("RETURNING"))
 	              var firstItem any = ltBool(true)
 	              for _, item := range ltItems(ltCall(__fns, "itemsOf", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))) {
 	                if ltValueEquals(firstItem, ltBool(false)) {
@@ -1980,12 +1567,14 @@ func (b *SqlBuilder) Parse() any {
 	                    savedOrderW = orderW
 	                    savedHasOrder = hasOrder
 	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
 	                    sql = ltBufNew()
 	                    wsql = ltBufNew()
 	                    orderSql = ltString("")
 	                    orderW = ltString("")
 	                    hasOrder = ltBool(false)
 	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
 	                    ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(0))
 	                    subSql = ltTrim(ltBufStr(sql))
 	                    subW = ltTrim(ltBufStr(wsql))
@@ -1996,6 +1585,7 @@ func (b *SqlBuilder) Parse() any {
 	                    orderW = savedOrderW
 	                    hasOrder = savedHasOrder
 	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
 	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                    if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2007,6 +1597,540 @@ func (b *SqlBuilder) Parse() any {
 	                  }
 	                } else {
 	                  ltCall(__fns, "emitParam", item)
+	                }
+	              }
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("from")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("FROM"))
+	            ltCall(__fns, "pushW", ltString("FROM"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	                }
+	              } else {
+	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              }
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("join")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("JOIN"))
+	            ltCall(__fns, "pushW", ltString("JOIN"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	                }
+	              } else {
+	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              }
+	            }
+	            ltCall(__fns, "pushSql", ltString("ON"))
+	            ltCall(__fns, "pushW", ltString("ON"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), ltString("chain"))) {
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("leftjoin")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("LEFT JOIN"))
+	            ltCall(__fns, "pushW", ltString("LEFT JOIN"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	                }
+	              } else {
+	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              }
+	            }
+	            ltCall(__fns, "pushSql", ltString("ON"))
+	            ltCall(__fns, "pushW", ltString("ON"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), ltString("chain"))) {
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("rightjoin")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("RIGHT JOIN"))
+	            ltCall(__fns, "pushW", ltString("RIGHT JOIN"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	                }
+	              } else {
+	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              }
+	            }
+	            ltCall(__fns, "pushSql", ltString("ON"))
+	            ltCall(__fns, "pushW", ltString("ON"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), ltString("chain"))) {
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("innerjoin")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("INNER JOIN"))
+	            ltCall(__fns, "pushW", ltString("INNER JOIN"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	                }
+	              } else {
+	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              }
+	            }
+	            ltCall(__fns, "pushSql", ltString("ON"))
+	            ltCall(__fns, "pushW", ltString("ON"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), ltString("chain"))) {
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("fulljoin")) {
+	            if ltValueEquals(dialect, ltString("mysql")) {
+	              panic(ltToString(ltString("sql-builder parse: FULL JOIN is not supported by mysql")))
+	            } else {
+	              ltCall(__fns, "flushOrder")
+	              ltCall(__fns, "pushSql", ltString("FULL JOIN"))
+	              ltCall(__fns, "pushW", ltString("FULL JOIN"))
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	                ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	              } else {
+	                if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                  tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                  if ltValueNotEquals(tmpRef, ltString("")) {
+	                    ltCall(__fns, "emitIdent", tmpRef)
+	                  } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                    savedSql = sql
+	                    savedW = wsql
+	                    savedOrderSql = orderSql
+	                    savedOrderW = orderW
+	                    savedHasOrder = hasOrder
+	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
+	                    sql = ltBufNew()
+	                    wsql = ltBufNew()
+	                    orderSql = ltString("")
+	                    orderW = ltString("")
+	                    hasOrder = ltBool(false)
+	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                    subSql = ltTrim(ltBufStr(sql))
+	                    subW = ltTrim(ltBufStr(wsql))
+	                    subAliasText = subAlias
+	                    sql = savedSql
+	                    wsql = savedW
+	                    orderSql = savedOrderSql
+	                    orderW = savedOrderW
+	                    hasOrder = savedHasOrder
+	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
+	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                    if ltValueNotEquals(subAliasText, ltString("")) {
+	                      ltCall(__fns, "pushSql", subAliasText)
+	                      ltCall(__fns, "pushW", subAliasText)
+	                    }
+	                  } else {
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	                  }
+	                } else {
+	                  ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	                }
+	              }
+	              ltCall(__fns, "pushSql", ltString("ON"))
+	              ltCall(__fns, "pushW", ltString("ON"))
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), ltString("chain"))) {
+	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	              } else {
+	                panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	              }
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("crossjoin")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("CROSS JOIN"))
+	            ltCall(__fns, "pushW", ltString("CROSS JOIN"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	                }
+	              } else {
+	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              }
+	            }
+	            ltCall(__fns, "pushSql", ltString("ON"))
+	            ltCall(__fns, "pushW", ltString("ON"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), ltString("chain"))) {
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("where")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("WHERE"))
+	            ltCall(__fns, "pushW", ltString("WHERE"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("groupby")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("GROUP BY"))
+	            ltCall(__fns, "pushW", ltString("GROUP BY"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("object"))) {
+	              panic(ltToString(ltString("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")))
+	            } else {
+	              var firstItem any = ltBool(true)
+	              for _, item := range ltItems(ltCall(__fns, "itemsOf", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))) {
+	                if ltValueEquals(firstItem, ltBool(false)) {
+	                  sql = ltBufAppend(sql, ltString(","))
+	                  wsql = ltBufAppend(wsql, ltString(","))
+	                }
+	                firstItem = ltBool(false)
+	                if ltTruthy(ltHas(item, ltString("chain"))) {
+	                  tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(item, "chain"), "values"))
+	                  if ltValueNotEquals(tmpRef, ltString("")) {
+	                    ltCall(__fns, "emitIdent", tmpRef)
+	                  } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("delete")))))) {
+	                    savedSql = sql
+	                    savedW = wsql
+	                    savedOrderSql = orderSql
+	                    savedOrderW = orderW
+	                    savedHasOrder = hasOrder
+	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
+	                    sql = ltBufNew()
+	                    wsql = ltBufNew()
+	                    orderSql = ltString("")
+	                    orderW = ltString("")
+	                    hasOrder = ltBool(false)
+	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(0))
+	                    subSql = ltTrim(ltBufStr(sql))
+	                    subW = ltTrim(ltBufStr(wsql))
+	                    subAliasText = subAlias
+	                    sql = savedSql
+	                    wsql = savedW
+	                    orderSql = savedOrderSql
+	                    orderW = savedOrderW
+	                    hasOrder = savedHasOrder
+	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
+	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                    if ltValueNotEquals(subAliasText, ltString("")) {
+	                      ltCall(__fns, "pushSql", subAliasText)
+	                      ltCall(__fns, "pushW", subAliasText)
+	                    }
+	                  } else {
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(1))
+	                  }
+	                } else {
+	                  ltCall(__fns, "emitParam", item)
+	                }
+	              }
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("having")) {
+	            ltCall(__fns, "flushOrder")
+	            ltCall(__fns, "pushSql", ltString("HAVING"))
+	            ltCall(__fns, "pushW", ltString("HAVING"))
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: where/having/join on requires a builder expression")))
+	            }
+	          } else if ltValueEquals(nameNorm, ltString("returning")) {
+	            if ltValueEquals(dialect, ltString("mysql")) {
+	              panic(ltToString(ltString("sql-builder parse: RETURNING is not supported by mysql")))
+	            } else {
+	              ltCall(__fns, "flushOrder")
+	              ltCall(__fns, "pushSql", ltString("RETURNING"))
+	              ltCall(__fns, "pushW", ltString("RETURNING"))
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("object"))) {
+	                panic(ltToString(ltString("sql-builder parse: map arguments are not supported here; pass a list of columns with .as(...)")))
+	              } else {
+	                var firstItem any = ltBool(true)
+	                for _, item := range ltItems(ltCall(__fns, "itemsOf", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))) {
+	                  if ltValueEquals(firstItem, ltBool(false)) {
+	                    sql = ltBufAppend(sql, ltString(","))
+	                    wsql = ltBufAppend(wsql, ltString(","))
+	                  }
+	                  firstItem = ltBool(false)
+	                  if ltTruthy(ltHas(item, ltString("chain"))) {
+	                    tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(item, "chain"), "values"))
+	                    if ltValueNotEquals(tmpRef, ltString("")) {
+	                      ltCall(__fns, "emitIdent", tmpRef)
+	                    } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(item, "chain"), "values")), ltString("delete")))))) {
+	                      savedSql = sql
+	                      savedW = wsql
+	                      savedOrderSql = orderSql
+	                      savedOrderW = orderW
+	                      savedHasOrder = hasOrder
+	                      savedAlias = subAlias
+	                      savedWithFirst = withFirst
+	                      sql = ltBufNew()
+	                      wsql = ltBufNew()
+	                      orderSql = ltString("")
+	                      orderW = ltString("")
+	                      hasOrder = ltBool(false)
+	                      subAlias = ltString("")
+	                      withFirst = ltBool(true)
+	                      ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(0))
+	                      subSql = ltTrim(ltBufStr(sql))
+	                      subW = ltTrim(ltBufStr(wsql))
+	                      subAliasText = subAlias
+	                      sql = savedSql
+	                      wsql = savedW
+	                      orderSql = savedOrderSql
+	                      orderW = savedOrderW
+	                      hasOrder = savedHasOrder
+	                      subAlias = savedAlias
+	                      withFirst = savedWithFirst
+	                      ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                      ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                      if ltValueNotEquals(subAliasText, ltString("")) {
+	                        ltCall(__fns, "pushSql", subAliasText)
+	                        ltCall(__fns, "pushW", subAliasText)
+	                      }
+	                    } else {
+	                      ltCall(__fns, "renderNodes", ltGet(ltGet(item, "chain"), "values"), ltNumber(1))
+	                    }
+	                  } else {
+	                    ltCall(__fns, "emitParam", item)
+	                  }
 	                }
 	              }
 	            }
@@ -2030,12 +2154,14 @@ func (b *SqlBuilder) Parse() any {
 	                savedOrderW = orderW
 	                savedHasOrder = hasOrder
 	                savedAlias = subAlias
+	                savedWithFirst = withFirst
 	                sql = ltBufNew()
 	                wsql = ltBufNew()
 	                orderSql = ltString("")
 	                orderW = ltString("")
 	                hasOrder = ltBool(false)
 	                subAlias = ltString("")
+	                withFirst = ltBool(true)
 	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	                subSql = ltTrim(ltBufStr(sql))
 	                subW = ltTrim(ltBufStr(wsql))
@@ -2046,6 +2172,7 @@ func (b *SqlBuilder) Parse() any {
 	                orderW = savedOrderW
 	                hasOrder = savedHasOrder
 	                subAlias = savedAlias
+	                withFirst = savedWithFirst
 	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2053,7 +2180,7 @@ func (b *SqlBuilder) Parse() any {
 	                  ltCall(__fns, "pushW", subAliasText)
 	                }
 	              } else {
-	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	              }
 	            } else {
 	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
@@ -2073,12 +2200,14 @@ func (b *SqlBuilder) Parse() any {
 	                savedOrderW = orderW
 	                savedHasOrder = hasOrder
 	                savedAlias = subAlias
+	                savedWithFirst = withFirst
 	                sql = ltBufNew()
 	                wsql = ltBufNew()
 	                orderSql = ltString("")
 	                orderW = ltString("")
 	                hasOrder = ltBool(false)
 	                subAlias = ltString("")
+	                withFirst = ltBool(true)
 	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	                subSql = ltTrim(ltBufStr(sql))
 	                subW = ltTrim(ltBufStr(wsql))
@@ -2089,6 +2218,7 @@ func (b *SqlBuilder) Parse() any {
 	                orderW = savedOrderW
 	                hasOrder = savedHasOrder
 	                subAlias = savedAlias
+	                withFirst = savedWithFirst
 	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2096,7 +2226,7 @@ func (b *SqlBuilder) Parse() any {
 	                  ltCall(__fns, "pushW", subAliasText)
 	                }
 	              } else {
-	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	              }
 	            } else {
 	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
@@ -2108,44 +2238,51 @@ func (b *SqlBuilder) Parse() any {
 	          } else if ltValueEquals(nameNorm, ltString("update")) {
 	            ltCall(__fns, "pushSql", ltString("UPDATE"))
 	            ltCall(__fns, "pushW", ltString("UPDATE"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	                }
 	              } else {
 	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	            }
 	            ltCall(__fns, "pushSql", ltString("SET"))
 	            ltCall(__fns, "pushW", ltString("SET"))
@@ -2171,12 +2308,14 @@ func (b *SqlBuilder) Parse() any {
 	                  savedOrderW = orderW
 	                  savedHasOrder = hasOrder
 	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
 	                  sql = ltBufNew()
 	                  wsql = ltBufNew()
 	                  orderSql = ltString("")
 	                  orderW = ltString("")
 	                  hasOrder = ltBool(false)
 	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
 	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(0))
 	                  subSql = ltTrim(ltBufStr(sql))
 	                  subW = ltTrim(ltBufStr(wsql))
@@ -2187,6 +2326,7 @@ func (b *SqlBuilder) Parse() any {
 	                  orderW = savedOrderW
 	                  hasOrder = savedHasOrder
 	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
 	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                  if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2194,7 +2334,7 @@ func (b *SqlBuilder) Parse() any {
 	                    ltCall(__fns, "pushW", subAliasText)
 	                  }
 	                } else {
-	                  ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak))
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(1))
 	                }
 	              } else {
 	                ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak))
@@ -2205,44 +2345,51 @@ func (b *SqlBuilder) Parse() any {
 	            ltCall(__fns, "pushW", ltString("INSERT"))
 	            ltCall(__fns, "pushSql", ltString("INTO"))
 	            ltCall(__fns, "pushW", ltString("INTO"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	                }
 	              } else {
 	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	            }
 	            ltCall(__fns, "pushSql", ltString("("))
 	            ltCall(__fns, "pushW", ltString("("))
@@ -2280,12 +2427,14 @@ func (b *SqlBuilder) Parse() any {
 	                  savedOrderW = orderW
 	                  savedHasOrder = hasOrder
 	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
 	                  sql = ltBufNew()
 	                  wsql = ltBufNew()
 	                  orderSql = ltString("")
 	                  orderW = ltString("")
 	                  hasOrder = ltBool(false)
 	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
 	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), vk), "chain"), "values"), ltNumber(0))
 	                  subSql = ltTrim(ltBufStr(sql))
 	                  subW = ltTrim(ltBufStr(wsql))
@@ -2296,6 +2445,7 @@ func (b *SqlBuilder) Parse() any {
 	                  orderW = savedOrderW
 	                  hasOrder = savedHasOrder
 	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
 	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                  if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2303,7 +2453,7 @@ func (b *SqlBuilder) Parse() any {
 	                    ltCall(__fns, "pushW", subAliasText)
 	                  }
 	                } else {
-	                  ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), vk))
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), vk), "chain"), "values"), ltNumber(1))
 	                }
 	              } else {
 	                ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), vk))
@@ -2316,44 +2466,51 @@ func (b *SqlBuilder) Parse() any {
 	            ltCall(__fns, "pushW", ltString("DELETE"))
 	            ltCall(__fns, "pushSql", ltString("FROM"))
 	            ltCall(__fns, "pushW", ltString("FROM"))
-	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
-	              tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
-	              if ltValueNotEquals(tmpRef, ltString("")) {
-	                ltCall(__fns, "emitIdent", tmpRef)
-	              } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
-	                savedSql = sql
-	                savedW = wsql
-	                savedOrderSql = orderSql
-	                savedOrderW = orderW
-	                savedHasOrder = hasOrder
-	                savedAlias = subAlias
-	                sql = ltBufNew()
-	                wsql = ltBufNew()
-	                orderSql = ltString("")
-	                orderW = ltString("")
-	                hasOrder = ltBool(false)
-	                subAlias = ltString("")
-	                ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
-	                subSql = ltTrim(ltBufStr(sql))
-	                subW = ltTrim(ltBufStr(wsql))
-	                subAliasText = subAlias
-	                sql = savedSql
-	                wsql = savedW
-	                orderSql = savedOrderSql
-	                orderW = savedOrderW
-	                hasOrder = savedHasOrder
-	                subAlias = savedAlias
-	                ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
-	                ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
-	                if ltValueNotEquals(subAliasText, ltString("")) {
-	                  ltCall(__fns, "pushSql", subAliasText)
-	                  ltCall(__fns, "pushW", subAliasText)
+	            if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("string"))) {
+	              ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
+	            } else {
+	              if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
+	                tmpRef = ltCall(__fns, "isRef", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"))
+	                if ltValueNotEquals(tmpRef, ltString("")) {
+	                  ltCall(__fns, "emitIdent", tmpRef)
+	                } else if ltOr(ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("select")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("with"))), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("values")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("insert")), ltOr(ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("update")), ltValueEquals(ltCall(__fns, "firstKind", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values")), ltString("delete")))))) {
+	                  savedSql = sql
+	                  savedW = wsql
+	                  savedOrderSql = orderSql
+	                  savedOrderW = orderW
+	                  savedHasOrder = hasOrder
+	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
+	                  sql = ltBufNew()
+	                  wsql = ltBufNew()
+	                  orderSql = ltString("")
+	                  orderW = ltString("")
+	                  hasOrder = ltBool(false)
+	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
+	                  subSql = ltTrim(ltBufStr(sql))
+	                  subW = ltTrim(ltBufStr(wsql))
+	                  subAliasText = subAlias
+	                  sql = savedSql
+	                  wsql = savedW
+	                  orderSql = savedOrderSql
+	                  orderW = savedOrderW
+	                  hasOrder = savedHasOrder
+	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
+	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
+	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
+	                  if ltValueNotEquals(subAliasText, ltString("")) {
+	                    ltCall(__fns, "pushSql", subAliasText)
+	                    ltCall(__fns, "pushW", subAliasText)
+	                  }
+	                } else {
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	                }
 	              } else {
 	                ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	              }
-	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
 	            }
 	          } else if ltValueEquals(nameNorm, ltString("set")) {
 	            ltCall(__fns, "pushSql", ltString("SET"))
@@ -2380,12 +2537,14 @@ func (b *SqlBuilder) Parse() any {
 	                  savedOrderW = orderW
 	                  savedHasOrder = hasOrder
 	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
 	                  sql = ltBufNew()
 	                  wsql = ltBufNew()
 	                  orderSql = ltString("")
 	                  orderW = ltString("")
 	                  hasOrder = ltBool(false)
 	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
 	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(0))
 	                  subSql = ltTrim(ltBufStr(sql))
 	                  subW = ltTrim(ltBufStr(wsql))
@@ -2396,6 +2555,7 @@ func (b *SqlBuilder) Parse() any {
 	                  orderW = savedOrderW
 	                  hasOrder = savedHasOrder
 	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
 	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                  if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2403,7 +2563,7 @@ func (b *SqlBuilder) Parse() any {
 	                    ltCall(__fns, "pushW", subAliasText)
 	                  }
 	                } else {
-	                  ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "object"), "value"), ak))
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(1))
 	                }
 	              } else {
 	                ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "object"), "value"), ak))
@@ -2445,12 +2605,14 @@ func (b *SqlBuilder) Parse() any {
 	                      savedOrderW = orderW
 	                      savedHasOrder = hasOrder
 	                      savedAlias = subAlias
+	                      savedWithFirst = withFirst
 	                      sql = ltBufNew()
 	                      wsql = ltBufNew()
 	                      orderSql = ltString("")
 	                      orderW = ltString("")
 	                      hasOrder = ltBool(false)
 	                      subAlias = ltString("")
+	                      withFirst = ltBool(true)
 	                      ltCall(__fns, "renderNodes", ltGet(ltGet(ti, "chain"), "values"), ltNumber(0))
 	                      subSql = ltTrim(ltBufStr(sql))
 	                      subW = ltTrim(ltBufStr(wsql))
@@ -2461,6 +2623,7 @@ func (b *SqlBuilder) Parse() any {
 	                      orderW = savedOrderW
 	                      hasOrder = savedHasOrder
 	                      subAlias = savedAlias
+	                      withFirst = savedWithFirst
 	                      ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                      ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                      if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2468,7 +2631,7 @@ func (b *SqlBuilder) Parse() any {
 	                        ltCall(__fns, "pushW", subAliasText)
 	                      }
 	                    } else {
-	                      ltCall(__fns, "emitParam", ti)
+	                      ltCall(__fns, "renderNodes", ltGet(ltGet(ti, "chain"), "values"), ltNumber(1))
 	                    }
 	                  } else {
 	                    ltCall(__fns, "emitParam", ti)
@@ -2502,12 +2665,14 @@ func (b *SqlBuilder) Parse() any {
 	                    savedOrderW = orderW
 	                    savedHasOrder = hasOrder
 	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
 	                    sql = ltBufNew()
 	                    wsql = ltBufNew()
 	                    orderSql = ltString("")
 	                    orderW = ltString("")
 	                    hasOrder = ltBool(false)
 	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
 	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ti, "chain"), "values"), ltNumber(0))
 	                    subSql = ltTrim(ltBufStr(sql))
 	                    subW = ltTrim(ltBufStr(wsql))
@@ -2518,6 +2683,7 @@ func (b *SqlBuilder) Parse() any {
 	                    orderW = savedOrderW
 	                    hasOrder = savedHasOrder
 	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
 	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                    if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2525,7 +2691,7 @@ func (b *SqlBuilder) Parse() any {
 	                      ltCall(__fns, "pushW", subAliasText)
 	                    }
 	                  } else {
-	                    ltCall(__fns, "emitParam", ti)
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ti, "chain"), "values"), ltNumber(1))
 	                  }
 	                } else {
 	                  ltCall(__fns, "emitParam", ti)
@@ -2581,12 +2747,14 @@ func (b *SqlBuilder) Parse() any {
 	                    savedOrderW = orderW
 	                    savedHasOrder = hasOrder
 	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
 	                    sql = ltBufNew()
 	                    wsql = ltBufNew()
 	                    orderSql = ltString("")
 	                    orderW = ltString("")
 	                    hasOrder = ltBool(false)
 	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
 	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(0))
 	                    subSql = ltTrim(ltBufStr(sql))
 	                    subW = ltTrim(ltBufStr(wsql))
@@ -2597,6 +2765,7 @@ func (b *SqlBuilder) Parse() any {
 	                    orderW = savedOrderW
 	                    hasOrder = savedHasOrder
 	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
 	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                    if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2604,7 +2773,7 @@ func (b *SqlBuilder) Parse() any {
 	                      ltCall(__fns, "pushW", subAliasText)
 	                    }
 	                  } else {
-	                    ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak))
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(1))
 	                  }
 	                } else {
 	                  ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak))
@@ -2645,12 +2814,14 @@ func (b *SqlBuilder) Parse() any {
 	                    savedOrderW = orderW
 	                    savedHasOrder = hasOrder
 	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
 	                    sql = ltBufNew()
 	                    wsql = ltBufNew()
 	                    orderSql = ltString("")
 	                    orderW = ltString("")
 	                    hasOrder = ltBool(false)
 	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
 	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(0))
 	                    subSql = ltTrim(ltBufStr(sql))
 	                    subW = ltTrim(ltBufStr(wsql))
@@ -2661,6 +2832,7 @@ func (b *SqlBuilder) Parse() any {
 	                    orderW = savedOrderW
 	                    hasOrder = savedHasOrder
 	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
 	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                    if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2668,7 +2840,7 @@ func (b *SqlBuilder) Parse() any {
 	                      ltCall(__fns, "pushW", subAliasText)
 	                    }
 	                  } else {
-	                    ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak))
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak), "chain"), "values"), ltNumber(1))
 	                  }
 	                } else {
 	                  ltCall(__fns, "emitParam", ltGet(ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "object"), "value"), ak))
@@ -2703,11 +2875,11 @@ func (b *SqlBuilder) Parse() any {
 	          first = ltBool(false)
 	          if ltTruthy(hasLeft) {
 	            base = left
+	            ltCall(__fns, "pushSql", base)
+	            ltCall(__fns, "pushW", base)
 	          } else {
-	            base = ltString("?")
+	            panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	          }
-	          ltCall(__fns, "pushSql", base)
-	          ltCall(__fns, "pushW", base)
 	          ltCall(__fns, "pushSql", op)
 	          ltCall(__fns, "pushW", op)
 	          if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
@@ -2721,12 +2893,14 @@ func (b *SqlBuilder) Parse() any {
 	              savedOrderW = orderW
 	              savedHasOrder = hasOrder
 	              savedAlias = subAlias
+	              savedWithFirst = withFirst
 	              sql = ltBufNew()
 	              wsql = ltBufNew()
 	              orderSql = ltString("")
 	              orderW = ltString("")
 	              hasOrder = ltBool(false)
 	              subAlias = ltString("")
+	              withFirst = ltBool(true)
 	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	              subSql = ltTrim(ltBufStr(sql))
 	              subW = ltTrim(ltBufStr(wsql))
@@ -2737,6 +2911,7 @@ func (b *SqlBuilder) Parse() any {
 	              orderW = savedOrderW
 	              hasOrder = savedHasOrder
 	              subAlias = savedAlias
+	              withFirst = savedWithFirst
 	              ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	              ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	              if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2744,7 +2919,7 @@ func (b *SqlBuilder) Parse() any {
 	                ltCall(__fns, "pushW", subAliasText)
 	              }
 	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	            }
 	          } else {
 	            ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
@@ -2769,12 +2944,14 @@ func (b *SqlBuilder) Parse() any {
 	              savedOrderW = orderW
 	              savedHasOrder = hasOrder
 	              savedAlias = subAlias
+	              savedWithFirst = withFirst
 	              sql = ltBufNew()
 	              wsql = ltBufNew()
 	              orderSql = ltString("")
 	              orderW = ltString("")
 	              hasOrder = ltBool(false)
 	              subAlias = ltString("")
+	              withFirst = ltBool(true)
 	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	              subSql = ltTrim(ltBufStr(sql))
 	              subW = ltTrim(ltBufStr(wsql))
@@ -2785,6 +2962,7 @@ func (b *SqlBuilder) Parse() any {
 	              orderW = savedOrderW
 	              hasOrder = savedHasOrder
 	              subAlias = savedAlias
+	              withFirst = savedWithFirst
 	              ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	              ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	              if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2792,7 +2970,7 @@ func (b *SqlBuilder) Parse() any {
 	                ltCall(__fns, "pushW", subAliasText)
 	              }
 	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	            }
 	          } else {
 	            ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
@@ -2808,11 +2986,11 @@ func (b *SqlBuilder) Parse() any {
 	              first = ltBool(false)
 	              if ltTruthy(hasLeft) {
 	                base = left
+	                ltCall(__fns, "pushSql", base)
+	                ltCall(__fns, "pushW", base)
 	              } else {
-	                base = ltString("?")
+	                panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	              }
-	              ltCall(__fns, "pushSql", base)
-	              ltCall(__fns, "pushW", base)
 	              ltCall(__fns, "pushSql", ltString("IN"))
 	              ltCall(__fns, "pushW", ltString("IN"))
 	              savedSql = sql
@@ -2821,12 +2999,14 @@ func (b *SqlBuilder) Parse() any {
 	              savedOrderW = orderW
 	              savedHasOrder = hasOrder
 	              savedAlias = subAlias
+	              savedWithFirst = withFirst
 	              sql = ltBufNew()
 	              wsql = ltBufNew()
 	              orderSql = ltString("")
 	              orderW = ltString("")
 	              hasOrder = ltBool(false)
 	              subAlias = ltString("")
+	              withFirst = ltBool(true)
 	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	              subSql = ltTrim(ltBufStr(sql))
 	              subW = ltTrim(ltBufStr(wsql))
@@ -2837,6 +3017,7 @@ func (b *SqlBuilder) Parse() any {
 	              orderW = savedOrderW
 	              hasOrder = savedHasOrder
 	              subAlias = savedAlias
+	              withFirst = savedWithFirst
 	              ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	              ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	              if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2851,11 +3032,11 @@ func (b *SqlBuilder) Parse() any {
 	              first = ltBool(false)
 	              if ltTruthy(hasLeft) {
 	                base = left
+	                ltCall(__fns, "pushSql", base)
+	                ltCall(__fns, "pushW", base)
 	              } else {
-	                base = ltString("?")
+	                panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	              }
-	              ltCall(__fns, "pushSql", base)
-	              ltCall(__fns, "pushW", base)
 	              ltCall(__fns, "pushSql", ltString("IN ("))
 	              ltCall(__fns, "pushW", ltString("IN ("))
 	              var inFirst any = ltBool(true)
@@ -2876,12 +3057,14 @@ func (b *SqlBuilder) Parse() any {
 	                    savedOrderW = orderW
 	                    savedHasOrder = hasOrder
 	                    savedAlias = subAlias
+	                    savedWithFirst = withFirst
 	                    sql = ltBufNew()
 	                    wsql = ltBufNew()
 	                    orderSql = ltString("")
 	                    orderW = ltString("")
 	                    hasOrder = ltBool(false)
 	                    subAlias = ltString("")
+	                    withFirst = ltBool(true)
 	                    ltCall(__fns, "renderNodes", ltGet(ltGet(iv, "chain"), "values"), ltNumber(0))
 	                    subSql = ltTrim(ltBufStr(sql))
 	                    subW = ltTrim(ltBufStr(wsql))
@@ -2892,6 +3075,7 @@ func (b *SqlBuilder) Parse() any {
 	                    orderW = savedOrderW
 	                    hasOrder = savedHasOrder
 	                    subAlias = savedAlias
+	                    withFirst = savedWithFirst
 	                    ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                    ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                    if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2899,7 +3083,7 @@ func (b *SqlBuilder) Parse() any {
 	                      ltCall(__fns, "pushW", subAliasText)
 	                    }
 	                  } else {
-	                    ltCall(__fns, "emitParam", iv)
+	                    ltCall(__fns, "renderNodes", ltGet(ltGet(iv, "chain"), "values"), ltNumber(1))
 	                  }
 	                } else {
 	                  ltCall(__fns, "emitParam", iv)
@@ -2916,11 +3100,11 @@ func (b *SqlBuilder) Parse() any {
 	            first = ltBool(false)
 	            if ltTruthy(hasLeft) {
 	              base = left
+	              ltCall(__fns, "pushSql", base)
+	              ltCall(__fns, "pushW", base)
 	            } else {
-	              base = ltString("?")
+	              panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	            }
-	            ltCall(__fns, "pushSql", base)
-	            ltCall(__fns, "pushW", base)
 	            ltCall(__fns, "pushSql", ltString("IN ("))
 	            ltCall(__fns, "pushW", ltString("IN ("))
 	            var inFirst any = ltBool(true)
@@ -2941,12 +3125,14 @@ func (b *SqlBuilder) Parse() any {
 	                  savedOrderW = orderW
 	                  savedHasOrder = hasOrder
 	                  savedAlias = subAlias
+	                  savedWithFirst = withFirst
 	                  sql = ltBufNew()
 	                  wsql = ltBufNew()
 	                  orderSql = ltString("")
 	                  orderW = ltString("")
 	                  hasOrder = ltBool(false)
 	                  subAlias = ltString("")
+	                  withFirst = ltBool(true)
 	                  ltCall(__fns, "renderNodes", ltGet(ltGet(iv, "chain"), "values"), ltNumber(0))
 	                  subSql = ltTrim(ltBufStr(sql))
 	                  subW = ltTrim(ltBufStr(wsql))
@@ -2957,6 +3143,7 @@ func (b *SqlBuilder) Parse() any {
 	                  orderW = savedOrderW
 	                  hasOrder = savedHasOrder
 	                  subAlias = savedAlias
+	                  withFirst = savedWithFirst
 	                  ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	                  ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	                  if ltValueNotEquals(subAliasText, ltString("")) {
@@ -2964,7 +3151,7 @@ func (b *SqlBuilder) Parse() any {
 	                    ltCall(__fns, "pushW", subAliasText)
 	                  }
 	                } else {
-	                  ltCall(__fns, "emitParam", iv)
+	                  ltCall(__fns, "renderNodes", ltGet(ltGet(iv, "chain"), "values"), ltNumber(1))
 	                }
 	              } else {
 	                ltCall(__fns, "emitParam", iv)
@@ -2982,11 +3169,11 @@ func (b *SqlBuilder) Parse() any {
 	          first = ltBool(false)
 	          if ltTruthy(hasLeft) {
 	            base = left
+	            ltCall(__fns, "pushSql", base)
+	            ltCall(__fns, "pushW", base)
 	          } else {
-	            base = ltString("?")
+	            panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	          }
-	          ltCall(__fns, "pushSql", base)
-	          ltCall(__fns, "pushW", base)
 	          ltCall(__fns, "pushSql", ltString("BETWEEN"))
 	          ltCall(__fns, "pushW", ltString("BETWEEN"))
 	          if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), ltString("chain"))) {
@@ -3000,12 +3187,14 @@ func (b *SqlBuilder) Parse() any {
 	              savedOrderW = orderW
 	              savedHasOrder = hasOrder
 	              savedAlias = subAlias
+	              savedWithFirst = withFirst
 	              sql = ltBufNew()
 	              wsql = ltBufNew()
 	              orderSql = ltString("")
 	              orderW = ltString("")
 	              hasOrder = ltBool(false)
 	              subAlias = ltString("")
+	              withFirst = ltBool(true)
 	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	              subSql = ltTrim(ltBufStr(sql))
 	              subW = ltTrim(ltBufStr(wsql))
@@ -3016,6 +3205,7 @@ func (b *SqlBuilder) Parse() any {
 	              orderW = savedOrderW
 	              hasOrder = savedHasOrder
 	              subAlias = savedAlias
+	              withFirst = savedWithFirst
 	              ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	              ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	              if ltValueNotEquals(subAliasText, ltString("")) {
@@ -3023,7 +3213,7 @@ func (b *SqlBuilder) Parse() any {
 	                ltCall(__fns, "pushW", subAliasText)
 	              }
 	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	            }
 	          } else {
 	            ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument")))
@@ -3041,12 +3231,14 @@ func (b *SqlBuilder) Parse() any {
 	              savedOrderW = orderW
 	              savedHasOrder = hasOrder
 	              savedAlias = subAlias
+	              savedWithFirst = withFirst
 	              sql = ltBufNew()
 	              wsql = ltBufNew()
 	              orderSql = ltString("")
 	              orderW = ltString("")
 	              hasOrder = ltBool(false)
 	              subAlias = ltString("")
+	              withFirst = ltBool(true)
 	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	              subSql = ltTrim(ltBufStr(sql))
 	              subW = ltTrim(ltBufStr(wsql))
@@ -3057,6 +3249,7 @@ func (b *SqlBuilder) Parse() any {
 	              orderW = savedOrderW
 	              hasOrder = savedHasOrder
 	              subAlias = savedAlias
+	              withFirst = savedWithFirst
 	              ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	              ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	              if ltValueNotEquals(subAliasText, ltString("")) {
@@ -3064,7 +3257,7 @@ func (b *SqlBuilder) Parse() any {
 	                ltCall(__fns, "pushW", subAliasText)
 	              }
 	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	            }
 	          } else {
 	            ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))
@@ -3078,11 +3271,11 @@ func (b *SqlBuilder) Parse() any {
 	          first = ltBool(false)
 	          if ltTruthy(hasLeft) {
 	            base = left
+	            ltCall(__fns, "pushSql", base)
+	            ltCall(__fns, "pushW", base)
 	          } else {
-	            base = ltString("?")
+	            panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	          }
-	          ltCall(__fns, "pushSql", base)
-	          ltCall(__fns, "pushW", base)
 	          ltCall(__fns, "pushSql", ltString("IS NULL"))
 	          ltCall(__fns, "pushW", ltString("IS NULL"))
 	          hasLeft = ltBool(false)
@@ -3094,11 +3287,11 @@ func (b *SqlBuilder) Parse() any {
 	          first = ltBool(false)
 	          if ltTruthy(hasLeft) {
 	            base = left
+	            ltCall(__fns, "pushSql", base)
+	            ltCall(__fns, "pushW", base)
 	          } else {
-	            base = ltString("?")
+	            panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	          }
-	          ltCall(__fns, "pushSql", base)
-	          ltCall(__fns, "pushW", base)
 	          ltCall(__fns, "pushSql", ltString("IS NOT NULL"))
 	          ltCall(__fns, "pushW", ltString("IS NOT NULL"))
 	          hasLeft = ltBool(false)
@@ -3141,12 +3334,14 @@ func (b *SqlBuilder) Parse() any {
 	          hasLeft = ltBool(false)
 	        } else if ltValueEquals(pn, ltString("as")) {
 	          if ltTruthy(hasLeft) {
-	            base = left
-	          } else {
-	            base = ltString("?")
+	            if ltTruthy(hasLeft) {
+	              base = left
+	              ltCall(__fns, "pushSql", base)
+	              ltCall(__fns, "pushW", base)
+	            } else {
+	              panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
+	            }
 	          }
-	          ltCall(__fns, "pushSql", base)
-	          ltCall(__fns, "pushW", base)
 	          ltCall(__fns, "pushSql", ltString("AS"))
 	          ltCall(__fns, "pushW", ltString("AS"))
 	          ltCall(__fns, "emitIdent", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
@@ -3159,11 +3354,11 @@ func (b *SqlBuilder) Parse() any {
 	          first = ltBool(false)
 	          if ltTruthy(hasLeft) {
 	            base = left
+	            ltCall(__fns, "pushSql", base)
+	            ltCall(__fns, "pushW", base)
 	          } else {
-	            base = ltString("?")
+	            panic(ltToString(ltString("sql-builder parse: expression is missing a left operand (chained operators are not supported)")))
 	          }
-	          ltCall(__fns, "pushSql", base)
-	          ltCall(__fns, "pushW", base)
 	          ltCall(__fns, "pushSql", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
 	          ltCall(__fns, "pushW", ltCall(__fns, "asString", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(0)), ltString("argument"))))
 	          if ltTruthy(ltHas(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), ltString("chain"))) {
@@ -3177,12 +3372,14 @@ func (b *SqlBuilder) Parse() any {
 	              savedOrderW = orderW
 	              savedHasOrder = hasOrder
 	              savedAlias = subAlias
+	              savedWithFirst = withFirst
 	              sql = ltBufNew()
 	              wsql = ltBufNew()
 	              orderSql = ltString("")
 	              orderW = ltString("")
 	              hasOrder = ltBool(false)
 	              subAlias = ltString("")
+	              withFirst = ltBool(true)
 	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(0))
 	              subSql = ltTrim(ltBufStr(sql))
 	              subW = ltTrim(ltBufStr(wsql))
@@ -3193,6 +3390,7 @@ func (b *SqlBuilder) Parse() any {
 	              orderW = savedOrderW
 	              hasOrder = savedHasOrder
 	              subAlias = savedAlias
+	              withFirst = savedWithFirst
 	              ltCall(__fns, "pushSql", ltStrConcat(ltString("("), ltStrConcat(subSql, ltString(")"))))
 	              ltCall(__fns, "pushW", ltStrConcat(ltString("("), ltStrConcat(subW, ltString(")"))))
 	              if ltValueNotEquals(subAliasText, ltString("")) {
@@ -3200,7 +3398,7 @@ func (b *SqlBuilder) Parse() any {
 	                ltCall(__fns, "pushW", subAliasText)
 	              }
 	            } else {
-	              ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))
+	              ltCall(__fns, "renderNodes", ltGet(ltGet(ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")), "chain"), "values"), ltNumber(1))
 	            }
 	          } else {
 	            ltCall(__fns, "emitParam", ltGet(ltIndex(ltGet(ltGet(node, "functionCall"), "arguments"), ltNumber(1)), ltString("argument")))
