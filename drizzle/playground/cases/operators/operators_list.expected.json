@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" where (\"users\".\"id\" in ($1, $2) and \"users\".\"id\" not in ($3))\tint:1,int:2,int:3",
+  "mysql": "select `id` from `users` where (`users`.`id` in (?, ?) and `users`.`id` not in (?))\tint:1,int:2,int:3",
+  "sqlite": "select \"id\" from \"users\" where (\"users\".\"id\" in (?, ?) and \"users\".\"id\" not in (?))\tint:1,int:2,int:3"
+}

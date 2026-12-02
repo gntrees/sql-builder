@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"age\", count(*) from \"users\" group by \"users\".\"age\" having count(*) > $1\tint:1",
+  "mysql": "select `age`, count(*) from `users` group by `users`.`age` having count(*) > ?\tint:1",
+  "sqlite": "select \"age\", count(*) from \"users\" group by \"users\".\"age\" having count(*) > ?\tint:1"
+}

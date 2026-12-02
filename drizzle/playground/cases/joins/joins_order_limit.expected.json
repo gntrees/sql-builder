@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\" order by \"users\".\"id\" asc limit $1\tint:1",
+  "mysql": "select `users`.`id` from `users` left join `posts` on `users`.`id` = `posts`.`user_id` order by `users`.`id` asc limit ?\tint:1",
+  "sqlite": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\" order by \"users\".\"id\" asc limit ?\tint:1"
+}

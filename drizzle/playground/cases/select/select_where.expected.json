@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" where \"users\".\"id\" = $1\tint:1",
+  "mysql": "select `id` from `users` where `users`.`id` = ?\tint:1",
+  "sqlite": "select \"id\" from \"users\" where \"users\".\"id\" = ?\tint:1"
+}

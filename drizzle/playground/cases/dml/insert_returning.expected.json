@@ -1,0 +1,3 @@
+{
+  "postgres": "insert into \"users\" (\"id\", \"name\", \"age\") values (default, $1, default) returning \"id\", \"name\", \"age\"\ttext:a"
+}

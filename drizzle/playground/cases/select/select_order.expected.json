@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" order by \"users\".\"name\" asc, \"users\".\"id\" desc\t",
+  "mysql": "select `id` from `users` order by `users`.`name` asc, `users`.`id` desc\t",
+  "sqlite": "select \"id\" from \"users\" order by \"users\".\"name\" asc, \"users\".\"id\" desc\t"
+}

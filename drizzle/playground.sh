@@ -10,15 +10,7 @@ if [ ! -x .lt/venv/bin/python ]; then
   python3 -m venv .lt/venv
 fi
 
-cargo run --quiet --bin sql-builder -- build
-
-cleanup() {
-  docker compose -f docker-compose.test.yml down -v >/dev/null 2>&1 || true
-}
-trap cleanup EXIT
-docker compose -f docker-compose.test.yml up -d --wait postgres mysql
-
-DB_TESTS=1 bun drizzle/playground/build.ts
+cargo run --quiet --bin sql-builder -- playground drizzle
 
 echo "== evidence is current =="
 if ! git diff --exit-code -- drizzle/playground/evidence.json drizzle/playground/usage.json; then

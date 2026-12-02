@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" where (\"users\".\"age\" is null and \"users\".\"name\" is not null)\t",
+  "mysql": "select `id` from `users` where (`users`.`age` is null and `users`.`name` is not null)\t",
+  "sqlite": "select \"id\" from \"users\" where (\"users\".\"age\" is null and \"users\".\"name\" is not null)\t"
+}

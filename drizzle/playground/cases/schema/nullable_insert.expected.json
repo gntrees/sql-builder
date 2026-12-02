@@ -1,0 +1,5 @@
+{
+  "postgres": "insert into \"users\" (\"id\", \"name\", \"active\", \"age\", \"email\", \"role\") values (default, $1, default, $2, default, default)\ttext:a,int:18",
+  "mysql": "insert into `users` (`id`, `name`, `active`, `age`, `email`, `role`) values (default, ?, default, ?, default, default)\ttext:a,int:18",
+  "sqlite": "insert into \"users\" (\"id\", \"name\", \"active\", \"age\", \"email\", \"role\") values (null, ?, null, ?, null, null)\ttext:a,int:18"
+}

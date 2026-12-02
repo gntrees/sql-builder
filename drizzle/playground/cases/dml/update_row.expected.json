@@ -1,0 +1,5 @@
+{
+  "postgres": "update \"users\" set \"name\" = $1 where \"users\".\"id\" = $2\ttext:x,int:1",
+  "mysql": "update `users` set `name` = ? where `users`.`id` = ?\ttext:x,int:1",
+  "sqlite": "update \"users\" set \"name\" = ? where \"users\".\"id\" = ?\ttext:x,int:1"
+}

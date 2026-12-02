@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from (select \"id\", \"name\" from \"users\") \"s\"\t",
+  "mysql": "select `id` from (select `id`, `name` from `users`) `s`\t",
+  "sqlite": "select \"id\" from (select \"id\", \"name\" from \"users\") \"s\"\t"
+}

@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"u\".\"name\", \"p\".\"title\" from \"users\" \"u\" inner join \"posts\" \"p\" on \"p\".\"user_id\" = \"u\".\"id\" order by \"p\".\"title\" asc\t",
+  "mysql": "select `u`.`name`, `p`.`title` from `users` `u` inner join `posts` `p` on `p`.`user_id` = `u`.`id` order by `p`.`title` asc\t",
+  "sqlite": "select \"u\".\"name\", \"p\".\"title\" from \"users\" \"u\" inner join \"posts\" \"p\" on \"p\".\"user_id\" = \"u\".\"id\" order by \"p\".\"title\" asc\t"
+}

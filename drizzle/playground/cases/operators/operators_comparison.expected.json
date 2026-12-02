@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" where (\"users\".\"id\" <> $1 and \"users\".\"age\" > $2 and \"users\".\"age\" >= $3 and \"users\".\"age\" < $4 and \"users\".\"age\" <= $5)\tint:1,int:18,int:21,int:65,int:64",
+  "mysql": "select `id` from `users` where (`users`.`id` <> ? and `users`.`age` > ? and `users`.`age` >= ? and `users`.`age` < ? and `users`.`age` <= ?)\tint:1,int:18,int:21,int:65,int:64",
+  "sqlite": "select \"id\" from \"users\" where (\"users\".\"id\" <> ? and \"users\".\"age\" > ? and \"users\".\"age\" >= ? and \"users\".\"age\" < ? and \"users\".\"age\" <= ?)\tint:1,int:18,int:21,int:65,int:64"
+}

@@ -1,0 +1,5 @@
+{
+  "postgres": "with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = $1) select \"id\" from \"active\"\ttext:a",
+  "mysql": "with `active` as (select `id` from `users` where `users`.`name` = ?) select `id` from `active`\ttext:a",
+  "sqlite": "with \"active\" as (select \"id\" from \"users\" where \"users\".\"name\" = ?) select \"id\" from \"active\"\ttext:a"
+}

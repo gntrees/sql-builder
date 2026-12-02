@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" where exists (select \"id\" from \"posts\" where \"posts\".\"user_id\" = \"users\".\"id\")\t",
+  "mysql": "select `id` from `users` where exists (select `id` from `posts` where `posts`.`user_id` = `users`.`id`)\t",
+  "sqlite": "select \"id\" from \"users\" where exists (select \"id\" from \"posts\" where \"posts\".\"user_id\" = \"users\".\"id\")\t"
+}

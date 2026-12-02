@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"id\" from \"users\" where (\"users\".\"age\" between $1 and $2 and \"users\".\"age\" not between $3 and $4)\tint:1,int:10,int:1,int:10",
+  "mysql": "select `id` from `users` where (`users`.`age` between ? and ? and `users`.`age` not between ? and ?)\tint:1,int:10,int:1,int:10",
+  "sqlite": "select \"id\" from \"users\" where (\"users\".\"age\" between ? and ? and \"users\".\"age\" not between ? and ?)\tint:1,int:10,int:1,int:10"
+}

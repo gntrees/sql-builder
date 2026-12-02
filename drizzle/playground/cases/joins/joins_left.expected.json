@@ -1,0 +1,5 @@
+{
+  "postgres": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t",
+  "mysql": "select `users`.`id` from `users` left join `posts` on `users`.`id` = `posts`.`user_id`\t",
+  "sqlite": "select \"users\".\"id\" from \"users\" left join \"posts\" on \"users\".\"id\" = \"posts\".\"user_id\"\t"
+}
