@@ -85,6 +85,35 @@ describe("DMMF -> schema IR", () => {
         ]);
     });
 
+    test("marks enum arrays as unsupported columns", () => {
+        const document = structuredClone(fixture);
+        const users = document.datamodel.models.find((model) => model.name === "User")!;
+        users.fields.push({
+            name: "roles",
+            kind: "enum",
+            type: "Role",
+            isList: true,
+            isRequired: true,
+            isUnique: false,
+            isId: false,
+            hasDefaultValue: false,
+        });
+
+        const { schema, unsupported } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        const roles = schema.tables
+            .find((table) => table.name === "users")!
+            .columns.find((column) => column.name === "roles")!;
+
+        expect(roles).toMatchObject({ type: "Unsupported", nativeType: "Role" });
+        expect(unsupported.entries).toContainEqual({
+            kind: "column-type",
+            table: "users",
+            column: "roles",
+            type: "Role",
+            reason: "array/list columns are not supported",
+        });
+    });
+
     test("extracts foreign keys from the owning side only", () => {
         const { schema } = build();
         expect(schema.foreignKeys).toEqual([
