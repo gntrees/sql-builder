@@ -41,6 +41,20 @@ function objectField(
     };
 }
 
+function enumField(name: string, type: string, options: Partial<DmmfField> = {}): DmmfField {
+    return {
+        name,
+        kind: "enum",
+        type,
+        isList: false,
+        isRequired: true,
+        isUnique: false,
+        isId: false,
+        hasDefaultValue: false,
+        ...options,
+    };
+}
+
 const fixture = JSON.parse(
     readFileSync(join(import.meta.dir, "fixtures/dmmf.json"), "utf8"),
 ) as DmmfDocument;
@@ -258,6 +272,84 @@ describe("schema IR -> LT", () => {
         expect(relations.content).toContain(
             "export let category_category_mentor_id: RelationMeta",
         );
+    });
+
+    test("reuses the canonical enum type in the nullable enum package", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [{ name: "Role", values: [{ name: "ADMIN" }, { name: "USER" }] }],
+                models: [
+                    {
+                        name: "User",
+                        fields: [
+                            scalarField("id", { isId: true }),
+                            enumField("role", "Role"),
+                            enumField("backup_role", "Role", { isRequired: false }),
+                        ],
+                    },
+                ],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        const files = emitLt(schema);
+        const canonical = files.find((file) => file.name === "schema_enum_role.lt")!;
+        const nullable = files.find(
+            (file) => file.name === "schema_enum_role_nullable.lt",
+        )!;
+
+        expect(canonical.content).toContain("export enum Role");
+        expect(nullable.content).not.toContain("export enum Role");
+        expect(nullable.content).toContain(
+            'import schema_enum_role { Role, role_value } "./schema_enum_role.lt"',
+        );
+        expect(nullable.content).toContain("export struct NullableRoleColumn");
+    });
+
+    test("imports an enum package by its stored name", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [{ name: "role_2fa", values: [{ name: "USER" }] }],
+                models: [
+                    {
+                        name: "User",
+                        fields: [scalarField("id", { isId: true }), enumField("role", "Role2fa")],
+                    },
+                ],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        const files = emitLt(schema);
+        const users = files.find((file) => file.name === "schema_table_user.lt")!;
+
+        expect(files.map((file) => file.name)).toContain("schema_enum_role_2fa.lt");
+        expect(users.content).toContain(
+            'import schema_enum_role_2fa { Role2faColumn } "./schema_enum_role_2fa.lt"',
+        );
+        expect(users.content).not.toContain("schema_enum_role2fa");
+    });
+
+    test("rejects a table named all_table without rejecting all_table_meta", () => {
+        const document: DmmfDocument = {
+            datamodel: {
+                enums: [],
+                models: [
+                    { name: "AllTable", fields: [scalarField("id", { isId: true })] },
+                ],
+            },
+        };
+        const { schema } = buildSchemaIR(document, { prismaVersion: "7.10.1" });
+        expect(() => emitLt(schema)).toThrow('table name "all_table" collides');
+
+        const allowed: DmmfDocument = {
+            datamodel: {
+                enums: [],
+                models: [
+                    { name: "AllTableMeta", fields: [scalarField("id", { isId: true })] },
+                ],
+            },
+        };
+        const built = buildSchemaIR(allowed, { prismaVersion: "7.10.1" });
+        expect(() => emitLt(built.schema)).not.toThrow();
     });
 
     test("disambiguates foreign keys that point in opposite directions", () => {
