@@ -1,4 +1,5 @@
 mod cmd_build;
+mod cmd_playground;
 mod cmd_schema;
 mod lt;
 mod pin;
@@ -31,6 +32,11 @@ enum Command {
         #[command(subcommand)]
         command: cmd_schema::SchemaCommand,
     },
+    /// Render the static playgrounds.
+    Playground {
+        #[command(subcommand)]
+        command: cmd_playground::PlaygroundCommand,
+    },
 }
 
 fn main() -> Result<()> {
@@ -38,5 +44,6 @@ fn main() -> Result<()> {
         Command::Pin { write } => pin::run(write),
         Command::Build => cmd_build::run(),
         Command::Schema { command } => cmd_schema::run(command),
+        Command::Playground { command } => cmd_playground::run(command),
     }
 }

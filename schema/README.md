@@ -196,7 +196,7 @@ and the `lt check` result. IR snapshots live next to the case as
 `<id>.expected.json`; regenerate deliberately with:
 
 ```sh
-bun schema/playground/build.ts --update
+cargo run --quiet --bin sql-builder -- playground schema --update
 ```
 
 ## Known DMMF blind spots

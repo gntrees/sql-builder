@@ -22,7 +22,7 @@
     "schema:db:down": "docker compose -f schema/fixtures/docker-compose.yml down -v",
     "schema:introspect": "prisma db pull --force && prisma generate",
     "verify:local": "bash drizzle/verify.sh && bash drizzle/verify-db.sh && bash drizzle/playground.sh",
-    "schema:playground": "bash schema/playground/playground.sh"
+    "schema:playground": "cargo run --quiet --bin sql-builder -- playground schema --check"
   },
   "devDependencies": {
     "@prisma/generator-helper": "7.10.1",
