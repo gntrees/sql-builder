@@ -1,17 +1,14 @@
 {
   "name": "@gntrees/sql-builder",
   "version": "0.0.1",
-  "description": "Multi-language SQL query builder generated from a gntrees project definition.",
+  "description": "Drizzle-compatible SQL builder and schema codegen, sourced in Lingua Tungga.",
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "generate": "bun src/generate.ts",
-    "test": "bun test tests/ --parallel=1",
     "db:up": "docker compose -f docker-compose.test.yml up -d --wait postgres mysql",
     "db:down": "docker compose -f docker-compose.test.yml down -v",
     "db:migrate": "docker compose -f docker-compose.test.yml run --rm migrate-postgres && docker compose -f docker-compose.test.yml run --rm migrate-mysql",
     "db:reset": "docker compose -f docker-compose.test.yml down -v && bun run db:up && bun run db:migrate",
-    "test:db": "DB_TESTS=1 bun test tests/db",
     "lt-drizzle-v2:build": "bash lt-drizzle-v2/build.sh",
     "lt-drizzle-v2:verify": "bash lt-drizzle-v2/verify.sh",
     "lt-drizzle-v2:db": "bash lt-drizzle-v2/verify-db.sh",
@@ -26,9 +23,6 @@
     "schema:introspect": "prisma db pull --force && prisma generate",
     "verify:local": "bash lt-drizzle-v2/verify.sh && bash lt-drizzle-v2/verify-db.sh && bash lt-drizzle-v2/playground.sh",
     "schema:playground": "bash schema/playground/playground.sh"
-  },
-  "dependencies": {
-    "@gntrees/method-chain": "^0.0.34"
   },
   "devDependencies": {
     "@prisma/generator-helper": "7.10.1",

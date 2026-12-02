@@ -48,8 +48,8 @@ jobs:
       - name: build lt
         run: set -o pipefail; cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt 2>&1 | tee build.log
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
-      # The repo-level install pulls @gntrees/method-chain from the private
-      # local registry. The v2 gate only needs drizzle-orm and TypeScript.
+      # Keep the CI install small: the v2 gate only needs drizzle-orm and
+      # TypeScript, not the schema/oracle toolchain.
       - name: install v2 toolchain
         run: |
           set -o pipefail
@@ -94,8 +94,8 @@ jobs:
       - name: build lt
         run: cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
-      # The repo-level install pulls @gntrees/method-chain from the private
-      # local registry. The v2 gate only needs drizzle-orm and TypeScript.
+      # Keep the CI install small: the v2 gate only needs drizzle-orm and
+      # TypeScript, not the schema/oracle toolchain.
       - name: install v2 toolchain
         run: |
           set -o pipefail
