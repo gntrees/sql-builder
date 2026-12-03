@@ -2237,3 +2237,51 @@ button {
     width: 100%;
   }
 }
+
+/* Tighten the phone layout: no vertically centred blocks with dead air */
+
+@media (max-width: 64rem) {
+  .hero {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 40rem) {
+  .hero {
+    height: auto;
+    min-height: 0;
+    padding: calc(var(--nav-h) + 2rem) 0 2.5rem;
+  }
+
+  .hero__text {
+    padding-top: 0;
+  }
+
+  .hero__art {
+    margin-top: 1.75rem;
+    padding: 1.25rem 0 0 0;
+    max-height: none;
+  }
+
+  .section--screen {
+    height: auto;
+    min-height: 0;
+    padding: 3.25rem 0;
+  }
+
+  .section--demo {
+    height: auto;
+    min-height: 0;
+    padding: 3.25rem 0;
+  }
+
+  .close {
+    height: auto;
+    min-height: 0;
+    padding: 3.5rem 0;
+  }
+
+  .section__head {
+    margin-bottom: 1.75rem;
+  }
+}
