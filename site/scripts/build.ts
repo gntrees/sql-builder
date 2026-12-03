@@ -79,7 +79,7 @@ async function main(): Promise<void> {
 
   console.log("build: prerender pages");
   const routes = [
-    { url: "/", title: "sql-builder — Drizzle-compatible SQL builder" },
+    { url: "/", title: "sql-builder — SQL builder with byte-for-byte Drizzle parity" },
     { url: "/playground", title: "Playground — sql-builder" },
     ...pages.map((page) => ({ url: page.url, title: `${page.title} — sql-builder` })),
   ];
