@@ -174,7 +174,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section class="section section--screen" id="verified">
+      <section class="section section--tight" id="verified">
         <div class="wrap">
           <div class="section__head">
             <h2>What gets checked</h2>

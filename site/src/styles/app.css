@@ -2285,3 +2285,27 @@ button {
     margin-bottom: 1.75rem;
   }
 }
+
+/* Sections that hold little content hug it instead of reserving a screen */
+
+.section--tight {
+  padding: 4.5rem 0;
+}
+
+.section--demo {
+  height: auto;
+  min-height: 0;
+  padding: 5rem 0;
+}
+
+.close {
+  height: auto;
+  min-height: 0;
+  padding: 5rem 0;
+}
+
+@media (max-width: 40rem) {
+  .section--tight {
+    padding: 3.25rem 0;
+  }
+}
