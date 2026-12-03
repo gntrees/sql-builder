@@ -597,6 +597,26 @@ struct Snapshot<'a> {
     unsupported: &'a UnsupportedIR,
 }
 
+/// Generated schema modules import the hand-written builder support modules
+/// (`../expr.lt`, `../schema.lt`). Stage them next to the per-case directories
+/// so `lt check` resolves imports on a fresh checkout.
+fn stage_support_modules(root: &Path, staging_root: &Path) -> Result<()> {
+    let support = root.join("drizzle/src");
+    for entry in fs::read_dir(&support).with_context(|| format!("read {}", support.display()))? {
+        let entry = entry?;
+        let path = entry.path();
+        if path.extension().and_then(|value| value.to_str()) != Some("lt") {
+            continue;
+        }
+        let Some(name) = path.file_name() else {
+            continue;
+        };
+        fs::copy(&path, staging_root.join(name))
+            .with_context(|| format!("stage {}", path.display()))?;
+    }
+    Ok(())
+}
+
 pub fn run(update: bool, check: bool) -> Result<()> {
     let root = repo_root();
     let playground = root.join("schema/playground");
@@ -624,6 +644,7 @@ pub fn run(update: bool, check: bool) -> Result<()> {
     }
 
     fs::create_dir_all(&staging_root)?;
+    stage_support_modules(&root, &staging_root)?;
     let mut results: Vec<CaseRun> = Vec::new();
 
     for file in &case_files {

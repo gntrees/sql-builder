@@ -1,0 +1,90 @@
+name: site
+
+# Verification only. Publishing is manual: `bun run site:release` builds the
+# site and pushes `site/dist/client` to the `gh-pages` branch, which Pages
+# serves. Nothing is deployed from this workflow.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+
+      # The playground galleries and the home demo both need the pinned LT
+      # compiler, so one toolchain serves the whole job.
+      - uses: actions/checkout@v4
+        with:
+          repository: gntrees/lingua-tungga
+          ref: 13fe9e6c15eb29517ca78c033db307d52bba0998
+          path: .lt-src
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.96.0"
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .lt-src -> target
+            . -> target
+
+      - name: Build the LT compiler
+        run: cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt
+
+      - name: Put LT on PATH
+        run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
+
+      - name: Install playground toolchain
+        run: |
+          set -o pipefail
+          python3 -m venv .lt/venv
+          .lt/venv/bin/pip -q install mypy pytest
+          rm -rf .playground-deps node_modules
+          mkdir -p .playground-deps
+          printf '{"name":"playground-toolchain","private":true}\n' > .playground-deps/package.json
+          ( cd .playground-deps && bun add drizzle-orm@0.44.4 typescript@5 2>&1 | tee ../install.log )
+          mv .playground-deps/node_modules ./node_modules
+          rm -rf .playground-deps
+
+      - name: Install site dependencies
+        working-directory: site
+        run: bun install --frozen-lockfile
+
+      - name: Emit the TypeScript port
+        run: cargo run --quiet --bin sql-builder -- build
+
+      - name: Build the galleries
+        run: |
+          bash drizzle/playground.sh
+          cargo run --quiet --bin sql-builder -- playground schema --check
+
+      - name: Verify site
+        env:
+          SITE_REQUIRE_PLAYGROUND: "1"
+        run: bun run site:verify
+

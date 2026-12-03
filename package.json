@@ -23,8 +23,13 @@
     "schema:introspect": "prisma db pull --force && prisma generate",
     "verify:local": "bash drizzle/verify.sh && bash drizzle/verify-db.sh && bash drizzle/playground.sh",
     "schema:playground": "cargo run --quiet --bin sql-builder -- playground schema --check",
+    "site:dev": "bun --cwd=site run dev",
+    "site:build": "bun --cwd=site run build",
+    "site:verify": "bun --cwd=site run verify",
     "oracle:differential": "bash tools/oracle/record-differential.sh",
-    "oracle:db": "bash tools/oracle/record-db.sh"
+    "oracle:db": "bash tools/oracle/record-db.sh",
+    "site:deploy": "bun --cwd=site run deploy",
+    "site:release": "bun run drizzle:build && bun run playground && bun run schema:playground && bun run site:verify && bun run site:deploy"
   },
   "devDependencies": {
     "@prisma/generator-helper": "7.10.1",
