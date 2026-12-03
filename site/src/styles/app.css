@@ -2202,3 +2202,38 @@ button {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.usebar {
+  padding: 2.5rem 0;
+  border-block: 1px solid var(--line);
+}
+
+.usebar__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.usebar p {
+  max-width: 46rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+.usebar strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.usebar .btn {
+  width: auto;
+}
+
+@media (max-width: 40rem) {
+  .usebar .btn {
+    width: 100%;
+  }
+}

@@ -43,20 +43,21 @@ export default function Home() {
       <section class="hero" data-enter>
         <div class="wrap hero__grid">
           <div class="hero__text">
-            <p class="kicker">Agent-first · drizzle-like</p>
-            <h1>Write the schema and the query once</h1>
+            <p class="kicker">TypeScript · Python · Go</p>
+            <h1>Query builder generated from your Prisma schema</h1>
             <p class="lead">
-              It reads your Prisma schema, generates typed tables, and emits one query builder for
-              TypeScript, Python, and Go. It renders SQL and bound parameters; your driver runs
-              them.
+              Typed tables and one query builder for TypeScript, Python, and Go. It renders SQL
+              and bound parameters; your driver runs them.
             </p>
             <div class="actions">
-              <CopyPrompt />
+              <a class="btn" href="#demo">
+                See it run
+              </a>
               <a class="btn btn--ghost" href="/docs/what-is-sql-builder/">
                 Read the docs
               </a>
             </div>
-            <p class="proof-line">bun add @gntrees/sql-builder · docs in llms.txt · MIT</p>
+            <p class="proof-line">bun add @gntrees/sql-builder · 41 checked cases · MIT</p>
           </div>
 
           <div class="hero__art flow" data-visual="pipeline">
@@ -84,6 +85,19 @@ export default function Home() {
               <em>same SQL</em>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section class="section section--demo" id="demo">
+        <div class="wrap">
+          <div class="section__head">
+            <h2>See it run</h2>
+            <p>
+              Build a query here. The left pane is this repository's builder, the right pane is the
+              reference implementation it is checked against.
+            </p>
+          </div>
+          <Demo />
         </div>
       </section>
 
@@ -153,34 +167,10 @@ export default function Home() {
         </div>
       </section>
 
-      <section class="section section--screen" id="use">
-        <div class="wrap">
-          <div class="use">
-            <div class="use__text">
-              <p class="eyebrow">Use it from your agent</p>
-              <h2>Paste one prompt</h2>
-              <p>
-                The site ships its own instructions: <code>llms.txt</code>, markdown twins, and a
-                verified reference. Your agent reads them, installs the package, and keeps the SQL
-                stable.
-              </p>
-              <CopyPrompt label="Copy the prompt" />
-            </div>
-            <pre class="prompt"><code>{PROMPT}</code></pre>
-          </div>
-        </div>
-      </section>
-
-      <section class="section section--demo" id="demo">
-        <div class="wrap">
-          <div class="section__head">
-            <h2>See it run</h2>
-            <p>
-              Build a query here. The left pane is this repository's builder, the right pane is the
-              reference implementation it is checked against.
-            </p>
-          </div>
-          <Demo />
+      <section class="usebar" id="use">
+        <div class="wrap usebar__inner">
+          <p><strong>Using an agent?</strong> Paste one prompt; it reads the docs, installs the package, and keeps the SQL stable.</p>
+          <CopyPrompt label="Copy agent prompt" />
         </div>
       </section>
 
@@ -189,25 +179,16 @@ export default function Home() {
           <div class="section__head">
             <h2>What gets checked</h2>
             <p>
-              41 cases, each rendered for three targets and three dialects, then compared with the
-              reference output: 369 comparisons. A single byte of drift fails the build.
+              41 cases × 3 targets × 3 dialects, compared with the reference output. One byte of
+              drift fails the build.
             </p>
           </div>
-          <div class="matrix">
-            <div class="matrix__cell"><span>schema</span><strong>8</strong><i style="--w:100%" /></div>
-            <div class="matrix__cell"><span>dml</span><strong>6</strong><i style="--w:75%" /></div>
-            <div class="matrix__cell"><span>operators</span><strong>6</strong><i style="--w:75%" /></div>
-            <div class="matrix__cell"><span>select</span><strong>6</strong><i style="--w:75%" /></div>
-            <div class="matrix__cell"><span>joins</span><strong>5</strong><i style="--w:62%" /></div>
-            <div class="matrix__cell"><span>set ops</span><strong>3</strong><i style="--w:38%" /></div>
-            <div class="matrix__cell"><span>sql</span><strong>3</strong><i style="--w:38%" /></div>
-            <div class="matrix__cell"><span>subquery</span><strong>3</strong><i style="--w:38%" /></div>
-            <div class="matrix__cell"><span>cte</span><strong>1</strong><i style="--w:13%" /></div>
-          </div>
+          <p class="limits">
+            41 cases across schema, DML, operators, select, joins, set ops, SQL, subqueries, and
+            CTEs — <a href="/playground/">see every case with its recorded output</a>.
+          </p>
           <p class="limits">
             It renders SQL and parameters, not rows: bring your own driver. No migrations. Pre-1.0.
-            Prisma features the IR cannot represent are recorded in <code>unsupported.json</code>,
-            never dropped silently.
           </p>
         </div>
       </section>
@@ -220,9 +201,11 @@ export default function Home() {
             markdown source, one page per concept, no hand-waving.
           </p>
           <div class="actions">
-            <CopyPrompt />
-            <a class="btn btn--ghost" href="/docs/what-is-sql-builder/">
-              Open the docs
+            <a class="btn" href="#demo">
+              See it run
+            </a>
+            <a class="btn btn--ghost" href="/playground/">
+              Open the playground
             </a>
           </div>
         </div>
