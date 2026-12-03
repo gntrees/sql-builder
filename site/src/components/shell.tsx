@@ -97,10 +97,10 @@ export function Shell(props: { children: JSX.Element }) {
   useHead(() => {
     const current = page();
     const fixed = FIXED_TITLES[normalizeUrl(location.pathname)];
-    const title = fixed ?? (current ? `${current.title} — sql-builder` : "sql-builder — Drizzle-compatible SQL builder");
+    const title = fixed ?? (current ? `${current.title} — sql-builder` : "sql-builder — typed tables and one query builder for TS, Python, Go");
     const description = current
       ? current.summary
-      : "A Drizzle-compatible SQL builder and schema codegen, sourced in Lingua Tungga.";
+      : "Typed tables and one query builder for TypeScript, Python, and Go, generated from a Prisma schema.";
     return [
       { tag: "title", props: { children: title } },
       { tag: "meta", props: { name: "description", content: description } },
