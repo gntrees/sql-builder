@@ -1,53 +1,39 @@
-import { For, createSignal } from "solid-js";
+import { Show, createSignal } from "solid-js";
 import Demo from "~/demo/demo";
 
-const FACTS = [
-  { label: "Parity cases", value: "41" },
-  { label: "Target languages", value: "3" },
-  { label: "SQL dialects", value: "3" },
-  { label: "Allowed drift", value: "0" },
-];
+const PROMPT = `Set up @gntrees/sql-builder in this repository.
 
-const RUNS = [
-  { name: "select/where", state: "pass" },
-  { name: "joins/inner", state: "pass" },
-  { name: "cte", state: "pass" },
-  { name: "insert/returning", state: "pass" },
-  { name: "operators/like", state: "pass" },
-  { name: "relations/join", state: "pass" },
-];
+1. Read https://sql-builder.gntrees.com/llms.txt for the map of the docs.
+2. Add @gntrees/sql-builder and run the codegen so the TypeScript package is emitted.
+3. Use the generated tables in place of hand-written ones: db.select().from(users).where(users.id.eq(1)).
+4. Run the verify command and keep the SQL and bound parameters unchanged.
 
-const CASES = [
-  "cte",
-  "select/where",
-  "select/aggregate",
-  "joins/inner",
-  "operators/like",
-  "insert/returning",
-  "update/where",
-  "delete/where",
-  "relations/join",
-  "schema/namespace",
-];
+Ask me before editing the Prisma schema.`;
 
-function Marquee() {
-  const [paused, setPaused] = createSignal(false);
-  const row = () => [...CASES, ...CASES];
+function CopyPrompt(props: { label?: string }) {
+  const [copied, setCopied] = createSignal(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(PROMPT);
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = PROMPT;
+      document.body.append(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  }
 
   return (
-    <div class="marquee" data-paused={paused() ? "true" : "false"}>
-      <div class="marquee__row" aria-hidden="true">
-        <For each={row()}>{(name) => <span>{name}</span>}</For>
-      </div>
-      <button
-        class="marquee__pause"
-        type="button"
-        aria-label={paused() ? "Resume the case list" : "Pause the case list"}
-        onClick={() => setPaused((value) => !value)}
-      >
-        {paused() ? "▶" : "❚❚"}
-      </button>
-    </div>
+    <button class="btn" type="button" onClick={copy}>
+      <Show when={copied()} fallback={props.label ?? "Copy agent prompt"}>
+        Copied to clipboard
+      </Show>
+    </button>
   );
 }
 
@@ -57,185 +43,127 @@ export default function Home() {
       <section class="hero" data-enter>
         <div class="wrap hero__grid">
           <div class="hero__text">
-            <p class="kicker">Drizzle-compatible · Lingua Tungga</p>
-            <h1>SQL builder with byte-for-byte parity</h1>
+            <p class="kicker">Agent-first · drizzle-like</p>
+            <h1>Write the schema and the query once</h1>
             <p class="lead">
-              One source emits TypeScript, Python, and Go. Every query is compared with
-              drizzle-orm 0.44.4 in this browser: SQL text and bound parameters, not a summary.
+              sql-builder reads your Prisma schema, generates typed tables, and emits the same
+              query builder for TypeScript, Python, and Go. Every target renders identical SQL and
+              parameters.
             </p>
             <div class="actions">
-              <a class="btn" href="/docs/what-is-sql-builder/">
+              <CopyPrompt />
+              <a class="btn btn--ghost" href="/docs/what-is-sql-builder/">
                 Read the docs
               </a>
-              <a class="btn btn--ghost" href="/playground/">
-                See the cases
-              </a>
             </div>
-            <p class="proof-line">41 parity cases · 3 targets · 3 dialects · 0 differences</p>
+            <p class="proof-line">docs written for agents · markdown twins · llms.txt</p>
           </div>
 
-          <div class="hero__art" data-visual="query-window">
-            <div class="window">
-              <div class="window__bar">
-                <span data-dot="" />
-                <span data-dot="" />
-                <span data-title="">select.ts</span>
-              </div>
-              <pre class="window__code">
-                <code>
-                  <span class="kw">db</span>.select()
-                  {"\n"}
-                  {"  "}.from(users)
-                  {"\n"}
-                  {"  "}.where(users.id.eq(<span class="str">1</span>))
-                  {"\n"}
-                  {"  "}.limit(<span class="str">10</span>);
-                </code>
-              </pre>
-              <p class="window__params">
-                postgres · <b>select "id", "name", "active", "age", "email", "role"</b>
-              </p>
+          <div class="hero__art flow" data-visual="pipeline">
+            <div class="flow__node">
+              <span>01</span>
+              <strong>schema.prisma</strong>
+              <em>your tables</em>
             </div>
-            <p class="verdict-card">
-              <strong>✓</strong> identical to drizzle-orm
-            </p>
+            <span class="flow__arrow" aria-hidden="true" />
+            <div class="flow__node">
+              <span>02</span>
+              <strong>schema.json</strong>
+              <em>one IR</em>
+            </div>
+            <span class="flow__arrow" aria-hidden="true" />
+            <div class="flow__node">
+              <span>03</span>
+              <strong>.lt source</strong>
+              <em>one builder</em>
+            </div>
+            <span class="flow__arrow" aria-hidden="true" />
+            <div class="flow__node flow__node--out">
+              <span>04</span>
+              <strong>TS · Py · Go</strong>
+              <em>same SQL</em>
+            </div>
           </div>
         </div>
       </section>
 
-      <section class="section section--screen" id="claim">
+      <section class="section section--screen" id="how">
         <div class="wrap">
           <div class="section__head">
-            <h2>The claim is the product</h2>
+            <h2>How it works</h2>
             <p>
-              A port that cannot be compared is not a port. Every case runs on three targets and
-              three dialects, and a single byte of drift fails the build.
+              Four steps, no wrapper around another ORM. The builder is ported, so each language
+              speaks its own conventions and returns the same bytes.
             </p>
           </div>
-          <div class="claim__grid">
-            <dl class="stats">
-              <For each={FACTS}>
-                {(fact) => (
-                  <div>
-                    <dt>{fact.label}</dt>
-                    <dd>{fact.value}</dd>
-                  </div>
-                )}
-              </For>
-            </dl>
-            <div class="runlist" data-visual="parity-run">
-              <p class="runlist__head">
-                <span>parity run</span>
-                <span>41 cases</span>
+          <ol class="steps">
+            <li>
+              <span class="steps__n">1</span>
+              <h3>Point it at your schema</h3>
+              <p>Prisma introspection produces a versioned schema.json: columns, defaults, indexes, enums, foreign keys.</p>
+            </li>
+            <li>
+              <span class="steps__n">2</span>
+              <h3>Generate typed tables</h3>
+              <p>Each table becomes a module with typed columns, so editors and agents see every field.</p>
+            </li>
+            <li>
+              <span class="steps__n">3</span>
+              <h3>Query in your language</h3>
+              <p>One builder, emitted for TypeScript, Python, and Go — camelCase, snake_case, PascalCase.</p>
+            </li>
+            <li>
+              <span class="steps__n">4</span>
+              <h3>Get SQL and params</h3>
+              <p>Values stay bound, identifiers follow the dialect, and the result is checked against the reference output.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section section--screen" id="use">
+        <div class="wrap">
+          <div class="use">
+            <div class="use__text">
+              <p class="eyebrow">Use it from your agent</p>
+              <h2>Paste one prompt</h2>
+              <p>
+                The site ships its own instructions: <code>llms.txt</code>, markdown twins, and a
+                verified reference. Your agent reads them, installs the package, and keeps the SQL
+                stable.
               </p>
-              <For each={RUNS}>
-                {(run) => (
-                  <p class="runlist__row">
-                    <span>{run.name}</span>
-                    <span data-state={run.state}>pass</span>
-                  </p>
-                )}
-              </For>
-              <p class="runlist__foot">0 failures · typescript, python, go</p>
+              <CopyPrompt label="Copy the prompt" />
             </div>
+            <pre class="prompt"><code>{PROMPT}</code></pre>
           </div>
-          <Marquee />
         </div>
       </section>
 
       <section class="section section--demo" id="demo">
         <div class="wrap">
           <div class="section__head">
-            <h2>Run both builders</h2>
+            <h2>See it run</h2>
             <p>
-              Change the query. The left pane is this repository's TypeScript port, the right pane
-              is drizzle-orm 0.44.4. They should not differ by a character.
+              Build a query here. The left pane is this repository's builder, the right pane is the
+              reference implementation it is checked against.
             </p>
           </div>
           <Demo />
         </div>
       </section>
 
-      <section class="section section--screen" id="pipeline">
-        <div class="wrap">
-          <div class="section__head">
-            <h2>From schema to SQL, once</h2>
-            <p>
-              Prisma DMMF becomes a versioned schema IR, the builder is written once in Lingua
-              Tungga, and each target language is emitted from it.
-            </p>
-          </div>
-          <div class="pipeline">
-            <article class="lane">
-              <p class="lane__index">01 / schema</p>
-              <h3>Prisma DMMF in</h3>
-              <p>Tables, columns, defaults, indexes, enums, and foreign keys become schema.json.</p>
-              <pre>
-                <code>{`{
-  "model": "users",
-  "columns": [
-    { "name": "id", "type": "Int" },
-    { "name": "name", "type": "Str" }
-  ]
-}`}</code>
-              </pre>
-            </article>
-            <article class="lane">
-              <p class="lane__index">02 / source</p>
-              <h3>One builder</h3>
-              <p>The query builder is written once, then rendered with each language's conventions.</p>
-              <pre>
-                <code>{`db.select()
-  .from(users)
-  .where(users.id.eq(1));`}</code>
-              </pre>
-            </article>
-            <article class="lane">
-              <p class="lane__index">03 / output</p>
-              <h3>Same SQL, three dialects</h3>
-              <p>Identifiers, placeholders, and parameters follow Drizzle exactly.</p>
-              <pre>
-                <code>{`select "id", "name"
-from "users"
-where "users"."id" = $1
--- params: [1]`}</code>
-              </pre>
-            </article>
-          </div>
-        </div>
-      </section>
-
       <section class="close" id="start">
         <div class="wrap">
-          <h2>Read the docs, then check the cases</h2>
+          <h2>Start with the prompt, keep the docs for your agent</h2>
           <p>
-            The introduction explains the pipeline and what compatibility means here. The
-            playground shows all 41 cases next to their recorded Drizzle output.
+            Humans can stop here. The rest of the site is written to be read by an agent: one
+            markdown source, one page per concept, no hand-waving.
           </p>
           <div class="actions">
-            <a class="btn" href="/docs/what-is-sql-builder/">
-              Read the docs
+            <CopyPrompt />
+            <a class="btn btn--ghost" href="/docs/what-is-sql-builder/">
+              Open the docs
             </a>
-            <a class="btn btn--ghost" href="/playground/">
-              Open the playground
-            </a>
-          </div>
-          <div class="close__grid">
-            <p class="close__cmd"><span>install</span><code>bun add @gntrees/sql-builder</code></p>
-            <ul class="close__links">
-              <li>
-                <a href="/docs/what-is-sql-builder/">Introduction</a>
-                <span>the pipeline and what parity means</span>
-              </li>
-              <li>
-                <a href="/playground/">Parity gallery</a>
-                <span>41 cases against recorded Drizzle output</span>
-              </li>
-              <li>
-                <a href="https://github.com/gntrees/sql-builder">Source</a>
-                <span>MIT licensed, gates included</span>
-              </li>
-            </ul>
           </div>
         </div>
       </section>
