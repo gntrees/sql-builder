@@ -1990,3 +1990,167 @@ button {
     font-size: 1.85rem;
   }
 }
+
+/* Branching graph */
+
+.graph {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 2rem 1.75rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.graph__stage {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+}
+
+.graph__node {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  font-family: var(--font-mono);
+}
+
+.graph__node span {
+  color: var(--faint);
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.graph__node strong {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.graph__node em {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-style: normal;
+}
+
+.graph__node--accent {
+  border-color: var(--accent);
+}
+
+.graph__edge {
+  width: 2rem;
+  height: 1px;
+  flex: none;
+  background: var(--line-strong);
+}
+
+.graph__fan {
+  display: flex;
+  justify-content: space-around;
+  width: 100%;
+  height: 1.75rem;
+}
+
+.graph__fan span {
+  position: relative;
+  width: 1px;
+  background: var(--line-strong);
+}
+
+.graph__fan span::after {
+  content: "";
+  position: absolute;
+  left: -2px;
+  width: 5px;
+  height: 5px;
+  background: var(--accent);
+  animation: flow 2.6s linear infinite;
+}
+
+.graph__lanes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  width: 100%;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.graph__lane {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  background: var(--raised);
+}
+
+.graph__lane strong {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.graph__lane code {
+  color: var(--muted);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.graph__out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 1rem;
+  width: 100%;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--accent);
+  background: var(--raised);
+  font-family: var(--font-mono);
+}
+
+.graph__node-label {
+  color: var(--accent);
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.graph__out code {
+  font-size: 0.8125rem;
+}
+
+.graph__params {
+  color: var(--faint);
+  font-size: 0.6875rem;
+}
+
+@media (max-width: 64rem) {
+  .graph__stage {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .graph__edge {
+    width: 1px;
+    height: 1.25rem;
+  }
+
+  .graph__node {
+    width: 100%;
+  }
+
+  .graph__fan {
+    display: none;
+  }
+
+  .graph__lanes {
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 0.75rem;
+  }
+}

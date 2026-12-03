@@ -45,7 +45,7 @@ function ThemeToggle() {
         setTheme(next);
         applyTheme(next);
       }}
-      aria-label="Dark theme"
+      aria-label={theme() === "dark" ? "Switch to light theme" : "Switch to dark theme"}
     >
       <span aria-hidden="true">{theme() === "dark" ? "☾" : "☀"}</span>
     </Toggle>

@@ -46,9 +46,9 @@ export default function Home() {
             <p class="kicker">Agent-first · drizzle-like</p>
             <h1>Write the schema and the query once</h1>
             <p class="lead">
-              sql-builder reads your Prisma schema, generates typed tables, and emits the same
-              query builder for TypeScript, Python, and Go. Every target renders identical SQL and
-              parameters.
+              It reads your Prisma schema, generates typed tables, and emits one query builder for
+              TypeScript, Python, and Go. It renders SQL and bound parameters; your driver runs
+              them.
             </p>
             <div class="actions">
               <CopyPrompt />
@@ -56,7 +56,7 @@ export default function Home() {
                 Read the docs
               </a>
             </div>
-            <p class="proof-line">docs written for agents · markdown twins · llms.txt</p>
+            <p class="proof-line">bun add @gntrees/sql-builder · docs in llms.txt · MIT</p>
           </div>
 
           <div class="hero__art flow" data-visual="pipeline">
@@ -92,32 +92,64 @@ export default function Home() {
           <div class="section__head">
             <h2>How it works</h2>
             <p>
-              Four steps, no wrapper around another ORM. The builder is ported, so each language
-              speaks its own conventions and returns the same bytes.
+              The builder is ported, not wrapped. Each language keeps its own conventions, and all
+              three return the same bytes for the same query.
             </p>
           </div>
-          <ol class="steps">
-            <li>
-              <span class="steps__n">1</span>
-              <h3>Point it at your schema</h3>
-              <p>Prisma introspection produces a versioned schema.json: columns, defaults, indexes, enums, foreign keys.</p>
-            </li>
-            <li>
-              <span class="steps__n">2</span>
-              <h3>Generate typed tables</h3>
-              <p>Each table becomes a module with typed columns, so editors and agents see every field.</p>
-            </li>
-            <li>
-              <span class="steps__n">3</span>
-              <h3>Query in your language</h3>
-              <p>One builder, emitted for TypeScript, Python, and Go — camelCase, snake_case, PascalCase.</p>
-            </li>
-            <li>
-              <span class="steps__n">4</span>
-              <h3>Get SQL and params</h3>
-              <p>Values stay bound, identifiers follow the dialect, and the result is checked against the reference output.</p>
-            </li>
-          </ol>
+          <div class="graph" data-visual="pipeline">
+            <div class="graph__stage">
+              <div class="graph__node">
+                <span>input</span>
+                <strong>schema.prisma</strong>
+                <em>tables you already have</em>
+              </div>
+              <span class="graph__edge" aria-hidden="true" />
+              <div class="graph__node">
+                <span>step 1</span>
+                <strong>schema.json</strong>
+                <em>versioned IR, v3</em>
+              </div>
+              <span class="graph__edge" aria-hidden="true" />
+              <div class="graph__node graph__node--accent">
+                <span>step 2</span>
+                <strong>builder.lt</strong>
+                <em>written once, in Lingua Tungga</em>
+              </div>
+            </div>
+
+            <div class="graph__fan" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+
+            <div class="graph__lanes">
+              <div class="graph__lane">
+                <strong>TypeScript</strong>
+                <code>db.select().from(users).where(users.id.eq(1))</code>
+              </div>
+              <div class="graph__lane">
+                <strong>Python</strong>
+                <code>db.select().from_(users).where(users.id.eq(1))</code>
+              </div>
+              <div class="graph__lane">
+                <strong>Go</strong>
+                <code>db.Select().From(users).Where(users.Id.Eq(1))</code>
+              </div>
+            </div>
+
+            <div class="graph__fan graph__fan--merge" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+
+            <div class="graph__out">
+              <span class="graph__node-label">same bytes out</span>
+              <code>select "id" from "users" where "users"."id" = $1</code>
+              <span class="graph__params">params [1] · postgres, mysql, sqlite</span>
+            </div>
+          </div>
         </div>
       </section>
 

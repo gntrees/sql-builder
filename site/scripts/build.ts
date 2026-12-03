@@ -79,7 +79,7 @@ async function main(): Promise<void> {
 
   console.log("build: prerender pages");
   const routes = [
-    { url: "/", title: "sql-builder — SQL builder with byte-for-byte Drizzle parity" },
+    { url: "/", title: "sql-builder — typed tables and one query builder for TS, Python, Go" },
     { url: "/playground", title: "Playground — sql-builder" },
     ...pages.map((page) => ({ url: page.url, title: `${page.title} — sql-builder` })),
   ];
