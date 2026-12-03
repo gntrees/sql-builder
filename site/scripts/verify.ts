@@ -49,7 +49,7 @@ for (const required of ["# sql-builder", "Base URL: https://sql-builder.gntrees.
 if (existsSync(join(clientDir, "index.html"))) {
   const home = read("index.html");
   check(!home.includes('<div id="app"></div>'), "index.html: home page was not prerendered");
-  check(home.includes("byte-for-byte parity"), "index.html: home headline is missing");
+  check(home.includes("Write the schema and the query once"), "index.html: home headline is missing");
   check(home.includes("drizzle-orm@0.44.4"), "index.html: demo comparison is missing");
   check(home.includes('data-demo-ready="true"'), "index.html: demo is missing from the prerendered page");
 }
