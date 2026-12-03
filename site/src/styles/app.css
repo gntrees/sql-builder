@@ -2309,3 +2309,25 @@ button {
     padding: 3.25rem 0;
   }
 }
+
+@media (max-width: 48rem) {
+  .hero {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible;
+    padding-bottom: 1.5rem !important;
+  }
+
+  .hero__art {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 1.25rem 0 0;
+    padding: 0 !important;
+    background: var(--surface);
+  }
+
+  .hero__art .flow {
+    padding: 0.75rem;
+  }
+}
