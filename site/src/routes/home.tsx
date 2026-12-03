@@ -184,6 +184,34 @@ export default function Home() {
         </div>
       </section>
 
+      <section class="section section--screen" id="verified">
+        <div class="wrap">
+          <div class="section__head">
+            <h2>What gets checked</h2>
+            <p>
+              41 cases, each rendered for three targets and three dialects, then compared with the
+              reference output: 369 comparisons. A single byte of drift fails the build.
+            </p>
+          </div>
+          <div class="matrix">
+            <div class="matrix__cell"><span>schema</span><strong>8</strong><i style="--w:100%" /></div>
+            <div class="matrix__cell"><span>dml</span><strong>6</strong><i style="--w:75%" /></div>
+            <div class="matrix__cell"><span>operators</span><strong>6</strong><i style="--w:75%" /></div>
+            <div class="matrix__cell"><span>select</span><strong>6</strong><i style="--w:75%" /></div>
+            <div class="matrix__cell"><span>joins</span><strong>5</strong><i style="--w:62%" /></div>
+            <div class="matrix__cell"><span>set ops</span><strong>3</strong><i style="--w:38%" /></div>
+            <div class="matrix__cell"><span>sql</span><strong>3</strong><i style="--w:38%" /></div>
+            <div class="matrix__cell"><span>subquery</span><strong>3</strong><i style="--w:38%" /></div>
+            <div class="matrix__cell"><span>cte</span><strong>1</strong><i style="--w:13%" /></div>
+          </div>
+          <p class="limits">
+            It renders SQL and parameters, not rows: bring your own driver. No migrations. Pre-1.0.
+            Prisma features the IR cannot represent are recorded in <code>unsupported.json</code>,
+            never dropped silently.
+          </p>
+        </div>
+      </section>
+
       <section class="close" id="start">
         <div class="wrap">
           <h2>Start with the prompt, keep the docs for your agent</h2>

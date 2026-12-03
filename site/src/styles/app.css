@@ -2154,3 +2154,51 @@ button {
     margin-bottom: 0.75rem;
   }
 }
+
+.matrix {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+
+.matrix__cell {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+  padding: 1.1rem 1.25rem;
+  background: var(--bg);
+  font-family: var(--font-mono);
+}
+
+.matrix__cell span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.matrix__cell strong {
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+
+.matrix__cell i {
+  grid-column: 1 / -1;
+  height: 3px;
+  background: var(--accent);
+  width: var(--w);
+}
+
+.limits {
+  max-width: 44rem;
+  margin: 1.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+@media (max-width: 40rem) {
+  .matrix {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
