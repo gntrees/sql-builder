@@ -11,7 +11,8 @@
   "scripts": {
     "dev": "vite",
     "build": "bun run scripts/build.ts",
-    "verify": "tsc --noEmit && bun run scripts/demo-check.ts && bun run build && bun run scripts/verify.ts"
+    "verify": "tsc --noEmit && bun run scripts/demo-check.ts && bun run build && bun run scripts/verify.ts",
+    "deploy": "bun run scripts/deploy.ts"
   },
   "dependencies": {
     "@solidjs/router": "2.0.1",

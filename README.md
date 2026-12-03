@@ -58,6 +58,23 @@ The `/playground` page embeds the two static galleries. Locally they are
 optional (`bun run playground`, `bun run schema:playground`); CI sets
 `SITE_REQUIRE_PLAYGROUND=1` so a deploy without them fails.
 
+## Publishing
+
+GitHub Pages serves the `gh-pages` branch, which is not compiled by GitHub.
+Publish from a machine with the full toolchain:
+
+```bash
+bun run site:release
+```
+
+That emits the TypeScript port, rebuilds both galleries, runs `site:verify`,
+then force-pushes `site/dist/client` to `gh-pages`. To publish an already-built
+`site/dist/client`, run `bun run site:deploy`. The branch is standalone: its
+history records deployments, and `main` stays free of build output.
+
+In the repository settings, Pages must point at the `gh-pages` branch (root),
+and the custom domain `sql-builder.gntrees.com` must be set there.
+
 Internal planning and audit notes live under `docs/` and are not published.
 
 ## Status
