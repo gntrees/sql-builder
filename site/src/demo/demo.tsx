@@ -78,7 +78,7 @@ function Panel(props: { title: string; note: string; outcome: Outcome; tone: "ou
   return (
     <section class="query" data-panel={props.tone}>
       <header class="query__head">
-        <h4>{props.title}</h4>
+        <p class="query__title">{props.title}</p>
         <span>{props.note}</span>
       </header>
       <Show

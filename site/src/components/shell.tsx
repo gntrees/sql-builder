@@ -91,6 +91,8 @@ function Sidebar() {
 export function Shell(props: { children: JSX.Element }) {
   const location = useLocation();
   const page = () => pageByUrl(normalizeUrl(location.pathname));
+  const isDocs = () => normalizeUrl(location.pathname).startsWith("/docs/");
+  const [menuOpen, setMenuOpen] = createSignal(false);
 
   useHead(() => {
     const current = page();
@@ -112,7 +114,7 @@ export function Shell(props: { children: JSX.Element }) {
         Skip to content
       </a>
 
-      <header class="masthead">
+      <header class="masthead nav">
         <a class="wordmark" href="/">
           <span class="wordmark__mark" aria-hidden="true">
             ▚
@@ -120,7 +122,18 @@ export function Shell(props: { children: JSX.Element }) {
           sql-builder
         </a>
         <p class="masthead__note">Lingua Tungga → TypeScript, Python, Go</p>
-        <div class="masthead__actions">
+        <button
+          class="nav__toggle menu-toggle"
+          type="button"
+          aria-expanded={menuOpen() ? "true" : "false"}
+          aria-controls="site-menu"
+          onClick={() => setMenuOpen((value) => !value)}
+        >
+          <span aria-hidden="true">{menuOpen() ? "✕" : "☰"}</span>
+          <span class="visually-hidden">Menu</span>
+        </button>
+
+        <div class="masthead__actions" id="site-menu" data-open={menuOpen() ? "true" : "false"}>
           <a class="masthead__link" href="/docs/what-is-sql-builder/">
             Docs
           </a>
@@ -134,8 +147,10 @@ export function Shell(props: { children: JSX.Element }) {
         </div>
       </header>
 
-      <div class="page__body">
-        <Sidebar />
+      <div class="page__body" data-docs={isDocs() ? "true" : "false"}>
+        <Show when={isDocs()}>
+          <Sidebar />
+        </Show>
         <main class="content" id="main">
           {props.children}
         </main>
