@@ -1482,10 +1482,6 @@ button {
     font-size: 0.8125rem;
   }
 
-  .masthead__link[href="/playground/"] {
-    display: none;
-  }
-
   .hero {
     padding: calc(var(--nav-h) + 0.75rem) 0 1rem;
   }
@@ -1905,5 +1901,92 @@ button {
 
   .flow {
     padding: 1.5rem 1rem;
+  }
+}
+
+/* Mobile pass */
+
+@media (max-width: 40rem) {
+  .masthead {
+    gap: 0.75rem;
+  }
+
+  .masthead__actions {
+    left: var(--gut);
+    right: var(--gut);
+    align-items: stretch;
+    gap: 0;
+    padding: 0.5rem;
+  }
+
+  .masthead__link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.9375rem;
+  }
+
+  .masthead__link:last-of-type {
+    border-bottom: 0;
+  }
+
+  .masthead__actions .theme-toggle {
+    margin: 0.5rem 0.75rem;
+  }
+
+  .hero {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+    padding-bottom: 2rem;
+  }
+
+  .hero__art {
+    max-height: none;
+  }
+
+  .flow {
+    padding: 1.25rem;
+  }
+
+  .flow__node {
+    padding: 0.8rem 0.9rem;
+  }
+
+  .btn {
+    width: 100%;
+    justify-content: center;
+    min-height: 46px;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .prompt {
+    font-size: 0.75rem;
+    padding: 1rem;
+  }
+
+  .demo__bar,
+  .demo__controls {
+    padding: 0;
+  }
+
+  .control {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .query {
+    padding: 1rem;
+  }
+
+  .close h2,
+  .section__head h2,
+  .use__text h2 {
+    font-size: 1.85rem;
   }
 }
