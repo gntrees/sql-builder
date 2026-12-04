@@ -67,3 +67,7 @@ schema/playground/out/
 .lt/schema-playground/
 .mypy_cache/
 /package-lock.json
+
+# taste skill artefacts
+site/shots
+site/.taste-skill

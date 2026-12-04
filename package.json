@@ -8,7 +8,7 @@
     "db:up": "docker compose -f docker-compose.test.yml up -d --wait postgres mysql",
     "db:down": "docker compose -f docker-compose.test.yml down -v",
     "db:migrate": "docker compose -f docker-compose.test.yml run --rm migrate-postgres && docker compose -f docker-compose.test.yml run --rm migrate-mysql",
-    "db:reset": "docker compose -f docker-compose.test.yml down -v && bun run db:up && bun run db:migrate",
+    "db:reset": "docker compose -f docker-compose.test.yml down -v && npm run db:up && npm run db:migrate",
     "drizzle:build": "cargo run --quiet --bin sql-builder -- build",
     "drizzle:verify": "bash drizzle/verify.sh",
     "drizzle:db": "bash drizzle/verify-db.sh",
@@ -23,8 +23,13 @@
     "schema:introspect": "prisma db pull --force && prisma generate",
     "verify:local": "bash drizzle/verify.sh && bash drizzle/verify-db.sh && bash drizzle/playground.sh",
     "schema:playground": "cargo run --quiet --bin sql-builder -- playground schema --check",
+    "site:dev": "npm --prefix site run dev",
+    "site:build": "npm --prefix site run build",
+    "site:verify": "npm --prefix site run verify",
     "oracle:differential": "bash tools/oracle/record-differential.sh",
-    "oracle:db": "bash tools/oracle/record-db.sh"
+    "oracle:db": "bash tools/oracle/record-db.sh",
+    "site:deploy": "npm --prefix site run deploy",
+    "site:release": "npm run drizzle:build && npm run playground && npm run schema:playground && npm run site:verify && npm run site:deploy"
   },
   "devDependencies": {
     "@prisma/generator-helper": "7.10.1",

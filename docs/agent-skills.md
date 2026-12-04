@@ -16,8 +16,9 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
   request, including docs-only changes, so neither check can stay "Expected".
 - Manual/advisory: `database (postgres + mysql)`, `playground`, and the
   `rust` workspace check (`fmt`/`clippy`/`test`) are advisory.
-- The gates never run Bun. Bun/TypeScript survive only at the oracle boundary
-  (`tools/oracle/**`) and Prisma (`prisma.config.ts`, `schema/prisma-generator.mjs`).
+- The gates never run Bun outside the public site (`site/`), the oracle boundary
+  (`tools/oracle/**`), and Prisma (`prisma.config.ts`,
+  `schema/prisma-generator.mjs`).
 
 ## Gates
 
@@ -28,6 +29,7 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 | Database roundtrip | `bun run drizzle:db` (needs Docker) |
 | Playground / evidence | `bun run playground`, `bun run schema:playground` |
 | Rust workspace (`crates/**`) | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
+| Public site (`site/**`) | `npm run site:verify` (Node.js 22.12+) |
 | Frozen oracle refresh | `bun run oracle:differential`, `bun run oracle:db` (Bun, oracle boundary only) |
 | Before a release | `bun run verify:local` |
 

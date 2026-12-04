@@ -1,0 +1,18 @@
+/* Geist and Geist Mono, SIL Open Font License 1.1.
+   Files live in site/public/fonts; see OFL.txt there. */
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/geist-var.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url("/fonts/geist-mono-var.woff2") format("woff2");
+}

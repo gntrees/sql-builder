@@ -13,12 +13,13 @@ retired.
 | `drizzle/playground/**` | `bun run playground` (butuh Docker + Postgres/MySQL) |
 | `schema/playground/**` | `bun run schema:playground` |
 | `crates/**`, `Cargo.toml` | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
+| `site/**` | `npm run site:verify` (butuh `generated/drizzle/typescript`; jalankan `npm run drizzle:build` dulu) |
 | Shell script | `bash -n <script>` |
 
 `bun run drizzle:db` menjalankan roundtrip database dan membutuhkan Docker.
 
-Gate tidak menjalankan Bun. Bun/TypeScript hanya ada di boundary oracle
-(`tools/oracle/**`) dan Prisma; re-record dengan `bun run oracle:differential`
+Gate tidak menjalankan Bun, kecuali boundary oracle
+(`tools/oracle/**`) serta Prisma. Re-record dengan `bun run oracle:differential`
 atau `bun run oracle:db`.
 
 ## Umum
