@@ -2,7 +2,8 @@ name: drizzle
 
 # The active drizzle port and its harness. Push builds stay path-filtered;
 # pull requests always run so the required `parity` check cannot stay
-# "Expected" on a docs-only change.
+# "Expected" on a docs-only change. A docs-only PR still reports `parity`, but
+# the change detector skips the heavy steps.
 on:
   push:
     branches: [main]
@@ -27,34 +28,69 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: detect relevant changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -uo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Fail open: if the base commit cannot be fetched, run the gate rather
+          # than skip it.
+          if ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --quiet "$BASE_SHA" HEAD -- \
+            drizzle crates Cargo.toml Cargo.lock rust-toolchain.toml \
+            schema prisma prisma.config.ts db/migrations tools/oracle \
+            package.json pnpm-lock.yaml pnpm-workspace.yaml \
+            .github/workflows/drizzle.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: pnpm/action-setup@v4
+        if: steps.changes.outputs.relevant == 'true'
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.relevant == 'true'
         with:
           node-version: "22.12"
           cache: pnpm
       - uses: actions/setup-go@v5
+        if: steps.changes.outputs.relevant == 'true'
         with:
           go-version: stable
       # The compiler is pinned to v0.6.0 (embed-field widening).
       - uses: actions/checkout@v4
+        if: steps.changes.outputs.relevant == 'true'
         with:
           repository: gntrees/lingua-tungga
           ref: 13fe9e6c15eb29517ca78c033db307d52bba0998
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.changes.outputs.relevant == 'true'
         with:
           toolchain: "1.96.0"
       - uses: Swatinem/rust-cache@v2
+        if: steps.changes.outputs.relevant == 'true'
         with:
           workspaces: ".lt-src -> target"
       - name: build lt
+        if: steps.changes.outputs.relevant == 'true'
         run: set -o pipefail; cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt 2>&1 | tee build.log
-      - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
+      - if: steps.changes.outputs.relevant == 'true'
+        run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
       # The root project only, so the site workspace is not installed for a
       # gate that never reads it.
       - name: install v2 toolchain
+        if: steps.changes.outputs.relevant == 'true'
         run: pnpm install --frozen-lockfile --filter .
       - name: parity gate
+        if: steps.changes.outputs.relevant == 'true'
         run: set -o pipefail; bash drizzle/verify.sh 2>&1 | tee verify.log
       - name: annotate failure
         if: failure()

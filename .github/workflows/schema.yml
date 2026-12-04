@@ -18,6 +18,8 @@ on:
       - "pnpm-workspace.yaml"
       - ".github/workflows/schema.yml"
   # No path filter: `schema` is a required check, so every PR must run it.
+  # A docs-only PR still reports `schema`, but the change detector skips the
+  # heavy steps.
   pull_request:
   workflow_dispatch:
 
@@ -30,38 +32,73 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: detect relevant changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -uo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Fail open: if the base commit cannot be fetched, run the gate rather
+          # than skip it.
+          if ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --quiet "$BASE_SHA" HEAD -- \
+            schema crates Cargo.toml Cargo.lock rust-toolchain.toml \
+            prisma prisma.config.ts db/migrations drizzle/src \
+            package.json pnpm-lock.yaml pnpm-workspace.yaml \
+            .github/workflows/schema.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: pnpm/action-setup@v4
+        if: steps.changes.outputs.relevant == 'true'
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.relevant == 'true'
         with:
           node-version: "22.12"
           cache: pnpm
       - uses: actions/checkout@v4
+        if: steps.changes.outputs.relevant == 'true'
         with:
           repository: gntrees/lingua-tungga
           ref: 13fe9e6c15eb29517ca78c033db307d52bba0998
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.changes.outputs.relevant == 'true'
         with:
           toolchain: "1.96.0"
       - uses: Swatinem/rust-cache@v2
+        if: steps.changes.outputs.relevant == 'true'
         with:
           workspaces: ".lt-src -> target"
       - name: build lt
+        if: steps.changes.outputs.relevant == 'true'
         run: set -o pipefail; cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt 2>&1 | tee build.log
-      - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
+      - if: steps.changes.outputs.relevant == 'true'
+        run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
 
       # The root project only: Prisma and its generator helper are root
       # devDependencies, so no isolated install is needed.
       - name: install schema toolchain
+        if: steps.changes.outputs.relevant == 'true'
         run: pnpm install --frozen-lockfile --filter .
 
       - name: start application database
+        if: steps.changes.outputs.relevant == 'true'
         run: |
           set -o pipefail
           docker compose -f docker-compose.test.yml up -d --wait postgres 2>&1 | tee db-up.log
           docker compose -f docker-compose.test.yml run --rm migrate-postgres 2>&1 | tee db-migrate.log
 
       - name: introspect and generate IR
+        if: steps.changes.outputs.relevant == 'true'
         env:
           DATABASE_URL: postgres://gntrees:gntrees@localhost:5433/gntrees_test
         run: |
@@ -70,9 +107,11 @@ jobs:
           ./node_modules/.bin/prisma generate 2>&1 | tee generate.log
 
       - name: generate LT
+        if: steps.changes.outputs.relevant == 'true'
         run: set -o pipefail; pnpm run schema:generate:allow 2>&1 | tee codegen.log
 
       - name: codegen unit tests and LT checks
+        if: steps.changes.outputs.relevant == 'true'
         run: set -o pipefail; cargo test -p sql-builder-schema 2>&1 | tee schema-test.log
 
       # The codegen output is canonical. Formatting it would make the gate
@@ -80,6 +119,7 @@ jobs:
       # local builds disagree about line breaking. `schema:generate` must
       # therefore reproduce the committed files byte-for-byte.
       - name: generated code is current
+        if: steps.changes.outputs.relevant == 'true'
         run: |
           set -o pipefail
           pnpm run schema:check:allow
@@ -88,7 +128,7 @@ jobs:
       # Native TS/Py/Go gates and DB roundtrips are intentionally local.
       # They are heavy and already covered by `pnpm run drizzle:verify`,
       # `pnpm run drizzle:db`, and `pnpm run playground`.
-      - if: always()
+      - if: always() && steps.changes.outputs.relevant == 'true'
         run: docker compose -f docker-compose.test.yml down -v
 
       - name: annotate failure
