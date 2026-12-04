@@ -29,8 +29,15 @@ try {
 let generatorHandler;
 
 try {
-    ({ generatorHandler } = await import("@prisma/generator-helper"));
+    const helper = await import("@prisma/generator-helper");
+    // The package is CommonJS: Node exposes it under `default`, while Bun also
+    // promoted the named export.
+    generatorHandler = helper.generatorHandler ?? helper.default?.generatorHandler;
 } catch {
+    generatorHandler = undefined;
+}
+
+if (typeof generatorHandler !== "function") {
     process.stderr.write(
         "prisma-lt: @prisma/generator-helper is not installed. " +
             "Install prisma@7.10.x and @prisma/generator-helper@7.10.x.\n",
