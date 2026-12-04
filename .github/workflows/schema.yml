@@ -14,7 +14,8 @@ on:
       - "db/migrations/**"
       - "drizzle/src/**"
       - "package.json"
-      - "bun.lock"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - ".github/workflows/schema.yml"
   # No path filter: `schema` is a required check, so every PR must run it.
   pull_request:
@@ -29,10 +30,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "22.12"
+          cache: pnpm
       - uses: actions/checkout@v4
         with:
           repository: gntrees/lingua-tungga
@@ -48,17 +50,10 @@ jobs:
         run: set -o pipefail; cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt 2>&1 | tee build.log
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
 
-      # Keep the CI install small: the schema job only needs Prisma and
-      # TypeScript, installed in an isolated directory.
+      # The root project only: Prisma and its generator helper are root
+      # devDependencies, so no isolated install is needed.
       - name: install schema toolchain
-        run: |
-          set -o pipefail
-          rm -rf .schema-deps node_modules
-          mkdir -p .schema-deps
-          printf '{"name":"schema-toolchain","private":true}\n' > .schema-deps/package.json
-          ( cd .schema-deps && bun add prisma@7.10.1 @prisma/generator-helper@7.10.1 2>&1 | tee ../install.log )
-          mv .schema-deps/node_modules ./node_modules
-          rm -rf .schema-deps
+        run: pnpm install --frozen-lockfile --filter .
 
       - name: start application database
         run: |
@@ -75,7 +70,7 @@ jobs:
           ./node_modules/.bin/prisma generate 2>&1 | tee generate.log
 
       - name: generate LT
-        run: set -o pipefail; bun run schema:generate:allow 2>&1 | tee codegen.log
+        run: set -o pipefail; pnpm run schema:generate:allow 2>&1 | tee codegen.log
 
       - name: codegen unit tests and LT checks
         run: set -o pipefail; cargo test -p sql-builder-schema 2>&1 | tee schema-test.log
@@ -87,12 +82,12 @@ jobs:
       - name: generated code is current
         run: |
           set -o pipefail
-          bun run schema:check:allow
+          pnpm run schema:check:allow
           git diff --exit-code -- prisma/schema.prisma schema/schema.json schema/unsupported.json drizzle/src/generated
 
       # Native TS/Py/Go gates and DB roundtrips are intentionally local.
-      # They are heavy and already covered by `bun run drizzle:verify`,
-      # `bun run drizzle:db`, and `bun run playground`.
+      # They are heavy and already covered by `pnpm run drizzle:verify`,
+      # `pnpm run drizzle:db`, and `pnpm run playground`.
       - if: always()
         run: docker compose -f docker-compose.test.yml down -v
 

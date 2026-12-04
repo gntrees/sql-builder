@@ -4,7 +4,7 @@ on:
   # The playground gate runs three language targets plus real databases. Go is
   # required (no skipped target), but the database roundtrip still keeps it out
   # of the push gates; run it manually (`workflow_dispatch`) or locally with
-  # `bun run playground`. Pages deploys belong to `site.yml` only.
+  # `pnpm run playground`. Pages deploys belong to `site.yml` only.
   workflow_dispatch:
 
 permissions:
@@ -19,10 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "22.12"
+          cache: pnpm
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -45,16 +46,8 @@ jobs:
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
       - run: python3 -m venv .lt/venv
       - run: .lt/venv/bin/pip -q install mypy pytest
-      # Keep the CI install small: the playground only needs drizzle-orm and
-      # TypeScript.
+      # The root project only; the playground never reads the site workspace.
       - name: install playground toolchain
-        run: |
-          set -o pipefail
-          rm -rf .playground-deps node_modules
-          mkdir -p .playground-deps
-          printf '{"name":"playground-toolchain","private":true}\n' > .playground-deps/package.json
-          ( cd .playground-deps && bun add drizzle-orm@0.44.4 typescript@5 2>&1 | tee ../install.log )
-          mv .playground-deps/node_modules ./node_modules
-          rm -rf .playground-deps
+        run: pnpm install --frozen-lockfile --filter .
       - name: playground gate
         run: bash drizzle/playground.sh
