@@ -14,8 +14,11 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
   `docs:`, `ci:`, `chore:`.
 - Required checks: `schema` and `parity`. Both workflows run on every pull
   request, including docs-only changes, so neither check can stay "Expected".
+  They detect touched paths inside the job and skip their heavy steps when
+  nothing relevant changed, so a docs-only PR stays green in seconds.
 - Manual/advisory: `database (postgres + mysql)`, `playground`, and the
-  `rust` workspace check (`fmt`/`clippy`/`test`) are advisory.
+  `rust` workspace check (`fmt`/`clippy`/`test`). `site` and `rust` are
+  path-filtered on pull requests.
 - The gates never run npm, yarn, or Bun. The oracle boundary
   (`tools/oracle/**`) and Prisma (`prisma.config.ts`,
   `schema/prisma-generator.mjs`) run on Node.
@@ -31,7 +34,11 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 | Rust workspace (`crates/**`) | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
 | Public site (`site/**`) | `pnpm run site:verify` (Node.js 22.12+) |
 | Frozen oracle refresh | `pnpm run oracle:differential`, `pnpm run oracle:db` (Node + tsx, oracle boundary only) |
-| Before a release | `pnpm run verify:local` |
+| Before a release | `pnpm run verify:all` |
+| Before a push | `pnpm run gates:fast` (or `pnpm run hooks:install`) |
+
+`pnpm run lt:pin` builds the compiler pin into `.lt/bin/lt`; run it once per
+checkout (or after the pin changes). `verify:all` expects Docker and Go.
 
 The LT compiler is pinned to v0.6.0 (`13fe9e6`). The Rust CLI resolves
 `LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a sibling

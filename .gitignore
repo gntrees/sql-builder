@@ -54,6 +54,7 @@ __pycache__/
 .lt/playground/
 .lt/venv/
 .lt/bin/
+.lt/lt-src/
 
 # emitted test packages
 .lt/test-out/
