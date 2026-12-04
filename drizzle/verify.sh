@@ -41,8 +41,11 @@ lt_bin="${LT_BIN:-}"
 if [ -z "$lt_bin" ]; then
   lt_bin="$(command -v lt || true)"
 fi
+if [ -z "$lt_bin" ] && [ -x .lt/bin/lt ]; then
+  lt_bin="$root/.lt/bin/lt"
+fi
 if [ -z "$lt_bin" ]; then
-  echo "lt not found: put it on PATH or set LT_BIN" >&2
+  echo "lt not found: run 'pnpm run lt:pin', or put it on PATH / set LT_BIN" >&2
   exit 1
 fi
 rm -rf .lt/test-drizzle

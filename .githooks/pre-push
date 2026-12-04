@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Pre-push hook. Enable with `pnpm run hooks:install`.
+# Bypass one push with SKIP_GATES=1.
+set -euo pipefail
+
+if [ "${SKIP_GATES:-}" = "1" ]; then
+  echo "pre-push: gates skipped (SKIP_GATES=1)" >&2
+  exit 0
+fi
+
+echo "pre-push: running fast gates; SKIP_GATES=1 bypasses" >&2
+exec pnpm run gates:fast
