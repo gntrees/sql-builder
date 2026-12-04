@@ -1,0 +1,13 @@
+packages:
+  - site
+
+# pnpm blocks dependency build scripts by default. These are the ones the
+# repo actually needs: Prisma downloads its engines and esbuild (via Vite)
+# downloads its platform binary.
+allowBuilds:
+  "@prisma/engines": true
+  esbuild: true
+  prisma: true
+
+minimumReleaseAgeExclude:
+  - mysql2@3.26.1

@@ -16,7 +16,7 @@ echo "== typescript =="
 if [ -x node_modules/.bin/tsc ]; then
   node_modules/.bin/tsc --noEmit -p "$out/typescript/tsconfig.json"
 else
-  npx --yes --package typescript@5.9.3 tsc --noEmit -p "$out/typescript/tsconfig.json"
+  pnpm --package=typescript@5.9.3 dlx tsc --noEmit -p "$out/typescript/tsconfig.json"
 fi
 
 echo "== python =="
@@ -51,8 +51,8 @@ rm -rf .lt/test-drizzle
 "$lt_bin" test -t go drizzle/src/sql_test.lt drizzle/src/api_test.lt --out .lt/test-drizzle >/dev/null
 (
   cd .lt/test-drizzle/ts
-  npm install --no-audit --no-fund --silent >/dev/null
-  npm test >/dev/null
+  pnpm install --allow-build=esbuild --reporter=silent >/dev/null
+  pnpm exec vitest run >/dev/null
 )
 (
   cd .lt/test-drizzle/py

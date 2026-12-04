@@ -1,5 +1,5 @@
 generator ltSchema {
-  provider     = "bun ./schema/prisma-generator.mjs"
+  provider     = "node ./schema/prisma-generator.mjs"
   output       = "../schema"
   ignoreTables = "schema_migrations"
 }

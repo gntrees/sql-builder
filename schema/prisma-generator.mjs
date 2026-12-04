@@ -3,7 +3,7 @@
 // Registered in schema.prisma as:
 //
 //   generator ltSchema {
-//     provider = "bun ./schema/prisma-generator.mjs"
+//     provider = "node ./schema/prisma-generator.mjs"
 //     output   = "./schema"
 //   }
 //
