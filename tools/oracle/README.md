@@ -1,6 +1,6 @@
 # Oracle boundary
 
-The gates are Rust. This directory keeps the drizzle/Bun oracle used to
+The gates are Rust. This directory keeps the Drizzle fixture recorder used to
 re-record the frozen parity fixtures:
 
 - `differential.ts` — the original differential cases; records expected/actual
@@ -12,9 +12,9 @@ re-record the frozen parity fixtures:
 Re-record after an intentional `.lt` or generated-package change:
 
 ```sh
-bun run oracle:differential
-bun run oracle:db
+pnpm run oracle:differential
+pnpm run oracle:db
 ```
 
 Each fixture carries a SHA-256 of `generated/drizzle/typescript`; the Rust
-checker rejects a stale fixture. Bun runs here only, never in a gate.
+checker rejects a stale fixture. Node and tsx run here only, never in a gate.

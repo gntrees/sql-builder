@@ -23,7 +23,7 @@ The live database is the source of truth. The pipeline regenerates the Prisma mi
 Prisma's DMMF and generator helper are not semver-stable:
 
 ```sh
-npm install --save-dev prisma@7.10.1 @prisma/generator-helper@7.10.1
+pnpm add -D prisma@7.10.1 @prisma/generator-helper@7.10.1
 ```
 
 Prisma 7 reads the connection URL from `prisma.config.ts`. The schema file declares the datasource provider and schemas.
@@ -31,7 +31,7 @@ Prisma 7 reads the connection URL from `prisma.config.ts`. The schema file decla
 ## 2. Introspect the database
 
 ```sh
-npx prisma db pull --force
+pnpm exec prisma db pull --force
 ```
 
 This overwrites `prisma/schema.prisma` from the database. Do not hand-edit it as the primary source.
@@ -42,7 +42,7 @@ After introspection, add the generator to `prisma/schema.prisma`:
 
 ```prisma
 generator ltSchema {
-  provider     = "bun ./schema/prisma-generator.mjs"
+  provider     = "node ./schema/prisma-generator.mjs"
   output       = "../schema"
   ignoreTables = "schema_migrations"
 }
@@ -53,20 +53,20 @@ generator ltSchema {
 Then run:
 
 ```sh
-npx prisma generate
-npm run schema:generate
+pnpm exec prisma generate
+pnpm run schema:generate
 ```
 
 The first command writes `schema/schema.json` and `schema/unsupported.json`. The second emits the `.lt` table packages into `drizzle/src/generated/`.
 
 ## 4. Handle unsupported columns
 
-By default, a column whose database type has no LT mapping fails codegen and names the column. For fixture experiments, `npm run schema:generate:allow` emits an operatorless `UnsupportedColumn` instead. The committed `unsupported.json` is the baseline that keeps the gap visible.
+By default, a column whose database type has no LT mapping fails codegen and names the column. For fixture experiments, `pnpm run schema:generate:allow` emits an operatorless `UnsupportedColumn` instead. The committed `unsupported.json` is the baseline that keeps the gap visible.
 
 ## 5. Keep the generated tree current
 
 ```sh
-npm run schema:check
+pnpm run schema:check
 ```
 
 This fails when the generated `.lt` would differ from the committed IR. In CI, the check runs after introspection and codegen, so a stale generated tree cannot merge quietly.

@@ -20,7 +20,7 @@ records schema features that are not emitted yet. Neither file is hand-edited.
 Pin Prisma 7.10.x; DMMF and the generator helper are not semver-stable.
 
 ```sh
-bun add -d prisma@7.10.1 @prisma/generator-helper@7.10.1
+pnpm add -D prisma@7.10.1 @prisma/generator-helper@7.10.1
 ```
 
 Prisma 7 reads the connection URL from `prisma.config.ts`; `prisma/schema.prisma`
@@ -29,7 +29,7 @@ only declares the datasource provider and schemas. Add this generator to
 
 ```prisma
 generator ltSchema {
-  provider     = "bun ./schema/prisma-generator.mjs"
+  provider     = "node ./schema/prisma-generator.mjs"
   output       = "../schema"
   ignoreTables = "schema_migrations"
 }
@@ -41,8 +41,8 @@ IR. It is used here to keep dbmate's `schema_migrations` out of the generated ac
 Then:
 
 ```sh
-bunx prisma generate
-bun run schema:generate
+pnpm exec prisma generate
+pnpm run schema:generate
 ```
 
 `--allow-unsupported` emits `UnsupportedColumn` for columns whose database type
@@ -55,22 +55,22 @@ is used, the `unsupported.json` baseline is what gates the change.
 
 | Command | Meaning |
 |---|---|
-| `bun run schema:generate` | Write generated LT; fail on unsupported columns. |
-| `bun run schema:generate:allow` | Same, but emit `UnsupportedColumn`. |
-| `bun run schema:check` | Fail if generated LT is stale. |
-| `bun run schema:check:allow` | Same, for fixture experiments with unsupported columns. |
-| `bun run schema:test` | Rust unit tests and an LT compile check. |
-| `bun run schema:db:up` | Start the fixture Postgres on port 5434. |
-| `bun run schema:db:down` | Stop and remove the fixture database. |
-| `bun run schema:introspect` | `prisma db pull --force && prisma generate`. |
-| `bun run schema:playground` | Build the static schema playground. |
-| `bun run verify:local` | Full local gate: v2 verify + DB roundtrip + playground. |
+| `pnpm run schema:generate` | Write generated LT; fail on unsupported columns. |
+| `pnpm run schema:generate:allow` | Same, but emit `UnsupportedColumn`. |
+| `pnpm run schema:check` | Fail if generated LT is stale. |
+| `pnpm run schema:check:allow` | Same, for fixture experiments with unsupported columns. |
+| `pnpm run schema:test` | Rust unit tests and an LT compile check. |
+| `pnpm run schema:db:up` | Start the fixture Postgres on port 5434. |
+| `pnpm run schema:db:down` | Stop and remove the fixture database. |
+| `pnpm run schema:introspect` | `prisma db pull --force && prisma generate`. |
+| `pnpm run schema:playground` | Build the static schema playground. |
+| `pnpm run verify:local` | Full local gate: v2 verify + DB roundtrip + playground. |
 
 CI only runs the schema codegen gate (introspection, codegen, unit tests, formatting,
 drift check). The heavy native TS/Py/Go gates, database roundtrips, and playground
 are local commands so they do not consume GitHub Actions minutes on every push.
 
-`bun run verify:local` also runs `drizzle/parity/schema-integration.test.ts`,
+`pnpm run verify:local` also runs `drizzle/parity/schema-integration.test.ts`,
 which applies the application migrations and checks the generated schema against the real
 `users`/`posts` tables.
 
@@ -103,7 +103,7 @@ non-public schema.
 ```sh
 docker compose -f schema/fixtures/docker-compose.yml up -d --wait
 DATABASE_URL=postgres://gntrees:gntrees@localhost:5434/gntrees_schema \
-  bunx prisma db pull --force
+  pnpm exec prisma db pull --force
 docker compose -f schema/fixtures/docker-compose.yml down -v
 ```
 
@@ -187,7 +187,7 @@ key, foreign key, ambiguous foreign key, composite foreign key, unsupported `jso
 non-public schema, naming, and composite unique/index.
 
 ```sh
-bun run schema:playground
+pnpm run schema:playground
 # open schema/playground/out/index.html
 ```
 

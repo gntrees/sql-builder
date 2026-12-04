@@ -11,7 +11,8 @@ on:
       - "docs/plans/drizzle-port-v2.md"
       - "docs/plans/drizzle-port-v3.md"
       - "package.json"
-      - "bun.lock"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
       - ".github/workflows/drizzle.yml"
   # No path filter: `parity` is a required check, so every PR must run it.
   pull_request:
@@ -26,10 +27,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: "22.12"
+          cache: pnpm
       - uses: actions/setup-go@v5
         with:
           go-version: stable
@@ -48,17 +50,10 @@ jobs:
       - name: build lt
         run: set -o pipefail; cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt 2>&1 | tee build.log
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
-      # Keep the CI install small: the v2 gate only needs drizzle-orm and
-      # TypeScript, not the schema/oracle toolchain.
+      # The root project only, so the site workspace is not installed for a
+      # gate that never reads it.
       - name: install v2 toolchain
-        run: |
-          set -o pipefail
-          rm -rf .v2-deps node_modules
-          mkdir -p .v2-deps
-          printf '{"name":"v2-toolchain","private":true}\n' > .v2-deps/package.json
-          ( cd .v2-deps && bun add drizzle-orm@0.44.4 typescript@5 2>&1 | tee ../install.log )
-          mv .v2-deps/node_modules ./node_modules
-          rm -rf .v2-deps
+        run: pnpm install --frozen-lockfile --filter .
       - name: parity gate
         run: set -o pipefail; bash drizzle/verify.sh 2>&1 | tee verify.log
       - name: annotate failure
@@ -71,12 +66,16 @@ jobs:
 
   database:
     name: database (postgres + mysql)
-    # DB roundtrips are heavy and available locally via `bun run drizzle:db`.
+    # DB roundtrips are heavy and available locally via `pnpm run drizzle:db`.
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.12"
+          cache: pnpm
       - uses: actions/setup-go@v5
         with:
           go-version: stable
@@ -94,16 +93,7 @@ jobs:
       - name: build lt
         run: cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt
       - run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
-      # Keep the CI install small: the v2 gate only needs drizzle-orm and
-      # TypeScript, not the schema/oracle toolchain.
       - name: install v2 toolchain
-        run: |
-          set -o pipefail
-          rm -rf .v2-deps node_modules
-          mkdir -p .v2-deps
-          printf '{"name":"v2-toolchain","private":true}\n' > .v2-deps/package.json
-          ( cd .v2-deps && bun add drizzle-orm@0.44.4 typescript@5 2>&1 | tee ../install.log )
-          mv .v2-deps/node_modules ./node_modules
-          rm -rf .v2-deps
+        run: pnpm install --frozen-lockfile --filter .
       - name: roundtrip
         run: bash drizzle/verify-db.sh

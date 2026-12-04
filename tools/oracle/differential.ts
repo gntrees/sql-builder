@@ -5,13 +5,14 @@
 // `params`.
 const recording = process.env.RECORD_ORACLE === "1";
 const records: { name: string; expected: unknown; actual: unknown }[] = [];
-const { describe, expect, test }: typeof import("bun:test") = recording
-  ? ({
-      describe: (_name: string, fn: () => void) => fn(),
-      expect: () => undefined,
-      test: () => undefined,
-    } as unknown as typeof import("bun:test"))
-  : await import("bun:test");
+// While recording, run every describe body so the cases register, but skip the
+// tests themselves: `diff` records instead of asserting.
+const describe: (name: string, fn: () => void) => void = recording
+  ? (_name, fn) => fn()
+  : nodeDescribe;
+const test: (name: string, fn: () => unknown) => void = recording ? () => undefined : nodeTest;
+import { writeFile } from "node:fs/promises";
+import { describe as nodeDescribe, expect, test as nodeTest } from "./harness";
 import { and, asc, between, count, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, like, ne, not, notBetween, notIlike, notInArray, notLike, or, sql as drizzleSql, sum } from "drizzle-orm";
 import { int as myInt, mysqlTable, MySqlDatabase, MySqlDialect, varchar } from "drizzle-orm/mysql-core";
 import { BaseSQLiteDatabase, integer as sqInt, sqliteTable, SQLiteSyncDialect, text as sqText } from "drizzle-orm/sqlite-core";
@@ -1080,6 +1081,6 @@ describe("set operators and dialect guards", () => {
 if (recording) {
   const out = process.env.RECORD_ORACLE_PATH;
   if (!out) throw new Error("RECORD_ORACLE_PATH is required");
-  await Bun.write(out, `${JSON.stringify({ version: 1, cases: records }, null, 2)}\n`);
+  await writeFile(out, `${JSON.stringify({ version: 1, cases: records }, null, 2)}\n`);
   console.log(`recorded ${records.length} differential case(s)`);
 }

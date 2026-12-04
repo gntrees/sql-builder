@@ -1,5 +1,5 @@
 // Records every statement the oracle DB tests execute, so the Rust gate can
-// replay them without Bun. Used only by the recorder; never by a gate.
+// replay them without a TypeScript runtime. Used only by the recorder; never by a gate.
 import { writeFileSync } from "node:fs";
 
 export type DbStatement = { adapter: string; sql: string; params: unknown[] };

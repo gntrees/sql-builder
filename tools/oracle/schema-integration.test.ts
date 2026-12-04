@@ -8,9 +8,9 @@
 //
 // Run through drizzle/verify-db.sh, or manually with DB_TESTS=1 after
 // applying the application migrations.
-import { SQL } from "bun";
 import { flushRecords, recordSql } from "./db-record";
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mysqlDriver, postgresDriver, type Driver } from "./drivers";
+import { after as afterAll, before as beforeAll, describe, expect, test } from "./harness";
 
 import { LList, Some } from "../../generated/drizzle/typescript/_lingua_rt";
 import * as ltdb from "../../generated/drizzle/typescript/src/db";
@@ -84,7 +84,7 @@ function unwrap(result: any): Query {
   return { sql: rendered.sql, params: rendered.params.items.map(native) };
 }
 
-function execute(sql: SQL, query: Query): Promise<unknown[]> {
+function execute(sql: Driver, query: Query): Promise<unknown[]> {
   return query.params.length > 0
     ? (sql.unsafe(query.sql, query.params) as Promise<unknown[]>)
     : (sql.unsafe(query.sql) as Promise<unknown[]>);
@@ -120,7 +120,9 @@ function relationOn(
 
 for (const name of dialects) {
   describeDb(`${name}: generated schema against the application database`, () => {
-    const sql = recordSql(new SQL({ url: urls[name], allowPublicKeyRetrieval: true, max: 1 } as any));
+    const sql = recordSql(
+      name === "postgres" ? postgresDriver(urls[name]) : mysqlDriver(urls[name]),
+    );
 
     async function reset(): Promise<void> {
       if (name === "postgres") {

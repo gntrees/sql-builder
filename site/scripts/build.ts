@@ -47,7 +47,7 @@ async function main(): Promise<void> {
   const generatedEntry = resolve(siteRoot, "../generated/drizzle/typescript/src/db.ts");
   if (!existsSync(generatedEntry)) {
     throw new Error(
-      "generated/drizzle/typescript is missing. Run `npm run drizzle:build` (with LT_BIN set or lt on PATH) before building the site; the home demo imports the emitted TypeScript package.",
+      "generated/drizzle/typescript is missing. Run `pnpm run drizzle:build` (with LT_BIN set or lt on PATH) before building the site; the home demo imports the emitted TypeScript package.",
     );
   }
 

@@ -16,22 +16,22 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
   request, including docs-only changes, so neither check can stay "Expected".
 - Manual/advisory: `database (postgres + mysql)`, `playground`, and the
   `rust` workspace check (`fmt`/`clippy`/`test`) are advisory.
-- The gates never run Bun outside the public site (`site/`), the oracle boundary
-  (`tools/oracle/**`), and Prisma (`prisma.config.ts`,
-  `schema/prisma-generator.mjs`).
+- The gates never run npm, yarn, or Bun. The oracle boundary
+  (`tools/oracle/**`) and Prisma (`prisma.config.ts`,
+  `schema/prisma-generator.mjs`) run on Node.
 
 ## Gates
 
 | Change | Run |
 |---|---|
-| Schema pipeline (`crates/schema/**`, `schema/schema.json`) | `cargo test -p sql-builder-schema` and `bun run schema:check` |
-| Drizzle port (`drizzle/**`) | `bun run drizzle:verify` |
-| Database roundtrip | `bun run drizzle:db` (needs Docker) |
-| Playground / evidence | `bun run playground`, `bun run schema:playground` |
+| Schema pipeline (`crates/schema/**`, `schema/schema.json`) | `cargo test -p sql-builder-schema` and `pnpm run schema:check` |
+| Drizzle port (`drizzle/**`) | `pnpm run drizzle:verify` |
+| Database roundtrip | `pnpm run drizzle:db` (needs Docker) |
+| Playground / evidence | `pnpm run playground`, `pnpm run schema:playground` |
 | Rust workspace (`crates/**`) | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
-| Public site (`site/**`) | `npm run site:verify` (Node.js 22.12+) |
-| Frozen oracle refresh | `bun run oracle:differential`, `bun run oracle:db` (Bun, oracle boundary only) |
-| Before a release | `bun run verify:local` |
+| Public site (`site/**`) | `pnpm run site:verify` (Node.js 22.12+) |
+| Frozen oracle refresh | `pnpm run oracle:differential`, `pnpm run oracle:db` (Node + tsx, oracle boundary only) |
+| Before a release | `pnpm run verify:local` |
 
 The LT compiler is pinned to v0.6.0 (`13fe9e6`). The Rust CLI resolves
 `LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a sibling
