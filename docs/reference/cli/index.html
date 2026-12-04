@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("sql-builder-theme");
+          if (stored !== "light" && stored !== "dark") {
+            stored = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+          document.documentElement.dataset.theme = stored;
+        } catch (error) {
+          document.documentElement.dataset.theme = "light";
+        }
+      })();
+    </script>
+    <title>CLI — sql-builder</title>
+    <script type="module" crossorigin src="/assets/index-CWKPc_8L.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-DsJ7BCLE.css">
+  <link rel="canonical" href="https://sql-builder.gntrees.com/docs/reference/cli/" data-dh="link:canonical:https://sql-builder.gntrees.com/docs/reference/cli/"><meta name="description" content="The sql-builder command surface for pinning the compiler, emitting target packages, schema codegen, playgrounds, and parity gates." data-dh="meta:name:description"><script>(function(x,t){(t=document.querySelector("title"))?(t.hasAttribute("data-dh")||t.setAttribute("data-dhf",t.textContent),t.textContent=x):(document.title=x,t=document.querySelector("title"));t&&t.setAttribute("data-dh","title")})("CLI — sql-builder")</script><script>window._$HY||(e=>{let t=e=>e&&e.hasAttribute&&(e.hasAttribute("_hk")?e:t(e.host&&e.host.nodeType?e.host:e.parentNode));["click","input"].forEach((o=>document.addEventListener(o,(o=>{if(!e.events)return;let n=o.composedPath&&o.composedPath()[0]||o.target,s=t(n);s&&!e.completed.has(s)&&e.events.push([s,o,n])}))))})(_$HY={events:[],completed:new WeakSet,r:new Proxy({},{set:(r,k,v)=>(v instanceof Promise&&v.catch(()=>{}),r[k]=v,!0)}),fe(){}});</script><!--xs--></head>
+  <body>
+    <div id="app"><div _hk=71 class="page"><a class="skip-link" href="#main" data-active aria-current="page">Skip to content</a><header class="masthead nav"><a class="wordmark" href="/"><span class="wordmark__mark" aria-hidden="true"></span>sql-builder</a><button class="nav__toggle menu-toggle" type="button" aria-expanded="false" aria-controls="site-menu"><span aria-hidden="true">☰</span><span class="visually-hidden">Menu</span></button><div class="masthead__actions" id="site-menu" data-open="false"><a class="masthead__link" href="/docs/what-is-sql-builder/">Docs</a><!--$--><a _hk=730 class="masthead__link" href="/playground/">Playground</a><!--/--><a class="masthead__link" href="https://github.com/gntrees/sql-builder">GitHub</a><!--$--><button _hk=7552 data-slot="toggle" type="button" aria-pressed="false" class="theme-toggle" aria-label="Switch to dark theme"><span _hk=7553 aria-hidden="true">☀</span></button><!--/--></div></header><div class="page__body" data-docs="true"><!--$--><details _hk=771 class="sidebar" open><summary class="sidebar__summary">Documentation</summary><nav aria-label="Documentation"><div _hk=77200 class="sidebar__group"><p class="sidebar__label">Introduction</p><ul><li _hk=7720200><a href="/docs/what-is-sql-builder/">What is sql-builder</a></li><li _hk=7720210><a href="/docs/getting-started/">Getting started</a></li></ul></div><div _hk=77210 class="sidebar__group"><p class="sidebar__label">Concepts</p><ul><li _hk=7721200><a href="/docs/concepts/schema-ir/">Schema IR</a></li><li _hk=7721210><a href="/docs/concepts/codegen/">Schema codegen</a></li><li _hk=7721220><a href="/docs/concepts/sql-builder/">SQL builder</a></li><li _hk=7721230><a href="/docs/concepts/dialects-and-parity/">Dialects and parity</a></li></ul></div><div _hk=77220 class="sidebar__group"><p class="sidebar__label">Guides</p><ul><li _hk=7722200><a href="/docs/guides/generate-schema/">Generate a schema</a></li><li _hk=7722210><a href="/docs/guides/first-query/">First query</a></li><li _hk=7722220><a href="/docs/guides/joins-and-relations/">Joins and relations</a></li><li _hk=7722230><a href="/docs/guides/dml-and-returning/">DML and returning</a></li></ul></div><div _hk=77230 class="sidebar__group"><p class="sidebar__label">Reference</p><ul><li _hk=7723200><a href="/docs/reference/operators/">Operators</a></li><li _hk=7723210><a href="/docs/reference/schema-types/">Schema types</a></li><li _hk=7723220><a href="/docs/reference/cli/" data-active aria-current="page">CLI</a></li><li _hk=7723230><a href="/docs/playground/">Evidence galleries</a></li></ul></div><div _hk=77240 class="sidebar__group"><p class="sidebar__label">Operations</p><ul><li _hk=7724200><a href="/docs/compatibility/">Compatibility and limits</a></li><li _hk=7724210><a href="/docs/changelog/">Changelog</a></li></ul></div></nav></details><!--/--><main class="content" id="main"><article _hk=7831020 class="doc"><nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Reference</span></nav><header class="doc__header"><h1>CLI</h1><p class="doc__summary">The sql-builder command surface for pinning the compiler, emitting target packages, schema codegen, playgrounds, and parity gates.</p><div class="doc__meta"><span class="tag" data-stability="experimental">experimental</span><span class="tag">For <!--$-->developers running the repository gates<!--/--></span><a class="tag tag--link" href="/docs/reference/cli/index.md" target="_blank" rel="noreferrer">Markdown</a></div><!--$--><p _hk=78310270 class="doc__prereq">Before this page: <!--$-->Rust toolchain, Lingua Tungga compiler available to the CLI<!--/--></p><!--/--></header><div class="doc__layout"><div class="prose"><p>The binary is <code>sql-builder</code>. The repository scripts wrap the common calls, but the subcommands are public.</p>
+<h2 id="top-level-commands">Top-level commands</h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sql-builder pin</code></td>
+<td>Verify the pinned <code>lt</code> compiler.</td>
+</tr>
+<tr>
+<td><code>sql-builder pin --write</code></td>
+<td>Record the current compiler instead of verifying it.</td>
+</tr>
+<tr>
+<td><code>sql-builder build</code></td>
+<td>Emit the TypeScript, Python, and Go packages from <code>drizzle/src/index.lt</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><code>build</code> writes to <code>generated/drizzle/{typescript,python,go}</code> and formats the Go output when <code>gofmt</code> is available.</p>
+<h2 id="schema">Schema</h2>
+<pre><code class="language-sh"><div class="code" data-lang="sh"><pre class="shiki shiki-themes github-light-high-contrast github-dark-high-contrast" style="--shiki-light:#0e1116;--shiki-dark:#f0f3f6;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0a0c10" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFB757">sql-builder</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> schema</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> generate</span><span style="--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> [options]</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFB757">sql-builder</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> schema</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> check</span><span style="--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> [options]</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFB757">sql-builder</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> schema</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> from-dmmf</span><span style="--shiki-light:#023B95;--shiki-dark:#91CBFF"> --dmmf</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF9492"> &#x3C;</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF">fil</span><span style="--shiki-light:#0E1116;--shiki-dark:#F0F3F6">e</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF9492">></span><span style="--shiki-light:#023B95;--shiki-dark:#91CBFF"> --prisma-version</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF9492"> &#x3C;</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF">versio</span><span style="--shiki-light:#0E1116;--shiki-dark:#F0F3F6">n</span><span style="--shiki-light:#A0111F;--shiki-dark:#FF9492">></span><span style="--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> [options]</span></span>
+<span class="line"></span></code></pre></div></code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--schema &lt;file&gt;</code></td>
+<td>IR path, default <code>schema/schema.json</code></td>
+</tr>
+<tr>
+<td><code>--unsupported &lt;file&gt;</code></td>
+<td>Unsupported report path</td>
+</tr>
+<tr>
+<td><code>--out &lt;dir&gt;</code></td>
+<td>Generated output, default <code>drizzle/src/generated</code></td>
+</tr>
+<tr>
+<td><code>--allow-unsupported</code></td>
+<td>Emit <code>UnsupportedColumn</code> instead of failing</td>
+</tr>
+</tbody>
+</table>
+<p><code>generate</code> writes the table modules. <code>check</code> fails when the generated tree is stale. <code>from-dmmf</code> converts a Prisma DMMF JSON document into <code>schema.json</code> and <code>unsupported.json</code>; it accepts <code>--ignore-tables</code> as a comma-separated list.</p>
+<h2 id="playground">Playground</h2>
+<pre><code class="language-sh"><div class="code" data-lang="sh"><pre class="shiki shiki-themes github-light-high-contrast github-dark-high-contrast" style="--shiki-light:#0e1116;--shiki-dark:#f0f3f6;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0a0c10" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFB757">sql-builder</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> playground</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> schema</span><span style="--shiki-light:#0E1116;--shiki-dark:#F0F3F6"> [--update] [--check]</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFB757">sql-builder</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> playground</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> drizzle</span></span>
+<span class="line"></span></code></pre></div></code></pre>
+<p><code>schema</code> renders the DMMF → IR → LT gallery and can rewrite or verify the committed snapshots. <code>drizzle</code> stages the port cases, runs them across targets, and renders the parity gallery.</p>
+<h2 id="parity">Parity</h2>
+<pre><code class="language-sh"><div class="code" data-lang="sh"><pre class="shiki shiki-themes github-light-high-contrast github-dark-high-contrast" style="--shiki-light:#0e1116;--shiki-dark:#f0f3f6;--shiki-light-bg:#ffffff;--shiki-dark-bg:#0a0c10" tabindex="0"><code><span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFB757">sql-builder</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> parity</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> differential</span></span>
+<span class="line"><span style="--shiki-light:#702C00;--shiki-dark:#FFB757">sql-builder</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> parity</span><span style="--shiki-light:#032563;--shiki-dark:#ADDCFF"> db</span></span>
+<span class="line"></span></code></pre></div></code></pre>
+<p><code>differential</code> checks the frozen Drizzle fixture against the generated TypeScript package. <code>db</code> replays the frozen statements against Postgres and MySQL; it needs the test databases from <code>docker-compose.test.yml</code>.</p>
+<h2 id="repository-scripts">Repository scripts</h2>
+<table>
+<thead>
+<tr>
+<th>Script</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pnpm run drizzle:build</code></td>
+<td>Emit all three packages</td>
+</tr>
+<tr>
+<td><code>pnpm run drizzle:verify</code></td>
+<td>Typecheck, test, and parity</td>
+</tr>
+<tr>
+<td><code>pnpm run schema:generate</code></td>
+<td>Generate table modules from IR</td>
+</tr>
+<tr>
+<td><code>pnpm run schema:check</code></td>
+<td>Fail on generated-tree drift</td>
+</tr>
+<tr>
+<td><code>pnpm run playground</code></td>
+<td>Build the Drizzle gallery</td>
+</tr>
+<tr>
+<td><code>pnpm run schema:playground</code></td>
+<td>Build and check the schema gallery</td>
+</tr>
+<tr>
+<td><code>pnpm run site:verify</code></td>
+<td>Typecheck, build, and verify the docs site</td>
+</tr>
+</tbody>
+</table>
+<p><code>drizzle:db</code> and <code>verify:local</code> add the database roundtrip and require Docker.</p>
+<h2 id="next">Next</h2>
+<ul>
+<li><a href="/docs/concepts/dialects-and-parity/">Dialects and parity</a> explains the fence around the oracle.</li>
+<li><a href="/docs/compatibility/">Compatibility</a> records what the builder does not do.</li>
+</ul>
+</div><!--$--><aside _hk=78310290 class="toc" aria-label="On this page"><p class="toc__label">On this page</p><ul><li _hk=7831029100 data-depth="2"><a href="#top-level-commands" data-active aria-current="page">Top-level commands</a></li><li _hk=7831029110 data-depth="2"><a href="#schema" data-active aria-current="page">Schema</a></li><li _hk=7831029120 data-depth="2"><a href="#playground" data-active aria-current="page">Playground</a></li><li _hk=7831029130 data-depth="2"><a href="#parity" data-active aria-current="page">Parity</a></li><li _hk=7831029140 data-depth="2"><a href="#repository-scripts" data-active aria-current="page">Repository scripts</a></li><li _hk=7831029150 data-depth="2"><a href="#next" data-active aria-current="page">Next</a></li></ul></aside><!--/--></div><!--$--><footer _hk=783102b0 class="doc__related"><p class="doc__related-label">Related</p><ul><li _hk=783102b100><a href="/docs/guides/generate-schema/">Generate a schema</a></li><li _hk=783102b110><a href="/docs/concepts/dialects-and-parity/">Dialects and parity</a></li></ul></footer><!--/--></article></main></div><footer class="colophon"><p class="colophon__brand"><span class="wordmark__mark" aria-hidden="true"></span><span>MIT licensed. Generated pages stay in sync with the repository.</span></p><p class="colophon__meta"><a href="/docs/what-is-sql-builder/">Docs</a><span aria-hidden="true">·</span><!--$--><a _hk=7a0 href="/playground/">Playground</a><span _hk=7a1 aria-hidden="true">·</span><!--/--><a href="/llms.txt" target="_blank" rel="noreferrer">llms.txt</a><span aria-hidden="true">·</span><a href="/docs/what-is-sql-builder/index.md" target="_blank" rel="noreferrer">Markdown</a><span aria-hidden="true">·</span><a href="https://github.com/gntrees/sql-builder">GitHub</a></p></footer></div><script>(self.$R=self.$R||{})[""]=[];_$HY.r["links"]=1;</script></div>
+  </body>
+</html>

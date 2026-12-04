@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://sql-builder.gntrees.com/docs/what-is-sql-builder/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/getting-started/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/concepts/schema-ir/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/concepts/codegen/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/concepts/sql-builder/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/concepts/dialects-and-parity/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/guides/generate-schema/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/guides/first-query/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/guides/joins-and-relations/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/guides/dml-and-returning/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/reference/operators/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/reference/schema-types/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/reference/cli/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/playground/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/compatibility/</loc></url>
+  <url><loc>https://sql-builder.gntrees.com/docs/changelog/</loc></url>
+</urlset>

@@ -1,0 +1,45 @@
+# sql-builder
+
+> A Drizzle-compatible SQL builder and schema codegen, sourced in Lingua Tungga. One source emits TypeScript, Python, and Go that produce the same SQL and parameters as drizzle-orm@0.44.4, checked case by case.
+
+Base URL: https://sql-builder.gntrees.com/
+
+Every page is available twice: as HTML for people, and as Markdown for agents. Append `index.md` to a page URL, or read `llms-full.txt` for the whole corpus in one file.
+
+## Use it
+
+- Targets: TypeScript, Python, and Go.
+- Dialects: Postgres, MySQL, and SQLite.
+- The builder returns SQL text and an ordered parameter list. Your application supplies the driver; it does not open a connection, execute queries, or run migrations.
+- Typed table modules come from Prisma DMMF through the schema codegen.
+
+## Introduction
+
+- [What is sql-builder](https://sql-builder.gntrees.com/docs/what-is-sql-builder/index.md): A SQL builder and schema codegen with one source of truth, verified byte-for-byte against drizzle-orm 0.44.4 across three dialects and three target languages.
+- [Getting started](https://sql-builder.gntrees.com/docs/getting-started/index.md): Build the emitted packages from this repository, make a first query, and hand the SQL and parameters to your own driver.
+
+## Concepts
+
+- [Schema IR](https://sql-builder.gntrees.com/docs/concepts/schema-ir/index.md): The database becomes a Prisma schema, Prisma emits a DMMF document, and sql-builder records a small deterministic schema.json before generating any code.
+- [Schema codegen](https://sql-builder.gntrees.com/docs/concepts/codegen/index.md): One package per table, typed column accessors, relation metadata, and aliases generated from the committed schema IR.
+- [SQL builder](https://sql-builder.gntrees.com/docs/concepts/sql-builder/index.md): Db is a pure query factory. Select, Insert, Update, and Delete build an expression tree, and build() renders SQL plus ordered parameters.
+- [Dialects and parity](https://sql-builder.gntrees.com/docs/concepts/dialects-and-parity/index.md): Postgres, MySQL, and SQLite each get their own quoting and placeholder rules, checked against a frozen drizzle-orm 0.44.4 oracle.
+
+## Guides
+
+- [Generate a schema](https://sql-builder.gntrees.com/docs/guides/generate-schema/index.md): Introspect a PostgreSQL database with Prisma 7.10.1, emit the schema IR, then generate typed Lingua Tungga table modules.
+- [First query](https://sql-builder.gntrees.com/docs/guides/first-query/index.md): Build a select, bind a value, render SQL, and execute it with your own driver.
+- [Joins and relations](https://sql-builder.gntrees.com/docs/guides/joins-and-relations/index.md): Generate relation bindings from foreign keys, join with on(), and use on_alias() or on_composite() when the condition needs aliases or multiple columns.
+- [DML and returning](https://sql-builder.gntrees.com/docs/guides/dml-and-returning/index.md): Insert, update, and delete rows with the same table bindings, then ask for returned columns where the dialect supports it.
+
+## Reference
+
+- [Operators](https://sql-builder.gntrees.com/docs/reference/operators/index.md): Column operators by generated type, plus the free expression combinators used for joins, subqueries, and aggregates.
+- [Schema types](https://sql-builder.gntrees.com/docs/reference/schema-types/index.md): How database and Prisma types map to generated Lingua Tungga column types, including nullable wrappers and unsupported columns.
+- [CLI](https://sql-builder.gntrees.com/docs/reference/cli/index.md): The sql-builder command surface for pinning the compiler, emitting target packages, schema codegen, playgrounds, and parity gates.
+- [Evidence galleries](https://sql-builder.gntrees.com/docs/playground/index.md): The playground shows the recorded parity cases and schema-codegen cases, rendered from the same fixtures the gates use.
+
+## Operations
+
+- [Compatibility and limits](https://sql-builder.gntrees.com/docs/compatibility/index.md): What the SQL builder does, what it deliberately does not do, and where the emitted host APIs differ from Drizzle.
+- [Changelog](https://sql-builder.gntrees.com/docs/changelog/index.md): Public-surface changes before 1.0. The package is experimental; entries should name the fixture that motivated a breaking change.

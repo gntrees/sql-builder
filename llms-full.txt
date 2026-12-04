@@ -1,0 +1,1078 @@
+## What is sql-builder
+
+URL: https://sql-builder.gntrees.com/docs/what-is-sql-builder/
+
+`sql-builder` combines two related capabilities that happen at different stages:
+
+1. **A SQL builder** with Drizzle-compatible query semantics and free-function APIs in its emitted host languages.
+2. **A schema codegen** that turns a Prisma DMMF document into typed table modules.
+
+Both are written once in [Lingua Tungga](https://github.com/gntrees/gntrees-lingua-tungga), a small statically typed language, and emitted as TypeScript, Python, and Go. The emitted builders produce the same SQL text and the same bound parameters as `drizzle-orm@0.44.4` for the same input.
+
+That last sentence is the whole design constraint. It is not a compatibility claim in the marketing sense; it is a gate. If a query renders differently by one byte, the build fails.
+
+## The two halves
+
+| Half | Input | Output |
+| --- | --- | --- |
+| Schema codegen | Prisma DMMF, via `prisma db pull` | `schema.json` (IR v3), then `.lt` table modules |
+| SQL builder | A query written against those tables | SQL text and a parameter list, per dialect |
+
+`schema.json` is the canonical intermediate representation. It is deliberately smaller than Prisma's model: columns, defaults, indexes, enums, and foreign keys, with the naming rules codegen needs. Anything DMMF exposes that the IR cannot represent is recorded in `unsupported.json` instead of being silently dropped.
+
+## Why a single source
+
+Maintaining three implementations of a query builder means three places for a bug to live. Here the semantics live in `.lt`, and each emitter is a rendering of that semantics with the host language's conventions:
+
+- TypeScript gets camelCase and `delete_` for reserved words.
+- Python gets snake_case and `from_`.
+- Go gets PascalCase and explicit error returns.
+
+The naming differences are the point. The behaviour is not supposed to differ at all, and the parity suite is what keeps that honest.
+
+## What "compatible" means here
+
+Comparisons are made on the rendered SQL string plus the ordered parameter list, case by case, for Postgres, MySQL, and SQLite:
+
+```lt
+// Lingua Tungga source (fluent syntax; emitted host APIs use free functions)
+let d = create(postgres())
+let q = d.select().fields([users.id]).from(users).where(users.id.eq(1))
+select.build(q)
+
+// Postgres
+select "id" from "users" where "users"."id" = $1
+// params: [1]
+```
+
+Two properties matter more than they look:
+
+- **Parameters stay parameters.** Values are bound, never inlined, so the shape of the SQL does not depend on the data.
+- **Dialect quirks are reproduced, not improved.** Identifier quoting, placeholder syntax, and column qualification follow Drizzle exactly, including the cases where its choice looks arbitrary.
+
+> [!NOTE]
+> Compatibility is with `drizzle-orm@0.44.4` specifically. Drizzle moves; this port pins a version and records its output as a fixture, so an upstream change shows up as a failing case rather than a quiet behavioural drift.
+
+## How it is verified
+
+Three layers, each with a different failure mode:
+
+1. **Differential fixtures** — recorded Drizzle output for a fixed case set, hashed and checked in.
+2. **Database roundtrip** — the same statements executed against Postgres and MySQL, compared on real rows.
+3. **Static gallery** — every case rendered for all three targets and all three dialects, published as evidence.
+
+The gallery is generated from the same fixtures the gates use, so it cannot describe a state the repository is not in.
+
+## Runtime boundary
+
+The builder returns SQL and an ordered list of bound parameters. It does not open a database
+connection, execute queries, or return rows; your application supplies a driver and executes the
+result. The project does not provide migrations.
+
+## What this documentation covers
+
+These pages document the public surface: the schema pipeline, the builder's concepts and operators, the CLI, and the known limits. Internal planning notes stay out of the published site.
+
+- [Getting started](/docs/getting-started/) builds the emitted packages and runs a first query.
+- [Concepts](/docs/concepts/schema-ir/) explains the schema IR, codegen, statement builders, and dialects.
+- [Guides](/docs/guides/generate-schema/) covers schema generation, queries, joins, and DML.
+- [Reference](/docs/reference/operators/) lists operators, schema types, CLI commands, and the evidence galleries.
+- [Compatibility](/docs/compatibility/) states the runtime boundary and the differences from Drizzle.
+
+## Status
+
+The package is pre-1.0 (`0.0.1`). The builder and schema pipeline are feature complete for the cases in the parity suite; the emitted Python and Go packages are held to the same fixture set but have fewer human users.
+
+> [!WARNING]
+> Treat the API as stable enough to build against and not yet stable enough to freeze. Breaking changes before 1.0 are recorded in the changelog, and each one names the fixture that motivated it.
+
+---
+
+## Getting started
+
+URL: https://sql-builder.gntrees.com/docs/getting-started/
+
+The current pre-1.0 packages are emitted from this repository. They are not a separate published SDK, so start from a checkout.
+
+## Build the packages
+
+```sh
+pnpm run drizzle:build
+```
+
+The build runs the pinned Lingua Tungga compiler and writes three packages:
+
+```text
+generated/drizzle/typescript
+generated/drizzle/python
+generated/drizzle/go
+```
+
+If the compiler is not on PATH, point `LT_BIN` at it. The build checks the compiler version against the repository's pin before emitting anything.
+
+## The smallest moving parts
+
+The builder has no connection pool and no driver. It needs a dialect and a table, and it returns SQL plus an ordered parameter list.
+
+```lt
+let d = create(postgres())
+let q = d.select().fields([users.id]).from(users).where(users.id.eq(1))
+build(q)
+```
+
+For Postgres this renders:
+
+```sql
+select "id" from "users" where "users"."id" = $1
+```
+
+with parameters `[1]`.
+
+## Use the emitted TypeScript package
+
+The emitted API uses free functions and the host language's naming conventions.
+
+```ts
+import { create, select } from "../generated/drizzle/typescript/src/db";
+import { postgres } from "../generated/drizzle/typescript/src/dialect";
+import { eq, int } from "../generated/drizzle/typescript/src/expr";
+import { users } from "../generated/drizzle/typescript/src/generated/schema_table_users";
+import { build, from, where } from "../generated/drizzle/typescript/src/select";
+
+const db = create(postgres());
+const query = where(from(select(db), users.tableInfo), eq(users.id.asExpr, int(1n)));
+const result = build(query);
+
+if (result.tag !== "ok") throw new Error(result.values[0].tag);
+console.log(result.values[0].sql);
+console.log(result.values[0].params);
+```
+
+Python and Go expose the same concepts with `snake_case` and `PascalCase` names, and Go returns errors explicitly.
+
+## Run the result
+
+Pass the rendered SQL and parameters to the database driver you already use. The builder does not open a connection, execute a statement, return rows, or manage transactions and migrations.
+
+## Next
+
+- [First query](/docs/guides/first-query/) explains the query pieces.
+- [Schema IR](/docs/concepts/schema-ir/) explains where the tables come from.
+- [Compatibility](/docs/compatibility/) lists the current limits.
+
+---
+
+## Schema IR
+
+URL: https://sql-builder.gntrees.com/docs/concepts/schema-ir/
+
+The schema pipeline starts at the live database. `schema.prisma` is a generated mirror, not the source of truth.
+
+```text
+PostgreSQL
+  -> prisma db pull --force
+  -> prisma/schema.prisma
+  -> prisma generate
+  -> schema/schema.json + schema/unsupported.json
+  -> sql-builder schema generate
+  -> generated .lt table modules
+```
+
+## Two artifacts
+
+| File | Purpose |
+| --- | --- |
+| `schema/schema.json` | The canonical, versioned IR. Codegen reads only this file. |
+| `schema/unsupported.json` | Features that were seen but cannot be represented. It is a report, not a silent drop. |
+
+Both files are committed. `schema:check` fails when the generated `.lt` no longer matches the committed IR.
+
+## What the IR holds
+
+The IR keeps the parts codegen needs and deliberately omits the rest:
+
+- tables, including the accessor name, SQL name, and database schema;
+- columns, with accessor name, SQL name, type, native type, nullability, unique flag, and default;
+- primary keys and indexes;
+- enums;
+- foreign keys, including composite keys.
+
+The top level records `version: 3`, the generator, the dialect, and the Prisma version. The IR is deterministic: no timestamps, stable ordering, and `version` changes only when the shape or meaning changes.
+
+`name` is the accessor used in Lingua Tungga. `dbName` is the name written to SQL. Keeping both lets the accessor stay a valid identifier without changing the database object.
+
+## What is left out
+
+DMMF exposes more than the IR models. Check constraints, view definitions, partial-index predicates, row-level security, and some native types are not represented. When a column type has no mapping, codegen fails with a list of offending columns; `--allow-unsupported` emits an operatorless `UnsupportedColumn` instead.
+
+That boundary is intentional. A smaller IR is easier to verify, and `unsupported.json` makes the gap visible.
+
+## Next
+
+- [Schema codegen](/docs/concepts/codegen/) shows what is generated from the IR.
+- [Schema types](/docs/reference/schema-types/) maps database types to generated column types.
+
+---
+
+## Schema codegen
+
+URL: https://sql-builder.gntrees.com/docs/concepts/codegen/
+
+Codegen turns `schema/schema.json` into Lingua Tungga packages under `drizzle/src/generated/`.
+
+## Shape of a table
+
+Each table gets its own package. The table struct embeds neutral metadata and exposes one typed field per column:
+
+```lt
+export struct UsersTable {
+  embed table_info: Table
+  id: IntColumn
+  name: StrColumn
+  active: BoolColumn
+  age: NullableIntColumn
+}
+```
+
+A module-level binding is generated too:
+
+```lt
+export let users: UsersTable = UsersTable(...)
+```
+
+That binding can be passed where a `Table` is expected, so `from(users)`, `insert(users)`, and `join(..., users)` all work. SQL metadata stays at `users.table_info.*`.
+
+## Columns are expressions
+
+Every generated column embeds an `Expr` and keeps its table, column, SQL type, and nullability. This is why a column can be passed directly to `fields([users.id])`, `order_by([users.name.asc()])`, or `returning([users.id])`.
+
+Nullable columns use `Nullable<...>Column`. Predicates still accept raw values; assignments take `Option<T>`, so a nullable column is written as `users.email.assign(Some("a@b"))` or `users.email.assign(None)`.
+
+## Aliases and relations
+
+Each table package emits `alias(t, name)`. Aliasing clones the table metadata and requalifies every column, which makes joins and self-joins readable:
+
+```lt
+let u = users.alias("u")
+let p = posts.alias("p")
+```
+
+Foreign keys become `RelationMeta` bindings in `schema_relations`: forward as `posts_users`, inverse as `users_posts`. Composite keys become `CompositeRelationMeta`. Joins stay explicit; the relation binding only supplies the condition:
+
+```lt
+inner_join(q, posts, on(posts_users))
+```
+
+## Files you will see
+
+| File | Contents |
+| --- | --- |
+| `schema_meta.lt` | Neutral column, table, and index metadata |
+| `schema_int.lt`, `schema_str.lt`, `schema_bool.lt` | Typed columns and operators |
+| `schema_decimal.lt`, `schema_uuid.lt`, `schema_temporal.lt` | String-backed specialized columns |
+| `schema_enum_<name>.lt` | Enum values, column type, and value mapping |
+| `schema_nullable_<type>.lt` | Nullable wrapper with `Option<T>` assignment |
+| `schema_relations.lt` | Forward and inverse relation bindings |
+| `schema_table_<name>.lt` | Table struct, binding, and `alias()` |
+| `schema_all.lt` | Imports every table package for the build entry |
+
+Generated files are never edited by hand. `schema:check` compares the emitted tree with the committed IR and fails on drift.
+
+## Next
+
+- [Schema types](/docs/reference/schema-types/) explains the type mapping.
+- [Operators](/docs/reference/operators/) lists what each column type can do.
+
+---
+
+## SQL builder
+
+URL: https://sql-builder.gntrees.com/docs/concepts/sql-builder/
+
+`Db` is a pure factory. It carries a dialect, not a connection.
+
+```lt
+let d = create(postgres())
+let q = d.select().fields([users.id]).from(users).where(users.id.eq(1))
+```
+
+The fluent chain is Lingua Tungga source syntax. The emitted TypeScript, Python, and Go packages expose free functions instead, because the LT receiver sugar is not emitted as a method.
+
+## The four statement builders
+
+| Builder | Entry | Main operations |
+| --- | --- | --- |
+| `Select` | `db.select()` | fields, from, joins, where, group by, having, order by, limit, offset, distinct, CTE, set operations |
+| `Insert` | `db.insert(table)` | values, values_many, conflict handling, returning |
+| `Update` | `db.update(table)` | set, where, returning |
+| `Delete` | `db.delete(table)` | where, returning |
+
+Each builder has `build()` and returns a result with the rendered SQL or a build error. `build()` never touches a database.
+
+## Expression tree
+
+Columns, literals, operators, and aggregates all produce `Expr`. Raw SQL is a separate `Sql` chunk. That separation is what lets the builder decide how to qualify a column, when to bind a value, and where to place a placeholder.
+
+Values are bound, not inlined. `users.id.eq(1)` renders `"users"."id" = $1` with parameter `1`; the SQL text does not change when the value changes.
+
+## Host naming
+
+The same concept has host-language names:
+
+- TypeScript: camelCase, with `delete_` where `delete` is reserved.
+- Python: snake_case, with `from_` where `from` is reserved.
+- Go: PascalCase and explicit error returns.
+
+The naming differences are intentional. The query semantics are shared.
+
+## What it is not
+
+The builder does not provide a driver, relational query loading, transactions, migrations, or type-level inference. It produces a statement and its parameters; your application decides how to execute it.
+
+## Next
+
+- [Dialects and parity](/docs/concepts/dialects-and-parity/) explains placeholder and quoting behavior.
+- [Joins and relations](/docs/guides/joins-and-relations/) shows relation bindings and aliases.
+
+---
+
+## Dialects and parity
+
+URL: https://sql-builder.gntrees.com/docs/concepts/dialects-and-parity/
+
+A dialect determines identifier quoting, placeholder syntax, and a few rendering choices. Construct one explicitly:
+
+```lt
+let pg = create(postgres())
+let my = create(mysql())
+let sq = create(sqlite())
+```
+
+The builder is the same. Only the rendered bytes differ.
+
+## The same query in three dialects
+
+For `fields([users.id, users.name]).from(users).where(users.active.eq(true))`:
+
+```sql
+-- Postgres
+select "users"."id", "users"."name" from "users" where "users"."active" = $1
+
+-- MySQL
+select `users`.`id`, `users`.`name` from `users` where `users`.`active` = ?
+
+-- SQLite
+select "users"."id", "users"."name" from "users" where "users"."active" = ?
+```
+
+The parameter is `true` in each case. Parameters stay ordered and bound.
+
+## What parity means
+
+The reference is `drizzle-orm@0.44.4`, pinned. Comparisons use the rendered SQL string plus the ordered parameter list, case by case, for all three dialects.
+
+Dialect quirks are reproduced, not improved. If Drizzle quotes an identifier in an unexpected way, the port does the same. That is the point of the gate: a quiet improvement would be a parity failure.
+
+Three layers keep it honest:
+
+1. **Differential fixtures** — recorded Drizzle output for a fixed case set, hashed and checked in.
+2. **Database roundtrip** — the same statements executed against Postgres and MySQL, compared on real rows.
+3. **Static gallery** — every case rendered for all three targets and all three dialects.
+
+The playground is generated from the same fixtures the gates use, so it cannot describe a state the repository is not in.
+
+## When Drizzle moves
+
+The pin is deliberate. A Drizzle upgrade requires re-recording fixtures and reviewing the diff; the port does not silently follow a new release. See [Compatibility](/docs/compatibility/) for the current boundary.
+
+## Next
+
+- [Playground](/docs/playground/) shows the recorded cases.
+- [Compatibility](/docs/compatibility/) lists the known limits.
+
+---
+
+## Generate a schema
+
+URL: https://sql-builder.gntrees.com/docs/guides/generate-schema/
+
+The live database is the source of truth. The pipeline regenerates the Prisma mirror, then the IR, then the table modules.
+
+## 1. Pin Prisma
+
+Prisma's DMMF and generator helper are not semver-stable:
+
+```sh
+pnpm add -D prisma@7.10.1 @prisma/generator-helper@7.10.1
+```
+
+Prisma 7 reads the connection URL from `prisma.config.ts`. The schema file declares the datasource provider and schemas.
+
+## 2. Introspect the database
+
+```sh
+pnpm exec prisma db pull --force
+```
+
+This overwrites `prisma/schema.prisma` from the database. Do not hand-edit it as the primary source.
+
+## 3. Add the generator
+
+After introspection, add the generator to `prisma/schema.prisma`:
+
+```prisma
+generator ltSchema {
+  provider     = "node ./schema/prisma-generator.mjs"
+  output       = "../schema"
+  ignoreTables = "schema_migrations"
+}
+```
+
+`ignoreTables` is a comma-separated list of SQL table names that must not become accessors. The repository uses it to keep dbmate's bookkeeping table out of the output.
+
+Then run:
+
+```sh
+pnpm exec prisma generate
+pnpm run schema:generate
+```
+
+The first command writes `schema/schema.json` and `schema/unsupported.json`. The second emits the `.lt` table packages into `drizzle/src/generated/`.
+
+## 4. Handle unsupported columns
+
+By default, a column whose database type has no LT mapping fails codegen and names the column. For fixture experiments, `pnpm run schema:generate:allow` emits an operatorless `UnsupportedColumn` instead. The committed `unsupported.json` is the baseline that keeps the gap visible.
+
+## 5. Keep the generated tree current
+
+```sh
+pnpm run schema:check
+```
+
+This fails when the generated `.lt` would differ from the committed IR. In CI, the check runs after introspection and codegen, so a stale generated tree cannot merge quietly.
+
+## Output
+
+The emitted table module is a package with a typed struct, a table binding, and an `alias()` function:
+
+```lt
+export struct UsersTable {
+  embed table_info: Table
+  id: IntColumn
+  name: StrColumn
+  active: BoolColumn
+}
+
+export let users: UsersTable = UsersTable(...)
+```
+
+Use the binding directly in a query:
+
+```lt
+let d = create(postgres())
+let q = d.select().fields([users.id]).from(users)
+```
+
+## Next
+
+- [Schema codegen](/docs/concepts/codegen/) explains the generated files.
+- [CLI](/docs/reference/cli/) lists the exact subcommands and flags.
+
+---
+
+## First query
+
+URL: https://sql-builder.gntrees.com/docs/guides/first-query/
+
+This guide builds one query and follows it from Lingua Tungga source to a driver call.
+
+## The query
+
+```lt
+let d = create(postgres())
+let q = d.select()
+  .fields([users.id, users.name])
+  .from(users)
+  .where(users.active.eq(true))
+  .order_by([users.name.asc()])
+  .limit(10)
+build(q)
+```
+
+`d.select()` creates a `Select`. `fields` chooses the projection, `from` supplies the table, `where` adds an expression, and `order_by`/`limit` shape the result.
+
+## The rendered statement
+
+```sql
+select "users"."id", "users"."name" from "users"
+where "users"."active" = $1
+order by "users"."name" asc limit $2
+```
+
+```text
+params: [true, 10]
+```
+
+The values are parameters, not text in the SQL. The ordered parameter list is part of the result.
+
+## In an emitted host package
+
+The source API is fluent because Lingua Tungga supports receiver sugar. The emitted TypeScript package uses free functions:
+
+```ts
+import { create, select } from "../generated/drizzle/typescript/src/db";
+import { postgres } from "../generated/drizzle/typescript/src/dialect";
+import { asc, bool, eq } from "../generated/drizzle/typescript/src/expr";
+import { users } from "../generated/drizzle/typescript/src/generated/schema_table_users";
+import { build, fields, from, limit, orderBy, where } from "../generated/drizzle/typescript/src/select";
+import { LList } from "$rt";
+
+const db = create(postgres());
+let q = from(select(db), users.tableInfo);
+q = fields(q, new LList([users.id.asExpr, users.name.asExpr]));
+q = where(q, eq(users.active.asExpr, bool(true)));
+q = orderBy(q, new LList([asc(users.name.asExpr)]));
+q = limit(q, 10n);
+
+const result = build(q);
+if (result.tag !== "ok") throw new Error(result.values[0].tag);
+
+const { sql, params } = result.values[0];
+```
+
+Python uses `snake_case` (`from_`, `order_by`) and Go uses `PascalCase` (`From`, `OrderBy`) with explicit error returns. The generated package is the source of truth for exact names.
+
+## Execute it
+
+```ts
+const rows = await driver.query(sql, params);
+```
+
+The builder stops at `{ sql, params }`. It does not know your driver, connection, or transaction.
+
+## Next
+
+- [Joins and relations](/docs/guides/joins-and-relations/) adds a second table.
+- [DML and returning](/docs/guides/dml-and-returning/) covers writes.
+
+---
+
+## Joins and relations
+
+URL: https://sql-builder.gntrees.com/docs/guides/joins-and-relations/
+
+Foreign keys are generated as relation metadata. The metadata describes the columns; the join stays explicit.
+
+## Join with a generated relation
+
+```lt
+import schema_relations { posts_users } "./generated/schema_relations.lt"
+import relations { on } "./relations.lt"
+
+let d = create(postgres())
+let q = d
+  .select()
+  .fields([users.name, posts.title])
+  .from(users)
+  .inner_join(posts, on(posts_users))
+
+build(q)
+```
+
+```sql
+select "users"."name", "posts"."title" from "users"
+inner join "posts" on "posts"."user_id" = "users"."id"
+```
+
+`on(rel)` renders the forward or inverse condition in the form `from.column = to.column`. The binding name is the table pair: `posts_users` for posts → users, `users_posts` for the inverse.
+
+## Join with aliases
+
+Aliasing clones the table metadata and requalifies every column.
+
+```lt
+let u = users.alias("u")
+let p = posts.alias("p")
+let q = d
+  .select()
+  .fields([u.name, p.title])
+  .from(u)
+  .inner_join(p, on_alias(posts_users, "p", "u"))
+
+build(q)
+```
+
+```sql
+select "u"."name", "p"."title" from "users" "u"
+inner join "posts" "p" on "p"."user_id" = "u"."id"
+```
+
+`on_alias(rel, from_alias, to_alias)` takes the aliases in the direction of the join condition. Predicates on an aliased table must use the aliased column bindings (`u.id`, not `users.id`).
+
+## Composite foreign keys
+
+A composite key generates `CompositeRelationMeta`. Use `on_composite(rel)`; it combines every column pair with `AND`. For an aliased composite join, build the predicate from the aliased columns directly.
+
+## Join types
+
+The select builder exposes:
+
+- `left_join`
+- `inner_join`
+- `right_join`
+- `full_join`
+
+All take a table and an expression. An explicit column comparison is valid too:
+
+```lt
+.inner_join(posts, posts.user_id.eq_col(users.id))
+```
+
+## Next
+
+- [DML and returning](/docs/guides/dml-and-returning/) covers writes.
+- [Operators](/docs/reference/operators/) lists `eq_col` and the comparison operators.
+
+---
+
+## DML and returning
+
+URL: https://sql-builder.gntrees.com/docs/guides/dml-and-returning/
+
+The same `Db` and table bindings drive writes. Values are still bound parameters, and `build()` still returns SQL plus an ordered parameter list.
+
+## Insert one row
+
+```lt
+let d = create(postgres())
+let i = d
+  .insert(users)
+  .values([
+    users.name.assign("Ana"),
+    users.active.assign(true),
+  ])
+
+build(i)
+```
+
+Omitted columns fall back to the database default. Use `assign_null(column)` to write an explicit `NULL`.
+
+## Insert many rows
+
+```lt
+let i = d.insert(users).values_many([
+  [users.name.assign("Ana"), users.active.assign(true)],
+  [users.name.assign("Ben"), users.active.assign(false)],
+])
+```
+
+## Conflicts
+
+The insert builder exposes:
+
+- `on_conflict_do_nothing()`
+- `on_conflict_do_nothing_target(columns)`
+- `on_conflict_do_update(columns, assignments)`
+- `on_duplicate_key_update(assignments)`
+
+The last one is the MySQL form. Choose the method that matches your dialect rather than relying on a silent fallback.
+
+## Update
+
+```lt
+let u = d
+  .update(users)
+  .set([users.name.assign("Ana")])
+  .where(users.id.eq(1))
+
+build(u)
+```
+
+`set` takes assignments, and `where` takes an expression. An update without a `where` is allowed by the builder; add one unless you intend to touch every row.
+
+## Delete
+
+```lt
+let r = d
+  .delete(users)
+  .where(users.id.eq(1))
+  .returning([users.id])
+
+build(r)
+```
+
+## Returning
+
+`returning([...])` takes column expressions. `returning_all_columns()` requests the generated column set. Availability depends on the database and statement, so verify it against your target before relying on returned rows.
+
+## Nullable columns
+
+Nullable columns assign `Option<T>`:
+
+```lt
+users.email.assign(Some("ana@example.com"))
+users.email.assign(None)
+```
+
+Predicates still take raw values, for example `users.email.eq("ana@example.com")` or `users.email.is_null()`.
+
+## Next
+
+- [SQL builder](/docs/concepts/sql-builder/) shows the statement lifecycle.
+- [Compatibility](/docs/compatibility/) lists the current runtime boundary.
+
+---
+
+## Operators
+
+URL: https://sql-builder.gntrees.com/docs/reference/operators/
+
+In Lingua Tungga source, operators are methods on typed columns:
+
+```lt
+users.id.eq(1)
+users.name.ilike("%ana%")
+users.age.is_null()
+posts.user_id.eq_col(users.id)
+```
+
+The emitted host packages expose free functions with the host's naming style.
+
+## Every column type
+
+| Operator | Meaning |
+| --- | --- |
+| `eq(v)` | `=` |
+| `ne(v)` | `<>` |
+| `is_distinct_from(v)` / `is_not_distinct_from(v)` | null-safe comparison |
+| `is_null()` / `is_not_null()` | null predicate |
+| `asc()` / `desc()` | ordering expression |
+| `as_alias(name)` | projection alias |
+| `eq_col(other)` / `ne_col(other)` | column-to-column comparison |
+
+## Ordered types
+
+`Int`, `Float`, `Decimal`, `Uuid`, `Temporal`, and their nullable variants add:
+
+`gt`, `gte`, `lt`, `lte`, `in_list`, `not_in_list`, `between`, `not_between`.
+
+## Strings
+
+`Str` and `NullableStr` add:
+
+`like`, `not_like`, `ilike`, `not_ilike`.
+
+An `ilike` is dialect-sensitive; the rendered SQL follows the selected dialect.
+
+## Booleans
+
+`Bool` supports equality, null predicates, distinctness, ordering, and column comparison. It does not expose range operators.
+
+## Enums
+
+Enum columns support `eq`, `ne`, `is_distinct_from`, `is_not_distinct_from`, `in_list`, `not_in_list`, `is_null`, `is_not_null`, and `as_alias`. Values are enum variants, and the generated `*_value()` helper maps them to their database strings.
+
+## Free expression combinators
+
+Use these when the left side is already an `Expr`, not a typed column:
+
+| Function | Result |
+| --- | --- |
+| `and([...])` / `or([...])` / `not(expr)` | boolean composition |
+| `eq`, `ne`, `gt`, `gte`, `lt`, `lte` | comparisons between expressions |
+| `is_distinct_from`, `is_not_distinct_from` | null-safe comparisons |
+| `like`, `not_like`, `ilike`, `not_ilike` | text matching |
+| `in_list`, `not_in_list`, `between`, `not_between` | list and range predicates |
+| `is_null`, `is_not_null` | null predicates |
+| `raw(text)`, `raw_sql(sql)` | escape hatch |
+| `param(value)`, `int`, `float`, `str`, `bool`, `null_value` | literals |
+| `exists(query)`, `not_exists(query)`, `in_subquery(expr, query)` | subqueries |
+| `count`, `count_all`, `sum`, `avg`, `min`, `max` | aggregates |
+| `asc`, `desc`, `as_alias` | ordering and projection |
+
+## Naming in emitted packages
+
+The generated packages follow each host's conventions:
+
+- TypeScript: `isNull`, `isNotNull`, `inList`, `notInList`, `isDistinctFrom`, `asAlias`.
+- Python: `is_null`, `is_not_null`, `in_list`, `not_in_list`, `is_distinct_from`, `as_alias`.
+- Go: `IsNull`, `IsNotNull`, `InList`, `NotInList`, `IsDistinctFrom`, `AsAlias`.
+
+Check the generated package for the exact signature; the list above is the semantic surface.
+
+---
+
+## Schema types
+
+URL: https://sql-builder.gntrees.com/docs/reference/schema-types/
+
+The IR records a small type set. Codegen maps each IR type to a generated column package.
+
+## Mapping
+
+| Prisma / native type | IR type | Generated column |
+| --- | --- | --- |
+| `Int`, `BigInt` | `Int` | `IntColumn` |
+| `Float` | `Float` | `FloatColumn` |
+| `String` | `Str` | `StrColumn` |
+| `String @db.Uuid` | `Uuid` | `UuidColumn` (string value) |
+| `Boolean` | `Bool` | `BoolColumn` |
+| `Decimal` | `Decimal` | `DecimalColumn` (string value) |
+| `DateTime` | `Temporal` | `TemporalColumn` (ISO string value) |
+| enum | `Enum` | `schema_enum_<name>` column |
+| `Json`, `Bytes`, list/array | `Unsupported` | `UnsupportedColumn` |
+| unknown native type | `Unsupported` | `UnsupportedColumn` |
+
+`Decimal`, `Uuid`, and `Temporal` are distinct from `Str` on purpose. They share string-backed values today, but the separate types leave room for type-specific behavior without changing user code.
+
+## Nullability
+
+A nullable column uses a wrapper from `schema_nullable_<type>`:
+
+```text
+age: NullableIntColumn
+email: NullableStrColumn
+```
+
+Predicates take raw values:
+
+```lt
+users.email.eq("ana@example.com")
+users.age.is_null()
+```
+
+Assignments take `Option<T>`:
+
+```lt
+users.email.assign(Some("ana@example.com"))
+users.email.assign(None)
+```
+
+## Unsupported columns
+
+When a column has no mapping, codegen fails by default and lists it. With `--allow-unsupported`, it emits an `UnsupportedColumn` without operators. The feature is still recorded in `unsupported.json`; it is not silently ignored.
+
+## Naming
+
+The accessor name and the SQL name are separate. `name` is the identifier used in Lingua Tungga; `dbName` is written to SQL. Sanitization can add a trailing `_` for a reserved word. A collision after sanitization fails codegen rather than inventing a suffix.
+
+## Generated packages
+
+| Package | Type |
+| --- | --- |
+| `schema_int` | `IntColumn`, `NullableIntColumn` |
+| `schema_float` | `FloatColumn`, `NullableFloatColumn` |
+| `schema_str` | `StrColumn`, `NullableStrColumn` |
+| `schema_bool` | `BoolColumn`, `NullableBoolColumn` |
+| `schema_decimal` | `DecimalColumn`, nullable variant |
+| `schema_uuid` | `UuidColumn`, nullable variant |
+| `schema_temporal` | `TemporalColumn`, nullable variant |
+| `schema_enum_<name>` | enum, column, and value mapping |
+| `schema_unsupported` | operatorless `UnsupportedColumn` |
+
+## Next
+
+- [Operators](/docs/reference/operators/) lists what each column type supports.
+- [Schema IR](/docs/concepts/schema-ir/) explains `unsupported.json`.
+
+---
+
+## CLI
+
+URL: https://sql-builder.gntrees.com/docs/reference/cli/
+
+The binary is `sql-builder`. The repository scripts wrap the common calls, but the subcommands are public.
+
+## Top-level commands
+
+| Command | Purpose |
+| --- | --- |
+| `sql-builder pin` | Verify the pinned `lt` compiler. |
+| `sql-builder pin --write` | Record the current compiler instead of verifying it. |
+| `sql-builder build` | Emit the TypeScript, Python, and Go packages from `drizzle/src/index.lt`. |
+
+`build` writes to `generated/drizzle/{typescript,python,go}` and formats the Go output when `gofmt` is available.
+
+## Schema
+
+```sh
+sql-builder schema generate [options]
+sql-builder schema check [options]
+sql-builder schema from-dmmf --dmmf <file> --prisma-version <version> [options]
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--schema <file>` | IR path, default `schema/schema.json` |
+| `--unsupported <file>` | Unsupported report path |
+| `--out <dir>` | Generated output, default `drizzle/src/generated` |
+| `--allow-unsupported` | Emit `UnsupportedColumn` instead of failing |
+
+`generate` writes the table modules. `check` fails when the generated tree is stale. `from-dmmf` converts a Prisma DMMF JSON document into `schema.json` and `unsupported.json`; it accepts `--ignore-tables` as a comma-separated list.
+
+## Playground
+
+```sh
+sql-builder playground schema [--update] [--check]
+sql-builder playground drizzle
+```
+
+`schema` renders the DMMF → IR → LT gallery and can rewrite or verify the committed snapshots. `drizzle` stages the port cases, runs them across targets, and renders the parity gallery.
+
+## Parity
+
+```sh
+sql-builder parity differential
+sql-builder parity db
+```
+
+`differential` checks the frozen Drizzle fixture against the generated TypeScript package. `db` replays the frozen statements against Postgres and MySQL; it needs the test databases from `docker-compose.test.yml`.
+
+## Repository scripts
+
+| Script | Command |
+| --- | --- |
+| `pnpm run drizzle:build` | Emit all three packages |
+| `pnpm run drizzle:verify` | Typecheck, test, and parity |
+| `pnpm run schema:generate` | Generate table modules from IR |
+| `pnpm run schema:check` | Fail on generated-tree drift |
+| `pnpm run playground` | Build the Drizzle gallery |
+| `pnpm run schema:playground` | Build and check the schema gallery |
+| `pnpm run site:verify` | Typecheck, build, and verify the docs site |
+
+`drizzle:db` and `verify:local` add the database roundtrip and require Docker.
+
+## Next
+
+- [Dialects and parity](/docs/concepts/dialects-and-parity/) explains the fence around the oracle.
+- [Compatibility](/docs/compatibility/) records what the builder does not do.
+
+---
+
+## Evidence galleries
+
+URL: https://sql-builder.gntrees.com/docs/playground/
+
+The playground is evidence, not an editor. It reads recorded fixtures and renders what the port and the reference produced for the same case.
+
+Open the [playground](/playground/) for the interactive galleries.
+
+## What is shown
+
+- **Drizzle parity cases** — the `.lt` source, rendered output for TypeScript, Python, and Go, SQL and parameters for Postgres, MySQL, and SQLite, and the recorded Drizzle result.
+- **Schema codegen cases** — the Prisma DMMF input, the schema IR, the generated Lingua Tungga packages, and the expected shape.
+
+The galleries are generated by:
+
+```sh
+pnpm run playground
+pnpm run schema:playground
+```
+
+They are copied into the docs deployment, so the published evidence cannot describe a state the repository is not in. A deploy without the galleries fails when `SITE_REQUIRE_PLAYGROUND=1` is set.
+
+## How to read a case
+
+1. Start with the case title and the `why` note.
+2. Read the `.lt` source; this is the query the port actually ran.
+3. Compare the rendered SQL and ordered parameters with the recorded Drizzle line.
+4. A difference is a bug in the port, not a dialect feature.
+
+For the exact command surface, see [CLI](/docs/reference/cli/).
+
+---
+
+## Compatibility and limits
+
+URL: https://sql-builder.gntrees.com/docs/compatibility/
+
+The compatibility target is `drizzle-orm@0.44.4`, pinned. Parity means the rendered SQL string and the ordered parameter list match for the recorded cases.
+
+## Runtime boundary
+
+The builder returns:
+
+```ts
+{ sql: string; params: unknown[] }
+```
+
+It does not:
+
+- open a database connection;
+- execute queries or return rows;
+- manage transactions;
+- provide migrations or schema DDL;
+- perform relational query loading;
+- infer result types from the database.
+
+Your application supplies the driver and executes the SQL. The project ships a query builder and a schema codegen, not a database client.
+
+## Host API differences
+
+| Area | Drizzle | This port |
+| --- | --- | --- |
+| Host API | method chains | free functions in emitted packages (`from_`, `delete_`) |
+| Operators | `eq(column, value)` | column methods in LT source; free functions in hosts |
+| Table metadata | table properties | `users.table_info.*` |
+| Projection | object selection | `.fields([users.id])` |
+| Multi-row insert | array of objects | `.values_many([[...]])` |
+| `limit` / `offset` | parameters | parameters |
+
+These differences come from Lingua Tungga's type system and receiver sugar. They are documented rather than hidden behind a second API.
+
+## Schema boundary
+
+The IR models tables, columns, primary keys, indexes, enums, and foreign keys. It does not model check constraints, view definitions, partial-index predicates, row-level security, or exact native types. Those gaps are recorded in `unsupported.json` when they affect codegen.
+
+A column type without an LT mapping fails codegen by default. `--allow-unsupported` produces an operatorless `UnsupportedColumn`, which is explicit but not queryable.
+
+## Status
+
+The package is pre-1.0 (`0.0.1`). The builder and schema pipeline are feature-complete for the cases in the parity suite. The emitted Python and Go packages are held to the same fixture set but have fewer human users than TypeScript.
+
+Breaking changes before 1.0 are recorded in the [changelog](/docs/changelog/), and each one should name the fixture that motivated it.
+
+## What to check before adopting
+
+- Does your schema fit the IR boundary?
+- Does your driver accept ordered parameters in the dialect you selected?
+- Do you need transactions or relational loading? If so, this library is only the query layer.
+- Is pinning `drizzle-orm@0.44.4` acceptable for your compatibility window?
+
+---
+
+## Changelog
+
+URL: https://sql-builder.gntrees.com/docs/changelog/
+
+The package is pre-1.0. The schema IR has its own `version` field; the public host APIs follow the package version.
+
+## 0.0.1
+
+Current surface:
+
+- SQL builder with `Select`, `Insert`, `Update`, and `Delete`.
+- Postgres, MySQL, and SQLite rendering.
+- Free-function APIs in emitted TypeScript, Python, and Go packages.
+- Prisma DMMF → `schema.json` (IR v3) → typed table modules.
+- Relation metadata, aliases, composite foreign keys, and `on` / `on_alias` / `on_composite`.
+- Frozen parity fixtures against `drizzle-orm@0.44.4`.
+- Static parity and schema-codegen galleries.
+
+Known limits at this version:
+
+- no driver, transactions, relational loading, or migrations;
+- no result-type inference from the database;
+- Python and Go packages have fewer human users than TypeScript;
+- `unsupported.json` still records schema features outside the IR.
+
+## Versioning
+
+- The package uses semantic versioning after 1.0.
+- Before 1.0, a breaking change is allowed but must be recorded here with the fixture or case that exposed the need.
+- The schema IR `version` changes only when the IR shape or meaning changes, not when a database schema changes.
+
+## Next
+
+- [Compatibility and limits](/docs/compatibility/) for the current boundary.
+- [Dialects and parity](/docs/concepts/dialects-and-parity/) for the pinned oracle.
