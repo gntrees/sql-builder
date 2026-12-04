@@ -25,6 +25,16 @@ Generated output (`generated/drizzle/`, `*/playground/out/`) is never committed.
 
 ## Build and verify
 
+First run `pnpm run lt:pin` once: it builds the pinned Lingua Tungga compiler
+into `.lt/bin/lt`, which the CLI and the gates pick up automatically.
+
+```bash
+pnpm run lt:pin            # build the pinned lt into .lt/bin/lt
+pnpm run verify:all        # every CI gate locally (needs Docker + Go)
+pnpm run gates:fast        # pre-push subset: fmt, schema drift, parity
+pnpm run hooks:install     # enable the pre-push hook
+```
+
 ```bash
 pnpm run drizzle:build     # emit TypeScript, Python, and Go
 pnpm run drizzle:verify    # typecheck, vet, test all three targets, check parity

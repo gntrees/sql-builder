@@ -14,6 +14,8 @@ retired.
 | `schema/playground/**` | `pnpm run schema:playground` |
 | `crates/**`, `Cargo.toml` | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
 | `site/**` | `pnpm run site:verify` (butuh `generated/drizzle/typescript`; jalankan `pnpm run drizzle:build` dulu) |
+| Semua gate | `pnpm run verify:all` (butuh Docker, Go, dan `pnpm run lt:pin` sekali) |
+| Sebelum push | `pnpm run gates:fast`, atau `pnpm run hooks:install` untuk hook pre-push |
 | Shell script | `bash -n <script>` |
 
 `pnpm run drizzle:db` menjalankan roundtrip database dan membutuhkan Docker.
