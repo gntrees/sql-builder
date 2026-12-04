@@ -8,11 +8,18 @@ prerequisites:
   - basic TypeScript
   - familiarity with Drizzle or another SQL builder
 stability: experimental
+related:
+  - title: Getting started
+    url: /docs/getting-started/
+  - title: Schema IR
+    url: /docs/concepts/schema-ir/
+  - title: Compatibility and limits
+    url: /docs/compatibility/
 ---
 
-`sql-builder` is two things that share one pipeline:
+`sql-builder` combines two related capabilities that happen at different stages:
 
-1. **A SQL builder** whose TypeScript surface reads and behaves like Drizzle.
+1. **A SQL builder** with Drizzle-compatible query semantics and free-function APIs in its emitted host languages.
 2. **A schema codegen** that turns a Prisma DMMF document into typed table modules.
 
 Both are written once in [Lingua Tungga](https://github.com/gntrees/gntrees-lingua-tungga), a small statically typed language, and emitted as TypeScript, Python, and Go. The emitted builders produce the same SQL text and the same bound parameters as `drizzle-orm@0.44.4` for the same input.
@@ -42,9 +49,11 @@ The naming differences are the point. The behaviour is not supposed to differ at
 
 Comparisons are made on the rendered SQL string plus the ordered parameter list, case by case, for Postgres, MySQL, and SQLite:
 
-```ts
-// TypeScript
-db.select().from(users).where(eq(users.id, 1));
+```lt
+// Lingua Tungga source (fluent syntax; emitted host APIs use free functions)
+let d = create(postgres())
+let q = d.select().fields([users.id]).from(users).where(users.id.eq(1))
+select.build(q)
 
 // Postgres
 select "id" from "users" where "users"."id" = $1
@@ -69,9 +78,21 @@ Three layers, each with a different failure mode:
 
 The gallery is generated from the same fixtures the gates use, so it cannot describe a state the repository is not in.
 
+## Runtime boundary
+
+The builder returns SQL and an ordered list of bound parameters. It does not open a database
+connection, execute queries, or return rows; your application supplies a driver and executes the
+result. The project does not provide migrations.
+
 ## What this documentation covers
 
 These pages document the public surface: the schema pipeline, the builder's concepts and operators, the CLI, and the known limits. Internal planning notes stay out of the published site.
+
+- [Getting started](/docs/getting-started/) builds the emitted packages and runs a first query.
+- [Concepts](/docs/concepts/schema-ir/) explains the schema IR, codegen, statement builders, and dialects.
+- [Guides](/docs/guides/generate-schema/) covers schema generation, queries, joins, and DML.
+- [Reference](/docs/reference/operators/) lists operators, schema types, CLI commands, and the evidence galleries.
+- [Compatibility](/docs/compatibility/) states the runtime boundary and the differences from Drizzle.
 
 ## Status
 

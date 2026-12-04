@@ -1,6 +1,6 @@
 name: site
 
-# Verification only. Publishing is manual: `bun run site:release` builds the
+# Verification only. Publishing is manual: `npm run site:release` builds the
 # site and pushes `site/dist/client` to the `gh-pages` branch, which Pages
 # serves. Nothing is deployed from this workflow.
 
@@ -22,10 +22,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.12"
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: "1.4.5"
 
       - uses: actions/setup-python@v5
         with:
@@ -67,13 +63,12 @@ jobs:
           rm -rf .playground-deps node_modules
           mkdir -p .playground-deps
           printf '{"name":"playground-toolchain","private":true}\n' > .playground-deps/package.json
-          ( cd .playground-deps && bun add drizzle-orm@0.44.4 typescript@5 2>&1 | tee ../install.log )
+          npm install --prefix .playground-deps --no-audit --no-fund drizzle-orm@0.44.4 typescript@5 2>&1 | tee install.log
           mv .playground-deps/node_modules ./node_modules
           rm -rf .playground-deps
 
       - name: Install site dependencies
-        working-directory: site
-        run: bun install --frozen-lockfile
+        run: npm ci --prefix site
 
       - name: Emit the TypeScript port
         run: cargo run --quiet --bin sql-builder -- build
@@ -86,5 +81,4 @@ jobs:
       - name: Verify site
         env:
           SITE_REQUIRE_PLAYGROUND: "1"
-        run: bun run site:verify
-
+        run: npm run site:verify

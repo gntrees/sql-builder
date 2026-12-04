@@ -10,9 +10,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "bun run scripts/build.ts",
-    "verify": "tsc --noEmit && bun run scripts/demo-check.ts && bun run build && bun run scripts/verify.ts",
-    "deploy": "bun run scripts/deploy.ts"
+    "build": "node --experimental-strip-types scripts/build.ts",
+    "verify": "tsc --noEmit && tsx scripts/demo-check.ts && npm run build && node --experimental-strip-types scripts/verify.ts",
+    "deploy": "node --experimental-strip-types scripts/deploy.ts"
   },
   "dependencies": {
     "@solidjs/router": "2.0.1",
@@ -29,6 +29,7 @@
     "markdown-it": "15.0.3",
     "shiki": "4.6.0",
     "typescript": "5.9.3",
+    "tsx": "^4.20.6",
     "vite": "8.4.1"
   }
 }

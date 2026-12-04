@@ -25,12 +25,19 @@ export function llmsIndex(pages: DocPage[]): string {
     "",
     "Every page is available twice: as HTML for people, and as Markdown for agents. Append `index.md` to a page URL, or read `llms-full.txt` for the whole corpus in one file.",
     "",
+    "## Use it",
+    "",
+    "- Targets: TypeScript, Python, and Go.",
+    "- Dialects: Postgres, MySQL, and SQLite.",
+    "- The builder returns SQL text and an ordered parameter list. Your application supplies the driver; it does not open a connection, execute queries, or run migrations.",
+    "- Typed table modules come from Prisma DMMF through the schema codegen.",
+    "",
   ];
 
   for (const [section, group] of sections) {
     lines.push(`## ${section}`, "");
     for (const page of group) {
-      lines.push(`- [${page.title}](${page.url}index.md): ${oneLine(page.summary)}`);
+      lines.push(`- [${page.title}](${ORIGIN}${page.url}index.md): ${oneLine(page.summary)}`);
     }
     lines.push("");
   }
@@ -41,7 +48,7 @@ export function llmsIndex(pages: DocPage[]): string {
 export function llmsFull(pages: DocPage[]): string {
   const parts = pages.map((page) => {
     const body = matter(page.raw).content.trim();
-    return `## ${page.title}\n\nURL: ${page.url}\n\n${body}`;
+    return `## ${page.title}\n\nURL: ${ORIGIN}${page.url}\n\n${body}`;
   });
   return `${parts.join("\n\n---\n\n")}\n`;
 }

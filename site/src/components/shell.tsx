@@ -1,7 +1,7 @@
 import { useLocation } from "@solidjs/router";
 import { useHead } from "@solidjs/web";
 import { Toggle } from "@ui-sdk/solid/toggle";
-import { For, Show, createSignal, onSettled } from "solid-js";
+import { For, Show, createSignal, onCleanup, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { normalizeUrl, pageByUrl, pages, sections } from "~/docs";
 
@@ -55,36 +55,52 @@ function ThemeToggle() {
 const pagesByUrl = new Map(pages.map((page) => [page.url, page]));
 
 const FIXED_TITLES: Record<string, string> = {
+  "/": "One SQL builder for three languages — sql-builder",
   "/playground/": "Playground — sql-builder",
 };
 
 function Sidebar() {
+  let sidebar!: HTMLDetailsElement;
+
+  onSettled(() => {
+    const query = window.matchMedia("(max-width: 68rem)");
+    const sync = () => {
+      sidebar.open = !query.matches;
+    };
+    sync();
+    query.addEventListener("change", sync);
+    onCleanup(() => query.removeEventListener("change", sync));
+  });
+
   return (
-    <nav class="sidebar" aria-label="Documentation">
-      <For each={sections}>
-        {(section) => (
-          <div class="sidebar__group">
-            <p class="sidebar__label">{section.section}</p>
-            <ul>
-              <For each={section.urls}>
-                {(url) => {
-                  const page = pagesByUrl.get(url);
-                  return (
-                    <Show when={page}>
-                      {(entry) => (
-                        <li>
-                          <a href={entry().url}>{entry().title}</a>
-                        </li>
-                      )}
-                    </Show>
-                  );
-                }}
-              </For>
-            </ul>
-          </div>
-        )}
-      </For>
-    </nav>
+    <details class="sidebar" ref={sidebar} open>
+      <summary class="sidebar__summary">Documentation</summary>
+      <nav aria-label="Documentation">
+        <For each={sections}>
+          {(section) => (
+            <div class="sidebar__group">
+              <p class="sidebar__label">{section.section}</p>
+              <ul>
+                <For each={section.urls}>
+                  {(url) => {
+                    const page = pagesByUrl.get(url);
+                    return (
+                      <Show when={page}>
+                        {(entry) => (
+                          <li>
+                            <a href={entry().url}>{entry().title}</a>
+                          </li>
+                        )}
+                      </Show>
+                    );
+                  }}
+                </For>
+              </ul>
+            </div>
+          )}
+        </For>
+      </nav>
+    </details>
   );
 }
 
@@ -92,6 +108,7 @@ export function Shell(props: { children: JSX.Element }) {
   const location = useLocation();
   const page = () => pageByUrl(normalizeUrl(location.pathname));
   const isDocs = () => normalizeUrl(location.pathname).startsWith("/docs/");
+  const isHome = () => normalizeUrl(location.pathname) === "/";
   const [menuOpen, setMenuOpen] = createSignal(false);
 
   useHead(() => {
@@ -100,7 +117,7 @@ export function Shell(props: { children: JSX.Element }) {
     const title = fixed ?? (current ? `${current.title} — sql-builder` : "sql-builder — typed tables and one query builder for TS, Python, Go");
     const description = current
       ? current.summary
-      : "Typed tables and one query builder for TypeScript, Python, and Go, generated from a Prisma schema.";
+      : "A SQL builder and Prisma schema codegen written in Lingua Tungga and emitted as TypeScript, Python, and Go APIs for Postgres, MySQL, and SQLite.";
     return [
       { tag: "title", props: { children: title } },
       { tag: "meta", props: { name: "description", content: description } },
@@ -116,12 +133,9 @@ export function Shell(props: { children: JSX.Element }) {
 
       <header class="masthead nav">
         <a class="wordmark" href="/">
-          <span class="wordmark__mark" aria-hidden="true">
-            ▚
-          </span>
+          <span class="wordmark__mark" aria-hidden="true" />
           sql-builder
         </a>
-        <p class="masthead__note">Lingua Tungga → TypeScript, Python, Go</p>
         <button
           class="nav__toggle menu-toggle"
           type="button"
@@ -137,9 +151,11 @@ export function Shell(props: { children: JSX.Element }) {
           <a class="masthead__link" href="/docs/what-is-sql-builder/">
             Docs
           </a>
-          <a class="masthead__link" href="/playground/">
-            Playground
-          </a>
+          <Show when={!isHome()}>
+            <a class="masthead__link" href="/playground/">
+              Playground
+            </a>
+          </Show>
           <a class="masthead__link" href="https://github.com/gntrees/sql-builder">
             GitHub
           </a>
@@ -157,13 +173,22 @@ export function Shell(props: { children: JSX.Element }) {
       </div>
 
       <footer class="colophon">
-        <p>MIT licensed. Generated pages stay in sync with the repository.</p>
+        <p class="colophon__brand">
+          <span class="wordmark__mark" aria-hidden="true" />
+          <span>MIT licensed. Generated pages stay in sync with the repository.</span>
+        </p>
         <p class="colophon__meta">
-          <a href="/llms.txt">llms.txt</a>
+          <a href="/docs/what-is-sql-builder/">Docs</a>
           <span aria-hidden="true">·</span>
-          <a href="/docs/what-is-sql-builder/index.md">Markdown</a>
+          <Show when={!isHome()}>
+            <a href="/playground/">Playground</a>
+            <span aria-hidden="true">·</span>
+          </Show>
+          <a href="/llms.txt" target="_blank" rel="noreferrer">llms.txt</a>
           <span aria-hidden="true">·</span>
-          <a href="https://github.com/gntrees/sql-builder">Source</a>
+          <a href="/docs/what-is-sql-builder/index.md" target="_blank" rel="noreferrer">Markdown</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/gntrees/sql-builder">GitHub</a>
         </p>
       </footer>
     </div>

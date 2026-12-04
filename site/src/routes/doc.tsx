@@ -35,7 +35,12 @@ export default function Doc() {
                 {doc().stability}
               </span>
               <span class="tag">For {doc().audience}</span>
-              <a class="tag tag--link" href={`${doc().url}index.md`}>
+              <a
+                class="tag tag--link"
+                href={`${doc().url}index.md`}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Markdown
               </a>
             </div>

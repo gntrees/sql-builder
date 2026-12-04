@@ -29,7 +29,7 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 | Database roundtrip | `bun run drizzle:db` (needs Docker) |
 | Playground / evidence | `bun run playground`, `bun run schema:playground` |
 | Rust workspace (`crates/**`) | `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` |
-| Public site (`site/**`) | `bun run site:verify` |
+| Public site (`site/**`) | `npm run site:verify` (Node.js 22.12+) |
 | Frozen oracle refresh | `bun run oracle:differential`, `bun run oracle:db` (Bun, oracle boundary only) |
 | Before a release | `bun run verify:local` |
 

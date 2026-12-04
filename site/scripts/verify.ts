@@ -24,6 +24,9 @@ check(existsSync(join(clientDir, "404.html")), "missing 404.html");check(existsS
 check(existsSync(join(clientDir, "search.json")), "missing search.json");
 check(existsSync(join(clientDir, "CNAME")), "missing CNAME");
 check(existsSync(join(clientDir, ".nojekyll")), "missing .nojekyll");
+check(existsSync(join(clientDir, "favicon.svg")), "missing favicon.svg");
+check(existsSync(join(clientDir, "brand/tree.svg")), "missing brand/tree.svg");
+check(existsSync(join(clientDir, "brand/tree-mark.svg")), "missing brand/tree-mark.svg");
 
 for (const page of pages) {
   const path = page.url.replace(/^\/+|\/+$/g, "");
@@ -42,16 +45,45 @@ for (const page of pages) {
   check(html.includes("<title>"), `${htmlPath}: no <title> in the served HTML`);
 }
 
-for (const required of ["# sql-builder", "Base URL: https://sql-builder.gntrees.com/", "index.md"]) {
+for (const required of ["# sql-builder", "Base URL: https://sql-builder.gntrees.com/", "## Use it", "index.md"]) {
   check(llms.includes(required), `llms.txt missing ${required}`);
 }
 
 if (existsSync(join(clientDir, "index.html"))) {
   const home = read("index.html");
   check(!home.includes('<div id="app"></div>'), "index.html: home page was not prerendered");
-  check(home.includes("Write the schema and the query once"), "index.html: home headline is missing");
-  check(home.includes("drizzle-orm@0.44.4"), "index.html: demo comparison is missing");
-  check(home.includes('data-demo-ready="true"'), "index.html: demo is missing from the prerendered page");
+  check(
+    home.includes("One SQL builder for three languages."),
+    "index.html: home headline is missing",
+  );
+  check(
+    (home.match(/<section\b/g) ?? []).length === 3,
+    "index.html: home should contain the hero, graph, and project context sections",
+  );
+  check(home.includes('data-visual="pipeline"'), "index.html: pipeline graph is missing");
+  check(
+    home.includes("Postgres") &&
+      home.includes("Rendered SQL") &&
+      home.includes("[true, 10]") &&
+      home.includes("tok-keyword"),
+    "index.html: highlighted database SQL example is missing",
+  );
+  check(
+    home.includes("find-active-users.lt") && home.includes("tok-function"),
+    "index.html: highlighted Lingua Tungga query example is missing",
+  );
+  check(
+    ["TypeScript", "Python", "Go", "Postgres", "MySQL", "SQLite"].every((target) =>
+      home.includes(target),
+    ),
+    "index.html: target language or database options are missing",
+  );
+  check(home.includes("<select"), "index.html: language and database dropdowns are missing");
+  check(home.includes("Copy agent prompt"), "index.html: copy prompt action is missing");
+  check(home.includes("Rebuilding a service in another language"), "index.html: user-focused context is missing");
+  check(home.includes("<footer") && !home.includes("Playground"), "index.html: footer is missing or still links to the playground");
+  check(!home.includes("Lingua Tungga →"), "index.html: removed masthead note is still present");
+  check(!home.includes("See it run"), "index.html: removed demo section is still present");
 }
 
 if (process.env["SITE_REQUIRE_PLAYGROUND"] === "1") {

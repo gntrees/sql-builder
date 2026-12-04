@@ -6,6 +6,8 @@ import MarkdownIt, {
   type StateCore,
   type Token,
 } from "markdown-it";
+import githubDarkHighContrast from "@shikijs/themes/github-dark-high-contrast";
+import githubLightHighContrast from "@shikijs/themes/github-light-high-contrast";
 import { createHighlighter, type Highlighter } from "shiki";
 
 export type Heading = {
@@ -36,7 +38,7 @@ let highlighter: Highlighter | undefined;
 export async function prepareHighlighter(): Promise<void> {
   if (highlighter) return;
   highlighter = await createHighlighter({
-    themes: ["github-light", "github-dark"],
+    themes: [githubLightHighContrast, githubDarkHighContrast],
     langs: LANGS,
   });
 }
@@ -159,11 +161,12 @@ export function renderMarkdown(source: string): { html: string; headings: Headin
 
   md.options.highlight = (code, language) => {
     const requested = language.trim().toLowerCase();
-    const lang = highlighter?.getLoadedLanguages().includes(requested) ? requested : "text";
+    const resolved = requested === "lt" ? "ts" : requested;
+    const lang = highlighter?.getLoadedLanguages().includes(resolved) ? resolved : "text";
     if (!highlighter) return `<pre class="code code--plain"><code>${escapeHtml(code)}</code></pre>`;
     const html = highlighter.codeToHtml(code, {
       lang,
-      themes: { light: "github-light", dark: "github-dark" },
+      themes: { light: "github-light-high-contrast", dark: "github-dark-high-contrast" },
       defaultColor: false,
     });
     const label = language.trim() || "text";

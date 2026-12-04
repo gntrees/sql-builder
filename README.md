@@ -29,7 +29,7 @@ Generated output (`generated/drizzle/`, `*/playground/out/`) is never committed.
 bun run drizzle:build     # emit TypeScript, Python, and Go
 bun run drizzle:verify    # typecheck, vet, test all three targets, check parity
 bun run schema:check      # IR drift check
-bun run site:verify       # typecheck, build, and validate the docs site
+npm run site:verify       # typecheck, build, and validate the docs site
 ```
 
 `bun run drizzle:db` adds the Postgres and MySQL roundtrip and needs Docker.
@@ -45,9 +45,12 @@ cargo test --workspace
 
 ## Working on the docs site
 
+The site toolchain uses Node.js 22.12+ and npm:
+
 ```bash
-bun run site:dev          # Vite dev server with live content reload
-bun run site:build        # prerender HTML, Markdown twins, llms.txt
+npm ci --prefix site
+npm run site:dev          # Vite dev server with live content reload
+npm run site:build        # prerender HTML, Markdown twins, llms.txt
 ```
 
 Content lives in `site/content/**/*.md`. Every page is served twice: as HTML for
@@ -64,12 +67,12 @@ GitHub Pages serves the `gh-pages` branch, which is not compiled by GitHub.
 Publish from a machine with the full toolchain:
 
 ```bash
-bun run site:release
+npm run site:release
 ```
 
 That emits the TypeScript port, rebuilds both galleries, runs `site:verify`,
 then force-pushes `site/dist/client` to `gh-pages`. To publish an already-built
-`site/dist/client`, run `bun run site:deploy`. The branch is standalone: its
+`site/dist/client`, run `npm run site:deploy`. The branch is standalone: its
 history records deployments, and `main` stays free of build output.
 
 In the repository settings, Pages must point at the `gh-pages` branch (root),
