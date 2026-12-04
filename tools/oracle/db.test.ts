@@ -2,9 +2,10 @@
 // server and return the expected rows.
 //
 // Run through drizzle/verify-db.sh (starts Postgres + MySQL via docker).
-import { SQL } from "bun";
+import { readFile } from "node:fs/promises";
 import { flushRecords, recordSql } from "./db-record";
-import { afterAll, describe, expect, test } from "bun:test";
+import { mysqlDriver, postgresDriver, type Driver } from "./drivers";
+import { after as afterAll, describe, expect, test } from "./harness";
 
 import { LList } from "../../generated/drizzle/typescript/_lingua_rt";
 import * as ltdb from "../../generated/drizzle/typescript/src/db";
@@ -59,8 +60,8 @@ function unwrap(result: any): Query {
   return { sql: rendered.sql, params: rendered.params.items.map(native) };
 }
 
-async function applyDdl(sql: SQL, path: string): Promise<void> {
-  const text = await Bun.file(path).text();
+async function applyDdl(sql: Driver, path: string): Promise<void> {
+  const text = await readFile(path, "utf8");
   const body = text
     .split("\n")
     .filter((line) => !line.trimStart().startsWith("--"))
@@ -98,7 +99,7 @@ function insertRows(db: ltdb.Db, table: ltsch.Table, rows: [string, number][]) {
 }
 
 describeDb("postgres roundtrip", () => {
-  const sql = recordSql(new SQL({ url: PG_URL, max: 1 } as any));
+  const sql = recordSql(postgresDriver(PG_URL));
   const db = ltdb.create(postgresDialect());
 
   afterAll(async () => {
@@ -171,7 +172,7 @@ describeDb("postgres roundtrip", () => {
 });
 
 describeDb("mysql roundtrip", () => {
-  const sql = recordSql(new SQL({ url: MYSQL_URL, allowPublicKeyRetrieval: true, max: 1 } as any));
+  const sql = recordSql(mysqlDriver(MYSQL_URL));
   const db = ltdb.create(mysqlDialect());
 
   afterAll(async () => {
