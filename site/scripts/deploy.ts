@@ -21,14 +21,14 @@ function requireFile(path: string, hint: string): void {
   }
 }
 
-requireFile(join(dist, "index.html"), "run `npm run site:build` first");
+requireFile(join(dist, "index.html"), "run `pnpm run site:build` first");
 requireFile(
   join(dist, "playground/drizzle/index.html"),
-  "run `npm run playground` and `npm run schema:playground` before building the site",
+  "run `pnpm run playground` and `pnpm run schema:playground` before building the site",
 );
 requireFile(
   join(dist, "playground/schema/index.html"),
-  "run `npm run playground` and `npm run schema:playground` before building the site",
+  "run `pnpm run playground` and `pnpm run schema:playground` before building the site",
 );
 
 const remote = run("git", ["remote", "get-url", "origin"], repoRoot);

@@ -21,7 +21,7 @@ The current pre-1.0 packages are emitted from this repository. They are not a se
 ## Build the packages
 
 ```sh
-npm run drizzle:build
+pnpm run drizzle:build
 ```
 
 The build runs the pinned Lingua Tungga compiler and writes three packages:

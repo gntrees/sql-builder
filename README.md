@@ -19,21 +19,21 @@ Documentation: <https://sql-builder.gntrees.com>
 | `crates/schema` | Schema IR and codegen library |
 | `crates/playground` | Static evidence renderers for the parity and schema galleries |
 | `site/` | Public documentation site (Vite + Solid 2, fully static) |
-| `tools/oracle` | The only Bun boundary for recording Drizzle fixtures |
+| `tools/oracle` | Frozen Drizzle fixtures and the Node recorder |
 
 Generated output (`generated/drizzle/`, `*/playground/out/`) is never committed.
 
 ## Build and verify
 
 ```bash
-bun run drizzle:build     # emit TypeScript, Python, and Go
-bun run drizzle:verify    # typecheck, vet, test all three targets, check parity
-bun run schema:check      # IR drift check
-npm run site:verify       # typecheck, build, and validate the docs site
+pnpm run drizzle:build     # emit TypeScript, Python, and Go
+pnpm run drizzle:verify    # typecheck, vet, test all three targets, check parity
+pnpm run schema:check      # IR drift check
+pnpm run site:verify       # typecheck, build, and validate the docs site
 ```
 
-`bun run drizzle:db` adds the Postgres and MySQL roundtrip and needs Docker.
-`bun run verify:local` runs the local gates end to end.
+`pnpm run drizzle:db` adds the Postgres and MySQL roundtrip and needs Docker.
+`pnpm run verify:local` runs the local gates end to end.
 
 The Rust workspace is checked separately:
 
@@ -45,12 +45,12 @@ cargo test --workspace
 
 ## Working on the docs site
 
-The site toolchain uses Node.js 22.12+ and npm:
+The site toolchain uses Node.js 22.12+ and pnpm:
 
 ```bash
-npm ci --prefix site
-npm run site:dev          # Vite dev server with live content reload
-npm run site:build        # prerender HTML, Markdown twins, llms.txt
+pnpm install                # installs the root and site workspaces
+pnpm run site:dev          # Vite dev server with live content reload
+pnpm run site:build        # prerender HTML, Markdown twins, llms.txt
 ```
 
 Content lives in `site/content/**/*.md`. Every page is served twice: as HTML for
@@ -58,7 +58,7 @@ people and as `index.md` for agents, with `llms.txt` and `llms-full.txt` at the
 root. The build fails if a page is missing either form.
 
 The `/playground` page embeds the two static galleries. Locally they are
-optional (`bun run playground`, `bun run schema:playground`); CI sets
+optional (`pnpm run playground`, `pnpm run schema:playground`); CI sets
 `SITE_REQUIRE_PLAYGROUND=1` so a deploy without them fails.
 
 ## Publishing
@@ -67,12 +67,12 @@ GitHub Pages serves the `gh-pages` branch, which is not compiled by GitHub.
 Publish from a machine with the full toolchain:
 
 ```bash
-npm run site:release
+pnpm run site:release
 ```
 
 That emits the TypeScript port, rebuilds both galleries, runs `site:verify`,
 then force-pushes `site/dist/client` to `gh-pages`. To publish an already-built
-`site/dist/client`, run `npm run site:deploy`. The branch is standalone: its
+`site/dist/client`, run `pnpm run site:deploy`. The branch is standalone: its
 history records deployments, and `main` stays free of build output.
 
 In the repository settings, Pages must point at the `gh-pages` branch (root),

@@ -25,7 +25,7 @@ Halaman output: `schema/playground/out/index.html` (gitignored), bisa dibuka lew
 ## Menjalankan
 
 ```sh
-bun run schema:playground
+pnpm run schema:playground
 ```
 
 `lt` dicari dari `LT_BIN`, sibling checkout
@@ -42,7 +42,7 @@ cargo run --quiet --bin sql-builder -- playground schema --update
 `evidence.json` mencatat status IR dan `lt check` per kasus. Gate lokal:
 
 ```sh
-bun run schema:playground
+pnpm run schema:playground
 git diff --exit-code -- schema/playground/evidence.json
 ```
 

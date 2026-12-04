@@ -66,13 +66,13 @@ sql-builder parity db
 
 | Script | Command |
 | --- | --- |
-| `npm run drizzle:build` | Emit all three packages |
-| `npm run drizzle:verify` | Typecheck, test, and parity |
-| `npm run schema:generate` | Generate table modules from IR |
-| `npm run schema:check` | Fail on generated-tree drift |
-| `npm run playground` | Build the Drizzle gallery |
-| `npm run schema:playground` | Build and check the schema gallery |
-| `npm run site:verify` | Typecheck, build, and verify the docs site |
+| `pnpm run drizzle:build` | Emit all three packages |
+| `pnpm run drizzle:verify` | Typecheck, test, and parity |
+| `pnpm run schema:generate` | Generate table modules from IR |
+| `pnpm run schema:check` | Fail on generated-tree drift |
+| `pnpm run playground` | Build the Drizzle gallery |
+| `pnpm run schema:playground` | Build and check the schema gallery |
+| `pnpm run site:verify` | Typecheck, build, and verify the docs site |
 
 `drizzle:db` and `verify:local` add the database roundtrip and require Docker.
 
