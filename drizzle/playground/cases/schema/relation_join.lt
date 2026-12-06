@@ -1,12 +1,13 @@
-import dialect { Dialect } "./dialect.lt"
-import schema_relations { posts_users } "./generated/schema_relations.lt"
-import schema_table_posts { posts } "./generated/schema_table_posts.lt"
-import schema_table_users { users } "./generated/schema_table_users.lt"
-import relations { on } "./relations.lt"
-import select { Select } "./select.lt"
-import support "./support.lt"
 
 package case_schema_relation_join {
+  import dialect { Dialect }
+  import schema_relations { posts_users }
+  import schema_table_posts { posts }
+  import schema_table_users { users }
+  import relations { on }
+  import select { Select }
+  import support
+
   export fn q() -> Select {
     let joined = select.inner_join(select.from(select.create(), users), posts, on(posts_users))
     select.fields(joined, [users.name, posts.title])

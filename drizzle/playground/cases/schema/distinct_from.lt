@@ -1,9 +1,10 @@
-import dialect { Dialect } "./dialect.lt"
-import schema_table_users { users } "./generated/schema_table_users.lt"
-import select { Select } "./select.lt"
-import support "./support.lt"
 
 package case_schema_distinct_from {
+  import dialect { Dialect }
+  import schema_table_users { users }
+  import select { Select }
+  import support
+
   export fn q() -> Select {
     select.where(
       select.fields(select.from(select.create(), users), [users.age]),

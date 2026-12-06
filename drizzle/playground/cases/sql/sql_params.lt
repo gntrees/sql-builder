@@ -1,9 +1,10 @@
-import sql_core { Sql } "./sql_core.lt"
-import sql_tag { sql } "./sql_tag.lt"
-import dialect { Dialect } "./dialect.lt"
-import support "./support.lt"
 
 package case_sql_params {
+  import sql_core { Sql }
+  import sql_tag { sql }
+  import dialect { Dialect }
+  import support
+
   export fn q() -> Sql {
     sql(
       ["select ", ", ", ", ", ""],
