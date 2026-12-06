@@ -1,11 +1,11 @@
 import { LList } from "$rt";
-import { create, select as dbSelect } from "$gen/db";
-import { mysql, postgres, sqlite } from "$gen/dialect";
+import { _lt_db_create as create, _lt_db_select as dbSelect } from "$gen/db";
+import { _lt_dialect_mysql as mysql, _lt_dialect_postgres as postgres, _lt_dialect_sqlite as sqlite } from "$gen/dialect";
 import * as expr from "$gen/expr";
-import { posts } from "$gen/generated/schema_table_posts";
-import { users } from "$gen/generated/schema_table_users";
-import { build, fields, from, limit, orderBy, where } from "$gen/select";
-import type { Value } from "$gen/value";
+import { _lt_schema_table_posts_posts as posts } from "$gen/generated/schema_table_posts";
+import { _lt_schema_table_users_users as users } from "$gen/generated/schema_table_users";
+import { _lt_select_build as build, _lt_select_fields as fields, _lt_select_from as from, _lt_select_limit as limit, _lt_select_orderBy as orderBy, _lt_select_where as where } from "$gen/select";
+import type { _lt_value_Value as Value } from "$gen/value";
 import { columnMeta, inputFor, type DemoState } from "./state";
 
 export type Query = { sql: string; params: unknown[] };
@@ -47,15 +47,15 @@ function condition(state: DemoState): unknown {
   if (!meta) return null;
 
   const left = columnExpr(state, filter.column).asExpr as never;
-  if (filter.op === "isNull") return expr.isNull(left);
-  if (filter.op === "like") return expr.like(left, expr.str(filter.value) as never);
+  if (filter.op === "isNull") return expr._lt_expr_isNull(left);
+  if (filter.op === "like") return expr._lt_expr_like(left, expr._lt_expr_str(filter.value) as never);
 
   const value = inputFor(meta, filter.value);
-  const right = typeof value === "boolean" ? expr.bool(value) : typeof value === "number" ? expr.int(BigInt(value)) : expr.str(String(value));
+  const right = typeof value === "boolean" ? expr._lt_expr_bool(value) : typeof value === "number" ? expr._lt_expr_int(BigInt(value)) : expr._lt_expr_str(String(value));
 
-  if (filter.op === "gt") return expr.gt(left, right as never);
-  if (filter.op === "lt") return expr.lt_(left, right as never);
-  return expr.eq(left, right as never);
+  if (filter.op === "gt") return expr._lt_expr_gt(left, right as never);
+  if (filter.op === "lt") return expr._lt_expr_lt(left, right as never);
+  return expr._lt_expr_eq(left, right as never);
 }
 
 export function runOurs(state: DemoState): Query {
@@ -73,7 +73,7 @@ export function runOurs(state: DemoState): Query {
 
   if (state.order) {
     const target = columnExpr(state, state.order.column).asExpr as never;
-    query = orderBy(query, new LList([state.order.dir === "asc" ? expr.asc(target) : expr.desc(target)]));
+    query = orderBy(query, new LList([state.order.dir === "asc" ? expr._lt_expr_asc(target) : expr._lt_expr_desc(target)]));
   }
 
   if (state.limit && state.limit > 0) {

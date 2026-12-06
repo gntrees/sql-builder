@@ -1,23 +1,22 @@
-import core { Rendered } "./core.lt"
-import db { Db } "./db.lt"
-import delete { Delete } "./delete.lt"
-import dialect { Dialect } "./dialect.lt"
-import expr { Expr } "./expr.lt"
-import insert { Insert } "./insert.lt"
-import mysql_core { int } "./mysql_core.lt"
-import pg_core { integer } "./pg_core.lt"
-import relations { on } "./relations.lt"
-import schema { Column, Table, Assignment } "./schema.lt"
-import schema_all "./generated/schema_all.lt"
-import schema_relations { all_relations } "./generated/schema_relations.lt"
-import select { Select } "./select.lt"
-import sql_core { Sql, SqlChunk } "./sql_core.lt"
-import sql_tag { sql } "./sql_tag.lt"
-import sqlite_core { blob } "./sqlite_core.lt"
-import update { Update } "./update.lt"
-// Entry point untuk `lt build`: mengimpor seluruh package supaya ikut ter-emit.
-// Tidak ada deklarasi telanjang di top-level, jadi file ini tetap butuh package.
+// Entry point untuk `lt build`: re-export satu nama dari setiap package supaya
+// loader memuat dan meng-emit semuanya. Import `export` selalu dianggap terpakai.
 
 package drizzle_index {
-  export struct Root {}
+  export import core { Rendered }
+  export import db { Db }
+  export import delete { Delete }
+  export import dialect { Dialect }
+  export import expr { Expr }
+  export import insert { Insert }
+  export import mysql_core { int }
+  export import pg_core { integer }
+  export import relations { on }
+  export import schema { Column, Table, Assignment }
+  export import schema_all { Root }
+  export import schema_relations { all_relations }
+  export import select { Select }
+  export import sql_core { Sql, SqlChunk }
+  export import sql_tag { sql }
+  export import sqlite_core { blob }
+  export import update { Update }
 }

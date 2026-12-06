@@ -1,7 +1,8 @@
-import sql_core { Sql, append, identifier, raw } "./sql_core.lt"
-import expr { Expr, ColumnRef } "./expr.lt"
 
 package schema {
+  import sql_core { Sql, append, identifier, raw }
+  import expr { Expr, ColumnRef }
+
   /// Definisi satu kolom.
   export struct Column {
     name: Str

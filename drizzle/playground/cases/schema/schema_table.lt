@@ -1,10 +1,11 @@
-import sql_core { Sql } "./sql_core.lt"
-import schema { Table } "./schema.lt"
-import dialect { Dialect } "./dialect.lt"
-import support "./support.lt"
-import pg_core "./pg_core.lt"
 
 package case_schema_table {
+  import sql_core { Sql }
+  import schema { Table }
+  import dialect { Dialect }
+  import support
+  import pg_core
+
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }

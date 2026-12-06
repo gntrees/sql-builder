@@ -1,8 +1,9 @@
-import sql_core { Sql, raw } "./sql_core.lt"
-import dialect { Dialect } "./dialect.lt"
-import support "./support.lt"
 
 package case_sql_raw {
+  import sql_core { Sql, raw }
+  import dialect { Dialect }
+  import support
+
   export fn q() -> Sql {
     raw("select 1")
   }

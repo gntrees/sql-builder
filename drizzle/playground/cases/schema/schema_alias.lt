@@ -1,11 +1,12 @@
-import expr { Expr } "./expr.lt"
-import sql_core { Sql } "./sql_core.lt"
-import schema { Table } "./schema.lt"
-import dialect { Dialect } "./dialect.lt"
-import support "./support.lt"
-import pg_core "./pg_core.lt"
 
 package case_schema_alias {
+  import expr { Expr }
+  import sql_core { Sql }
+  import schema { Table }
+  import dialect { Dialect }
+  import support
+  import pg_core
+
   export fn q() -> Sql {
     let tb = schema.with_alias("users", "u", [pg_core.serial("id")])
     expr.to_sql(schema.col(tb, "id"))

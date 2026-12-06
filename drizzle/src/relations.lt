@@ -1,8 +1,9 @@
-import sql_core { Sql, append, identifier, raw } "./sql_core.lt"
-import expr { Expr } "./expr.lt"
-import schema_relations { RelationMeta, CompositeRelationMeta } "./generated/schema_relations.lt"
 
 package relations {
+  import sql_core { Sql, append, identifier, raw }
+  import expr { Expr }
+  import schema_relations { RelationMeta, CompositeRelationMeta }
+
   fn qualified(schema: Str, table: Str, column: Str) -> Sql {
     let column_ref = append(
       identifier(table),

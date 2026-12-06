@@ -1,11 +1,12 @@
-import expr { Expr } "./expr.lt"
-import schema { Table } "./schema.lt"
-import dialect { Dialect } "./dialect.lt"
-import support "./support.lt"
-import pg_core "./pg_core.lt"
-import select { Select } "./select.lt"
 
 package case_select_where {
+  import expr { Expr }
+  import schema { Table }
+  import dialect { Dialect }
+  import support
+  import pg_core
+  import select { Select }
+
   fn t() -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }

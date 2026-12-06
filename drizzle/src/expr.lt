@@ -1,6 +1,7 @@
-import sql_core "./sql_core.lt"
 
 package expr {
+  import sql_core
+
   /// Rujukan satu kolom: tabel (atau alias), nama kolom, dan metadata tipe.
   export struct ColumnRef {
     schema: Option<Str>

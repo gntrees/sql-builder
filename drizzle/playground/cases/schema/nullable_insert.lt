@@ -1,9 +1,10 @@
-import dialect { Dialect } "./dialect.lt"
-import schema_table_users { users } "./generated/schema_table_users.lt"
-import insert "./insert.lt"
-import support "./support.lt"
 
 package case_schema_nullable_insert {
+  import dialect { Dialect }
+  import schema_table_users { users }
+  import insert
+  import support
+
   export fn q(d: Dialect) -> Str {
     let row = [
       users.age.assign(Some(18)),

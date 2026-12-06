@@ -21,10 +21,10 @@ import { alias, integer, pgSchema, pgTable, serial, text } from "drizzle-orm/pg-
 import { PgDialect } from "drizzle-orm/pg-core";
 
 import { LList } from "../../generated/drizzle/typescript/_lingua_rt";
-import { mysql, postgres, sqlToQuery } from "../../generated/drizzle/typescript/src/dialect";
-import { append, bool, float, identifier, int, nullValue, param, raw, str } from "../../generated/drizzle/typescript/src/sql_core";
-import type { Sql } from "../../generated/drizzle/typescript/src/sql_core";
-import { Value } from "../../generated/drizzle/typescript/src/value";
+import { _lt_dialect_mysql as mysql, _lt_dialect_postgres as postgres, _lt_dialect_sqlToQuery as sqlToQuery } from "../../generated/drizzle/typescript/src/dialect";
+import { _lt_sql_core_append as append, _lt_sql_core_bool as bool, _lt_sql_core_float as float, _lt_sql_core_identifier as identifier, _lt_sql_core_int as int, _lt_sql_core_nullValue as nullValue, _lt_sql_core_param as param, _lt_sql_core_raw as raw, _lt_sql_core_str as str } from "../../generated/drizzle/typescript/src/sql_core";
+import type { _lt_sql_core_Sql as Sql } from "../../generated/drizzle/typescript/src/sql_core";
+import { _lt_value_Value as Value } from "../../generated/drizzle/typescript/src/value";
 
 
 import * as ltsql from "../../generated/drizzle/typescript/src/sql_core";
@@ -36,11 +36,11 @@ import * as ltins from "../../generated/drizzle/typescript/src/insert";
 import * as ltupd from "../../generated/drizzle/typescript/src/update";
 import * as ltdel from "../../generated/drizzle/typescript/src/delete";
 import * as ltdb from "../../generated/drizzle/typescript/src/db";
-import { col, plain, ref, withAlias, withSchema, withSchemaAlias } from "../../generated/drizzle/typescript/src/schema";
-import { integer as pgInteger, serial as ltSerial, text as ltText } from "../../generated/drizzle/typescript/src/pg_core";
-import { int as ltMyInt, varchar as ltMyVarchar } from "../../generated/drizzle/typescript/src/mysql_core";
-import { integer as ltSqInt, text as ltSqText } from "../../generated/drizzle/typescript/src/sqlite_core";
-import { mysql as mysqlDialect, sqlite as sqliteDialect } from "../../generated/drizzle/typescript/src/dialect";
+import { _lt_schema_col as col, _lt_schema_plain as plain, _lt_schema_ref as ref, _lt_schema_withAlias as withAlias, _lt_schema_withSchema as withSchema, _lt_schema_withSchemaAlias as withSchemaAlias } from "../../generated/drizzle/typescript/src/schema";
+import { _lt_pg_core_integer as pgInteger, _lt_pg_core_serial as ltSerial, _lt_pg_core_text as ltText } from "../../generated/drizzle/typescript/src/pg_core";
+import { _lt_mysql_core_int as ltMyInt, _lt_mysql_core_varchar as ltMyVarchar } from "../../generated/drizzle/typescript/src/mysql_core";
+import { _lt_sqlite_core_integer as ltSqInt, _lt_sqlite_core_text as ltSqText } from "../../generated/drizzle/typescript/src/sqlite_core";
+import { _lt_dialect_mysql as mysqlDialect, _lt_dialect_sqlite as sqliteDialect } from "../../generated/drizzle/typescript/src/dialect";
 
 type Outcome = { sql: string; params: unknown[] };
 
@@ -141,7 +141,7 @@ describe("identifiers and typed parameters", () => {
     fromLt(
       sqlToQuery(
         postgres(),
-        lttag.sql(
+        lttag._lt_sql_tag_sql(
           list(["select ", ", ", ", ", ", ", ", ", ", ", ""]),
           list([
             Value.Int(1n),
@@ -175,7 +175,7 @@ describe("schema references", () => {
   diff(
     "column is table-qualified",
     fromDrizzle(pg.sqlToQuery(drizzleSql`${users.id}`)),
-    fromLt(sqlToQuery(postgres(), ltexpr.toSql(col(usersTable, "id")))),
+    fromLt(sqlToQuery(postgres(), ltexpr._lt_expr_toSql(col(usersTable, "id")))),
   );
 
   diff(
@@ -190,7 +190,7 @@ describe("schema references", () => {
   diff(
     "aliased column uses the alias",
     fromDrizzle(pg.sqlToQuery(drizzleSql`${aliased.id}`)),
-    fromLt(sqlToQuery(postgres(), ltexpr.toSql(col(aliasedTable, "id")))),
+    fromLt(sqlToQuery(postgres(), ltexpr._lt_expr_toSql(col(aliasedTable, "id")))),
   );
 
   diff(
@@ -206,7 +206,7 @@ describe("schema references", () => {
   diff(
     "schema-qualified column",
     fromDrizzle(pg.sqlToQuery(drizzleSql`${accounts.id}`)),
-    fromLt(sqlToQuery(postgres(), ltexpr.toSql(col(accountsTable, "account_id")))),
+    fromLt(sqlToQuery(postgres(), ltexpr._lt_expr_toSql(col(accountsTable, "account_id")))),
   );
 
   diff(
@@ -223,10 +223,10 @@ describe("schema references", () => {
     fromLt(
       sqlToQuery(
         postgres(),
-        ltsel.toSql(
-          ltsel.fields(
-            ltsel.from(ltdb.select(ltdb.create(postgres())), aliasedAccounts),
-            list([ltsch.field(aliasedAccounts, "account_id")]),
+        ltsel._lt_select_toSql(
+          ltsel._lt_select_fields(
+            ltsel._lt_select_from(ltdb._lt_db_select(ltdb._lt_db_create(postgres())), aliasedAccounts),
+            list([ltsch._lt_schema_field(aliasedAccounts, "account_id")]),
           ),
         ),
       ),
@@ -238,10 +238,10 @@ describe("select", () => {
   const users = pgTable("users", { id: serial("id"), name: text("name"), age: integer("age") });
   const t = plain("users", list([ltSerial("id"), ltText("name"), pgInteger("age")]));
   const db = new (PgDatabase as any)(new PgDialect(), {});
-  const lt = ltdb.create(postgres());
-  const q = () => ltsel.from(ltdb.select(lt), t);
+  const lt = ltdb._lt_db_create(postgres());
+  const q = () => ltsel._lt_select_from(ltdb._lt_db_select(lt), t);
   const build = (builder: ReturnType<typeof q>): Outcome => {
-    const result = ltsel.build(builder);
+    const result = ltsel._lt_select_build(builder);
     if (result.tag === "err") {
       throw new Error(`build failed: ${result.values[0]?.tag}`);
     }
@@ -250,13 +250,13 @@ describe("select", () => {
   const check = (name: string, expected: Outcome, builder: ReturnType<typeof q>) => {
     diff(name, expected, build(builder));
   };
-  const c = (name: string) => ltsch.col(t, name);
-  const f = (name: string) => ltsch.field(t, name);
+  const c = (name: string) => ltsch._lt_schema_col(t, name);
+  const f = (name: string) => ltsch._lt_schema_field(t, name);
 
   check(
     "single column is unqualified",
     fromDrizzle(db.select({ id: users.id }).from(users).toSQL()),
-    ltsel.fields(q(), list([f("id")])),
+    ltsel._lt_select_fields(q(), list([f("id")])),
   );
 
   check(
@@ -268,7 +268,7 @@ describe("select", () => {
   check(
     "where equality",
     fromDrizzle(db.select({ id: users.id }).from(users).where(eq(users.id, 1)).toSQL()),
-    ltsel.where(ltsel.fields(q(), list([f("id")])), ltexpr.eq(c("id"), ltexpr.int(1n))),
+    ltsel._lt_select_where(ltsel._lt_select_fields(q(), list([f("id")])), ltexpr._lt_expr_eq(c("id"), ltexpr._lt_expr_int(1n))),
   );
 
   check(
@@ -280,12 +280,12 @@ describe("select", () => {
         .where(and(eq(users.name, "a"), or(gt(users.age, 18), isNull(users.age))))
         .toSQL(),
     ),
-    ltsel.where(
-      ltsel.fields(q(), list([f("id")])),
-      ltexpr.and(
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(q(), list([f("id")])),
+      ltexpr._lt_expr_and(
         list([
-          ltexpr.eq(c("name"), ltexpr.str("a")),
-          ltexpr.or(list([ltexpr.gt(c("age"), ltexpr.int(18n)), ltexpr.isNull(c("age"))])),
+          ltexpr._lt_expr_eq(c("name"), ltexpr._lt_expr_str("a")),
+          ltexpr._lt_expr_or(list([ltexpr._lt_expr_gt(c("age"), ltexpr._lt_expr_int(18n)), ltexpr._lt_expr_isNull(c("age"))])),
         ]),
       ),
     ),
@@ -294,57 +294,57 @@ describe("select", () => {
   check(
     "not has no parentheses",
     fromDrizzle(db.select({ id: users.id }).from(users).where(not(eq(users.id, 1))).toSQL()),
-    ltsel.where(ltsel.fields(q(), list([f("id")])), ltexpr.not(ltexpr.eq(c("id"), ltexpr.int(1n)))),
+    ltsel._lt_select_where(ltsel._lt_select_fields(q(), list([f("id")])), ltexpr._lt_expr_not(ltexpr._lt_expr_eq(c("id"), ltexpr._lt_expr_int(1n)))),
   );
 
   check(
     "ne uses <>",
     fromDrizzle(db.select({ id: users.id }).from(users).where(ne(users.id, 1)).toSQL()),
-    ltsel.where(ltsel.fields(q(), list([f("id")])), ltexpr.ne(c("id"), ltexpr.int(1n))),
+    ltsel._lt_select_where(ltsel._lt_select_fields(q(), list([f("id")])), ltexpr._lt_expr_ne(c("id"), ltexpr._lt_expr_int(1n))),
   );
 
   check(
     "in list",
     fromDrizzle(db.select({ id: users.id }).from(users).where(inArray(users.id, [1, 2, 3])).toSQL()),
-    ltsel.where(
-      ltsel.fields(q(), list([f("id")])),
-      ltexpr.inList(c("id"), list([ltexpr.int(1n), ltexpr.int(2n), ltexpr.int(3n)])),
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(q(), list([f("id")])),
+      ltexpr._lt_expr_inList(c("id"), list([ltexpr._lt_expr_int(1n), ltexpr._lt_expr_int(2n), ltexpr._lt_expr_int(3n)])),
     ),
   );
 
   check(
     "empty in list becomes false",
     fromDrizzle(db.select({ id: users.id }).from(users).where(inArray(users.id, [])).toSQL()),
-    ltsel.where(ltsel.fields(q(), list([f("id")])), ltexpr.inList(c("id"), list([]))),
+    ltsel._lt_select_where(ltsel._lt_select_fields(q(), list([f("id")])), ltexpr._lt_expr_inList(c("id"), list([]))),
   );
 
   check(
     "empty not-in list becomes true",
     fromDrizzle(db.select({ id: users.id }).from(users).where(notInArray(users.id, [])).toSQL()),
-    ltsel.where(ltsel.fields(q(), list([f("id")])), ltexpr.notInList(c("id"), list([]))),
+    ltsel._lt_select_where(ltsel._lt_select_fields(q(), list([f("id")])), ltexpr._lt_expr_notInList(c("id"), list([]))),
   );
 
   check(
     "is not null",
     fromDrizzle(db.select({ id: users.id }).from(users).where(isNotNull(users.age)).toSQL()),
-    ltsel.where(ltsel.fields(q(), list([f("id")])), ltexpr.isNotNull(c("age"))),
+    ltsel._lt_select_where(ltsel._lt_select_fields(q(), list([f("id")])), ltexpr._lt_expr_isNotNull(c("age"))),
   );
 
   check(
     "between",
     fromDrizzle(db.select({ id: users.id }).from(users).where(between(users.age, 1, 10)).toSQL()),
-    ltsel.where(
-      ltsel.fields(q(), list([f("id")])),
-      ltexpr.between(c("age"), ltexpr.int(1n), ltexpr.int(10n)),
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(q(), list([f("id")])),
+      ltexpr._lt_expr_between(c("age"), ltexpr._lt_expr_int(1n), ltexpr._lt_expr_int(10n)),
     ),
   );
 
   check(
     "not between",
     fromDrizzle(db.select({ id: users.id }).from(users).where(notBetween(users.age, 1, 10)).toSQL()),
-    ltsel.where(
-      ltsel.fields(q(), list([f("id")])),
-      ltexpr.notBetween(c("age"), ltexpr.int(1n), ltexpr.int(10n)),
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(q(), list([f("id")])),
+      ltexpr._lt_expr_notBetween(c("age"), ltexpr._lt_expr_int(1n), ltexpr._lt_expr_int(10n)),
     ),
   );
 
@@ -357,14 +357,14 @@ describe("select", () => {
         .where(and(like(users.name, "A%"), notLike(users.name, "B%"), ilike(users.name, "a%"), notIlike(users.name, "b%")))
         .toSQL(),
     ),
-    ltsel.where(
-      ltsel.fields(q(), list([f("id")])),
-      ltexpr.and(
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(q(), list([f("id")])),
+      ltexpr._lt_expr_and(
         list([
-          ltexpr.like(c("name"), ltexpr.str("A%")),
-          ltexpr.notLike(c("name"), ltexpr.str("B%")),
-          ltexpr.ilike(c("name"), ltexpr.str("a%")),
-          ltexpr.notIlike(c("name"), ltexpr.str("b%")),
+          ltexpr._lt_expr_like(c("name"), ltexpr._lt_expr_str("A%")),
+          ltexpr._lt_expr_notLike(c("name"), ltexpr._lt_expr_str("B%")),
+          ltexpr._lt_expr_ilike(c("name"), ltexpr._lt_expr_str("a%")),
+          ltexpr._lt_expr_notIlike(c("name"), ltexpr._lt_expr_str("b%")),
         ]),
       ),
     ),
@@ -381,11 +381,11 @@ describe("select", () => {
         .offset(5)
         .toSQL(),
     ),
-    ltsel.offset(
-      ltsel.limit(
-        ltsel.orderBy(
-          ltsel.fields(q(), list([f("id")])),
-          list([ltexpr.asc(c("name")), ltexpr.desc(c("id"))]),
+    ltsel._lt_select_offset(
+      ltsel._lt_select_limit(
+        ltsel._lt_select_orderBy(
+          ltsel._lt_select_fields(q(), list([f("id")])),
+          list([ltexpr._lt_expr_asc(c("name")), ltexpr._lt_expr_desc(c("id"))]),
         ),
         10n,
       ),
@@ -403,25 +403,25 @@ describe("select", () => {
         .having(gt(count(), 1))
         .toSQL(),
     ),
-    ltsel.having(
-      ltsel.groupBy(
-        ltsel.fields(q(), list([f("age"), ltexpr.countAll()])),
+    ltsel._lt_select_having(
+      ltsel._lt_select_groupBy(
+        ltsel._lt_select_fields(q(), list([f("age"), ltexpr._lt_expr_countAll()])),
         list([c("age")]),
       ),
-      ltexpr.gt(ltexpr.countAll(), ltexpr.int(1n)),
+      ltexpr._lt_expr_gt(ltexpr._lt_expr_countAll(), ltexpr._lt_expr_int(1n)),
     ),
   );
 
   check(
     "sum over an unqualified field",
     fromDrizzle(db.select({ s: sum(users.age) }).from(users).toSQL()),
-    ltsel.fields(q(), list([ltexpr.sum(f("age"))])),
+    ltsel._lt_select_fields(q(), list([ltexpr._lt_expr_sum(f("age"))])),
   );
 
   check(
     "distinct",
     fromDrizzle(db.selectDistinct({ id: users.id }).from(users).toSQL()),
-    ltsel.distinct(ltsel.fields(q(), list([f("id")]))),
+    ltsel._lt_select_distinct(ltsel._lt_select_fields(q(), list([f("id")]))),
   );
 
   const aliased = alias(users, "u");
@@ -430,9 +430,9 @@ describe("select", () => {
   check(
     "aliased from keeps the original name",
     fromDrizzle(db.select({ id: aliased.id }).from(aliased).toSQL()),
-    ltsel.fields(
-      ltsel.from(ltdb.select(lt), aliasedTable),
-      list([ltsch.field(aliasedTable, "id")]),
+    ltsel._lt_select_fields(
+      ltsel._lt_select_from(ltdb._lt_db_select(lt), aliasedTable),
+      list([ltsch._lt_schema_field(aliasedTable, "id")]),
     ),
   );
 });
@@ -443,10 +443,10 @@ describe("joins, subqueries, ctes, and set operations", () => {
   const tu = plain("users", list([ltSerial("id"), ltText("name")]));
   const tp = plain("posts", list([ltSerial("id"), pgInteger("user_id"), ltText("title")]));
   const db = new (PgDatabase as any)(new PgDialect(), {});
-  const lt = ltdb.create(postgres());
-  const base = (table: ReturnType<typeof plain>) => ltsel.from(ltdb.select(lt), table);
+  const lt = ltdb._lt_db_create(postgres());
+  const base = (table: ReturnType<typeof plain>) => ltsel._lt_select_from(ltdb._lt_db_select(lt), table);
   const build = (builder: ReturnType<typeof base>): Outcome => {
-    const result = ltsel.build(builder);
+    const result = ltsel._lt_select_build(builder);
     if (result.tag === "err") {
       throw new Error(`build failed: ${result.values[0]?.tag}`);
     }
@@ -455,30 +455,30 @@ describe("joins, subqueries, ctes, and set operations", () => {
   const check = (name: string, expected: Outcome, builder: ReturnType<typeof base>) => {
     diff(name, expected, build(builder));
   };
-  const on = () => ltexpr.eq(ltsch.col(tu, "id"), ltsch.col(tp, "user_id"));
+  const on = () => ltexpr._lt_expr_eq(ltsch._lt_schema_col(tu, "id"), ltsch._lt_schema_col(tp, "user_id"));
 
   check(
     "left join",
     fromDrizzle(db.select({ id: users.id }).from(users).leftJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.leftJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
+    ltsel._lt_select_leftJoin(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), tp, on()),
   );
 
   check(
     "inner join",
     fromDrizzle(db.select({ id: users.id }).from(users).innerJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.innerJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
+    ltsel._lt_select_innerJoin(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), tp, on()),
   );
 
   check(
     "right join",
     fromDrizzle(db.select({ id: users.id }).from(users).rightJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.rightJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
+    ltsel._lt_select_rightJoin(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), tp, on()),
   );
 
   check(
     "full join",
     fromDrizzle(db.select({ id: users.id }).from(users).fullJoin(posts, eq(users.id, posts.userId)).toSQL()),
-    ltsel.fullJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
+    ltsel._lt_select_fullJoin(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), tp, on()),
   );
 
   check(
@@ -492,23 +492,23 @@ describe("joins, subqueries, ctes, and set operations", () => {
         .limit(1)
         .toSQL(),
     ),
-    ltsel.limit(
-      ltsel.orderBy(
-        ltsel.leftJoin(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), tp, on()),
-        list([ltexpr.asc(ltsch.col(tu, "id"))]),
+    ltsel._lt_select_limit(
+      ltsel._lt_select_orderBy(
+        ltsel._lt_select_leftJoin(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), tp, on()),
+        list([ltexpr._lt_expr_asc(ltsch._lt_schema_col(tu, "id"))]),
       ),
       1n,
     ),
   );
 
   const subInner = () =>
-    ltsel.fields(base(tu), list([ltsch.field(tu, "id"), ltsch.field(tu, "name")]));
+    ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id"), ltsch._lt_schema_field(tu, "name")]));
   const subquery = db.select({ id: users.id, name: users.name }).from(users).as("s");
 
   check(
     "subquery in from",
     fromDrizzle(db.select({ id: subquery.id }).from(subquery).toSQL()),
-    ltsel.fields(ltsel.fromSubquery(ltdb.select(lt), subInner(), "s"), list([ltexpr.rawSql(identifier("id"))])),
+    ltsel._lt_select_fields(ltsel._lt_select_fromSubquery(ltdb._lt_db_select(lt), subInner(), "s"), list([ltexpr._lt_expr_rawSql(identifier("id"))])),
   );
 
   check(
@@ -520,12 +520,12 @@ describe("joins, subqueries, ctes, and set operations", () => {
         .where(exists(db.select({ id: posts.id }).from(posts).where(eq(posts.userId, users.id))))
         .toSQL(),
     ),
-    ltsel.where(
-      ltsel.fields(base(tu), list([ltsch.field(tu, "id")])),
-      ltsel.exists(
-        ltsel.where(
-          ltsel.fields(base(tp), list([ltsch.field(tp, "id")])),
-          ltexpr.eq(ltsch.col(tp, "user_id"), ltsch.col(tu, "id")),
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])),
+      ltsel._lt_select_exists(
+        ltsel._lt_select_where(
+          ltsel._lt_select_fields(base(tp), list([ltsch._lt_schema_field(tp, "id")])),
+          ltexpr._lt_expr_eq(ltsch._lt_schema_col(tp, "user_id"), ltsch._lt_schema_col(tu, "id")),
         ),
       ),
     ),
@@ -540,58 +540,58 @@ describe("joins, subqueries, ctes, and set operations", () => {
         .where(inArray(users.id, db.select({ userId: posts.userId }).from(posts)))
         .toSQL(),
     ),
-    ltsel.where(
-      ltsel.fields(base(tu), list([ltsch.field(tu, "id")])),
-      ltsel.inSubquery(
-        ltsch.col(tu, "id"),
-        ltsel.fields(base(tp), list([ltsch.field(tp, "user_id")])),
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])),
+      ltsel._lt_select_inSubquery(
+        ltsch._lt_schema_col(tu, "id"),
+        ltsel._lt_select_fields(base(tp), list([ltsch._lt_schema_field(tp, "user_id")])),
       ),
     ),
   );
 
   const cteQuery = () =>
-    ltsel.where(
-      ltsel.fields(base(tu), list([ltsch.field(tu, "id")])),
-      ltexpr.eq(ltsch.col(tu, "name"), ltexpr.str("a")),
+    ltsel._lt_select_where(
+      ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])),
+      ltexpr._lt_expr_eq(ltsch._lt_schema_col(tu, "name"), ltexpr._lt_expr_str("a")),
     );
   const cte = db.$with("active").as(db.select({ id: users.id }).from(users).where(eq(users.name, "a")));
 
   check(
     "cte",
     fromDrizzle(db.with(cte).select({ id: cte.id }).from(cte).toSQL()),
-    ltsel.fields(
-      ltsel.from(
-        ltsel.withCte(ltdb.select(lt), "active", cteQuery()),
+    ltsel._lt_select_fields(
+      ltsel._lt_select_from(
+        ltsel._lt_select_withCte(ltdb._lt_db_select(lt), "active", cteQuery()),
         plain("active", list([pgInteger("id")])),
       ),
-      list([ltexpr.rawSql(identifier("id"))]),
+      list([ltexpr._lt_expr_rawSql(identifier("id"))]),
     ),
   );
 
-  const other = () => ltsel.fields(base(tp), list([ltsch.field(tp, "id")]));
+  const other = () => ltsel._lt_select_fields(base(tp), list([ltsch._lt_schema_field(tp, "id")]));
 
   check(
     "union",
     fromDrizzle(db.select({ id: users.id }).from(users).union(db.select({ id: posts.id }).from(posts)).toSQL()),
-    ltsel.union(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), other()),
+    ltsel._lt_select_union(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), other()),
   );
 
   check(
     "union all",
     fromDrizzle(db.select({ id: users.id }).from(users).unionAll(db.select({ id: posts.id }).from(posts)).toSQL()),
-    ltsel.unionAll(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), other()),
+    ltsel._lt_select_unionAll(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), other()),
   );
 
   check(
     "intersect",
     fromDrizzle(db.select({ id: users.id }).from(users).intersect(db.select({ id: posts.id }).from(posts)).toSQL()),
-    ltsel.intersect(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), other()),
+    ltsel._lt_select_intersect(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), other()),
   );
 
   check(
     "except",
     fromDrizzle(db.select({ id: users.id }).from(users).except(db.select({ id: posts.id }).from(posts)).toSQL()),
-    ltsel.exceptQuery(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), other()),
+    ltsel._lt_select_exceptQuery(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), other()),
   );
 
   check(
@@ -605,10 +605,10 @@ describe("joins, subqueries, ctes, and set operations", () => {
         .limit(2)
         .toSQL(),
     ),
-    ltsel.limit(
-      ltsel.orderBy(
-        ltsel.union(ltsel.fields(base(tu), list([ltsch.field(tu, "id")])), other()),
-        list([ltexpr.asc(ltsch.field(tu, "id"))]),
+    ltsel._lt_select_limit(
+      ltsel._lt_select_orderBy(
+        ltsel._lt_select_union(ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])), other()),
+        list([ltexpr._lt_expr_asc(ltsch._lt_schema_field(tu, "id"))]),
       ),
       2n,
     ),
@@ -624,9 +624,9 @@ describe("joins, subqueries, ctes, and set operations", () => {
         .union(db.select({ id: posts.id }).from(posts))
         .toSQL(),
     ),
-    ltsel.union(
-      ltsel.withCte(
-        ltsel.fields(base(tu), list([ltsch.field(tu, "id")])),
+    ltsel._lt_select_union(
+      ltsel._lt_select_withCte(
+        ltsel._lt_select_fields(base(tu), list([ltsch._lt_schema_field(tu, "id")])),
         "active",
         cteQuery(),
       ),
@@ -639,7 +639,7 @@ describe("dml", () => {
   const users = pgTable("users", { id: serial("id"), name: text("name"), age: integer("age") });
   const t = plain("users", list([ltSerial("id"), ltText("name"), pgInteger("age")]));
   const db = new (PgDatabase as any)(new PgDialect(), {});
-  const lt = ltdb.create(postgres());
+  const lt = ltdb._lt_db_create(postgres());
   const unwrap = (result: any): Outcome => {
     if (result.tag === "err") {
       throw new Error(`build failed: ${result.values[0]?.tag}`);
@@ -649,15 +649,15 @@ describe("dml", () => {
   const check = (name: string, expected: Outcome, result: any) => {
     diff(name, expected, unwrap(result));
   };
-  const assign = (column: string, value: ltexpr.Expr) => ltsch.assign(column, value);
+  const assign = (column: string, value: ltexpr._lt_expr_Expr) => ltsch._lt_schema_assign(column, value);
 
   check(
     "insert fills omitted columns with default",
     fromDrizzle(db.insert(users).values({ name: "a", age: 3 }).toSQL()),
-    ltins.build(
-      ltins.values(
-        ltdb.insert(lt, t),
-        list([assign("name", ltexpr.str("a")), assign("age", ltexpr.int(3n))]),
+    ltins._lt_insert_build(
+      ltins._lt_insert_values(
+        ltdb._lt_db_insert(lt, t),
+        list([assign("name", ltexpr._lt_expr_str("a")), assign("age", ltexpr._lt_expr_int(3n))]),
       ),
     ),
   );
@@ -665,12 +665,12 @@ describe("dml", () => {
   check(
     "multi-row insert",
     fromDrizzle(db.insert(users).values([{ name: "a", age: 3 }, { name: "b", age: 4 }]).toSQL()),
-    ltins.build(
-      ltins.valuesMany(
-        ltdb.insert(lt, t),
+    ltins._lt_insert_build(
+      ltins._lt_insert_valuesMany(
+        ltdb._lt_db_insert(lt, t),
         list([
-          list([assign("name", ltexpr.str("a")), assign("age", ltexpr.int(3n))]),
-          list([assign("name", ltexpr.str("b")), assign("age", ltexpr.int(4n))]),
+          list([assign("name", ltexpr._lt_expr_str("a")), assign("age", ltexpr._lt_expr_int(3n))]),
+          list([assign("name", ltexpr._lt_expr_str("b")), assign("age", ltexpr._lt_expr_int(4n))]),
         ]),
       ),
     ),
@@ -679,9 +679,9 @@ describe("dml", () => {
   check(
     "insert returning every column",
     fromDrizzle(db.insert(users).values({ name: "a" }).returning().toSQL()),
-    ltins.build(
-      ltins.returningAllColumns(
-        ltins.values(ltdb.insert(lt, t), list([assign("name", ltexpr.str("a"))])),
+    ltins._lt_insert_build(
+      ltins._lt_insert_returningAllColumns(
+        ltins._lt_insert_values(ltdb._lt_db_insert(lt, t), list([assign("name", ltexpr._lt_expr_str("a"))])),
       ),
     ),
   );
@@ -689,10 +689,10 @@ describe("dml", () => {
   check(
     "insert returning a column",
     fromDrizzle(db.insert(users).values({ name: "a" }).returning({ id: users.id }).toSQL()),
-    ltins.build(
-      ltins.returning(
-        ltins.values(ltdb.insert(lt, t), list([assign("name", ltexpr.str("a"))])),
-        list([ltsch.field(t, "id")]),
+    ltins._lt_insert_build(
+      ltins._lt_insert_returning(
+        ltins._lt_insert_values(ltdb._lt_db_insert(lt, t), list([assign("name", ltexpr._lt_expr_str("a"))])),
+        list([ltsch._lt_schema_field(t, "id")]),
       ),
     ),
   );
@@ -700,9 +700,9 @@ describe("dml", () => {
   check(
     "on conflict do nothing",
     fromDrizzle(db.insert(users).values({ name: "a" }).onConflictDoNothing().toSQL()),
-    ltins.build(
-      ltins.onConflictDoNothing(
-        ltins.values(ltdb.insert(lt, t), list([assign("name", ltexpr.str("a"))])),
+    ltins._lt_insert_build(
+      ltins._lt_insert_onConflictDoNothing(
+        ltins._lt_insert_values(ltdb._lt_db_insert(lt, t), list([assign("name", ltexpr._lt_expr_str("a"))])),
       ),
     ),
   );
@@ -710,9 +710,9 @@ describe("dml", () => {
   check(
     "on conflict target do nothing",
     fromDrizzle(db.insert(users).values({ name: "a" }).onConflictDoNothing({ target: users.id }).toSQL()),
-    ltins.build(
-      ltins.onConflictDoNothingTarget(
-        ltins.values(ltdb.insert(lt, t), list([assign("name", ltexpr.str("a"))])),
+    ltins._lt_insert_build(
+      ltins._lt_insert_onConflictDoNothingTarget(
+        ltins._lt_insert_values(ltdb._lt_db_insert(lt, t), list([assign("name", ltexpr._lt_expr_str("a"))])),
         list(["id"]),
       ),
     ),
@@ -723,11 +723,11 @@ describe("dml", () => {
     fromDrizzle(
       db.insert(users).values({ name: "a" }).onConflictDoUpdate({ target: users.id, set: { name: "b" } }).toSQL(),
     ),
-    ltins.build(
-      ltins.onConflictDoUpdate(
-        ltins.values(ltdb.insert(lt, t), list([assign("name", ltexpr.str("a"))])),
+    ltins._lt_insert_build(
+      ltins._lt_insert_onConflictDoUpdate(
+        ltins._lt_insert_values(ltdb._lt_db_insert(lt, t), list([assign("name", ltexpr._lt_expr_str("a"))])),
         list(["id"]),
-        list([assign("name", ltexpr.str("b"))]),
+        list([assign("name", ltexpr._lt_expr_str("b"))]),
       ),
     ),
   );
@@ -735,10 +735,10 @@ describe("dml", () => {
   check(
     "update",
     fromDrizzle(db.update(users).set({ name: "x" }).where(eq(users.id, 1)).toSQL()),
-    ltupd.build(
-      ltupd.where(
-        ltupd.set(ltdb.update(lt, t), list([assign("name", ltexpr.str("x"))])),
-        ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n)),
+    ltupd._lt_update_build(
+      ltupd._lt_update_where(
+        ltupd._lt_update_set(ltdb._lt_db_update(lt, t), list([assign("name", ltexpr._lt_expr_str("x"))])),
+        ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)),
       ),
     ),
   );
@@ -746,14 +746,14 @@ describe("dml", () => {
   check(
     "update returning every column",
     fromDrizzle(db.update(users).set({ name: "x", age: 2 }).where(eq(users.id, 1)).returning().toSQL()),
-    ltupd.build(
-      ltupd.returningAllColumns(
-        ltupd.where(
-          ltupd.set(
-            ltdb.update(lt, t),
-            list([assign("name", ltexpr.str("x")), assign("age", ltexpr.int(2n))]),
+    ltupd._lt_update_build(
+      ltupd._lt_update_returningAllColumns(
+        ltupd._lt_update_where(
+          ltupd._lt_update_set(
+            ltdb._lt_db_update(lt, t),
+            list([assign("name", ltexpr._lt_expr_str("x")), assign("age", ltexpr._lt_expr_int(2n))]),
           ),
-          ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n)),
+          ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)),
         ),
       ),
     ),
@@ -762,18 +762,18 @@ describe("dml", () => {
   check(
     "delete",
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).toSQL()),
-    ltdel.build(
-      ltdel.where(ltdb.delete_(lt, t), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n))),
+    ltdel._lt_delete_build(
+      ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
     ),
   );
 
   check(
     "delete returning a column",
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).returning({ id: users.id }).toSQL()),
-    ltdel.build(
-      ltdel.returning(
-        ltdel.where(ltdb.delete_(lt, t), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n))),
-        list([ltsch.field(t, "id")]),
+    ltdel._lt_delete_build(
+      ltdel._lt_delete_returning(
+        ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
+        list([ltsch._lt_schema_field(t, "id")]),
       ),
     ),
   );
@@ -784,7 +784,7 @@ describe("mysql parity", () => {
   const t = plain("users", list([ltMyInt("id"), ltMyVarchar("name", 255n), ltMyInt("age")]));
   const db = new (MySqlDatabase as any)(new MySqlDialect(), {});
   const d = mysqlDialect();
-  const lt = ltdb.create(d);
+  const lt = ltdb._lt_db_create(d);
   const unwrap = (result: any): Outcome => {
     if (result.tag === "err") {
       throw new Error(`build failed: ${result.values[0]?.tag}`);
@@ -798,9 +798,9 @@ describe("mysql parity", () => {
   check(
     "select with limit",
     fromDrizzle(db.select({ id: users.id }).from(users).where(eq(users.id, 1)).limit(2).toSQL()),
-    ltsel.build(
-      ltsel.limit(
-        ltsel.where(ltsel.fields(ltsel.from(ltdb.select(lt), t), list([ltsch.field(t, "id")])), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n))),
+    ltsel._lt_select_build(
+      ltsel._lt_select_limit(
+        ltsel._lt_select_where(ltsel._lt_select_fields(ltsel._lt_select_from(ltdb._lt_db_select(lt), t), list([ltsch._lt_schema_field(t, "id")])), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
         2n,
       ),
     ),
@@ -809,10 +809,10 @@ describe("mysql parity", () => {
   check(
     "insert on duplicate key update",
     fromDrizzle(db.insert(users).values({ name: "a" }).onDuplicateKeyUpdate({ set: { name: "b" } }).toSQL()),
-    ltins.build(
-      ltins.onDuplicateKeyUpdate(
-        ltins.values(ltdb.insert(lt, t), list([ltsch.assign("name", ltexpr.str("a"))])),
-        list([ltsch.assign("name", ltexpr.str("b"))]),
+    ltins._lt_insert_build(
+      ltins._lt_insert_onDuplicateKeyUpdate(
+        ltins._lt_insert_values(ltdb._lt_db_insert(lt, t), list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("a"))])),
+        list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("b"))]),
       ),
     ),
   );
@@ -820,15 +820,15 @@ describe("mysql parity", () => {
   check(
     "update",
     fromDrizzle(db.update(users).set({ name: "x" }).where(eq(users.id, 1)).toSQL()),
-    ltupd.build(
-      ltupd.where(ltupd.set(ltdb.update(lt, t), list([ltsch.assign("name", ltexpr.str("x"))])), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n))),
+    ltupd._lt_update_build(
+      ltupd._lt_update_where(ltupd._lt_update_set(ltdb._lt_db_update(lt, t), list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("x"))])), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
     ),
   );
 
   check(
     "delete",
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).toSQL()),
-    ltdel.build(ltdel.where(ltdb.delete_(lt, t), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n)))),
+    ltdel._lt_delete_build(ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)))),
   );
 });
 
@@ -837,7 +837,7 @@ describe("sqlite parity", () => {
   const t = plain("users", list([ltSqInt("id"), ltSqText("name")]));
   const db = new (BaseSQLiteDatabase as any)("sync", new SQLiteSyncDialect(), {});
   const d = sqliteDialect();
-  const lt = ltdb.create(d);
+  const lt = ltdb._lt_db_create(d);
   const unwrap = (result: any): Outcome => {
     if (result.tag === "err") {
       throw new Error(`build failed: ${result.values[0]?.tag}`);
@@ -851,9 +851,9 @@ describe("sqlite parity", () => {
   check(
     "select with limit",
     fromDrizzle(db.select({ id: users.id }).from(users).where(eq(users.id, 1)).limit(2).toSQL()),
-    ltsel.build(
-      ltsel.limit(
-        ltsel.where(ltsel.fields(ltsel.from(ltdb.select(lt), t), list([ltsch.field(t, "id")])), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n))),
+    ltsel._lt_select_build(
+      ltsel._lt_select_limit(
+        ltsel._lt_select_where(ltsel._lt_select_fields(ltsel._lt_select_from(ltdb._lt_db_select(lt), t), list([ltsch._lt_schema_field(t, "id")])), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
         2n,
       ),
     ),
@@ -862,9 +862,9 @@ describe("sqlite parity", () => {
   check(
     "insert uses null for omitted columns",
     fromDrizzle(db.insert(users).values({ name: "a" }).onConflictDoNothing().toSQL()),
-    ltins.build(
-      ltins.onConflictDoNothing(
-        ltins.values(ltdb.insert(lt, t), list([ltsch.assign("name", ltexpr.str("a"))])),
+    ltins._lt_insert_build(
+      ltins._lt_insert_onConflictDoNothing(
+        ltins._lt_insert_values(ltdb._lt_db_insert(lt, t), list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("a"))])),
       ),
     ),
   );
@@ -872,15 +872,15 @@ describe("sqlite parity", () => {
   check(
     "update",
     fromDrizzle(db.update(users).set({ name: "x" }).where(eq(users.id, 1)).toSQL()),
-    ltupd.build(
-      ltupd.where(ltupd.set(ltdb.update(lt, t), list([ltsch.assign("name", ltexpr.str("x"))])), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n))),
+    ltupd._lt_update_build(
+      ltupd._lt_update_where(ltupd._lt_update_set(ltdb._lt_db_update(lt, t), list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("x"))])), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
     ),
   );
 
   check(
     "delete",
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).toSQL()),
-    ltdel.build(ltdel.where(ltdb.delete_(lt, t), ltexpr.eq(ltsch.col(t, "id"), ltexpr.int(1n)))),
+    ltdel._lt_delete_build(ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)))),
   );
 });
 
@@ -888,12 +888,12 @@ describe("selection shortcuts", () => {
   const users = pgTable("users", { id: serial("id") });
   const t = plain("users", list([ltSerial("id")]));
   const db = new (PgDatabase as any)(new PgDialect(), {});
-  const lt = ltdb.create(postgres());
-  const builder = ltsel.fields(
-    ltsel.from(ltdb.select(lt), t),
-    list([ltsch.field(t, "id")]),
+  const lt = ltdb._lt_db_create(postgres());
+  const builder = ltsel._lt_select_fields(
+    ltsel._lt_select_from(ltdb._lt_db_select(lt), t),
+    list([ltsch._lt_schema_field(t, "id")]),
   );
-  const result = ltsel.build(builder);
+  const result = ltsel._lt_select_build(builder);
   if (result.tag === "err") {
     throw new Error(`build failed: ${result.values[0]?.tag}`);
   }
@@ -909,12 +909,12 @@ describe("set operators and dialect guards", () => {
   const users = pgTable("users", { id: serial("id"), name: text("name") });
   const posts = pgTable("posts", { id: serial("id") });
   const pgdb = new (PgDatabase as any)(new PgDialect(), {});
-  const pgLt = ltdb.create(postgres());
+  const pgLt = ltdb._lt_db_create(postgres());
   const tu = plain("users", list([ltSerial("id"), ltText("name")]));
   const tp = plain("posts", list([ltSerial("id")]));
 
-  const left = () => ltsel.fields(ltsel.from(ltdb.select(pgLt), tu), list([ltsch.field(tu, "id")]));
-  const right = () => ltsel.fields(ltsel.from(ltdb.select(pgLt), tp), list([ltsch.field(tp, "id")]));
+  const left = () => ltsel._lt_select_fields(ltsel._lt_select_from(ltdb._lt_db_select(pgLt), tu), list([ltsch._lt_schema_field(tu, "id")]));
+  const right = () => ltsel._lt_select_fields(ltsel._lt_select_from(ltdb._lt_db_select(pgLt), tp), list([ltsch._lt_schema_field(tp, "id")]));
   const unwrap = (result: any): Outcome => {
     if (result.tag === "err") throw new Error(`build failed: ${result.values[0]?.tag}`);
     return fromLt(result.values[0]);
@@ -931,7 +931,7 @@ describe("set operators and dialect guards", () => {
         .intersect(pgdb.select({ id: users.id }).from(users))
         .toSQL(),
     ),
-    ltsel.build(ltsel.intersect(ltsel.union(left(), right()), left())),
+    ltsel._lt_select_build(ltsel._lt_select_intersect(ltsel._lt_select_union(left(), right()), left())),
   );
 
   check(
@@ -944,26 +944,26 @@ describe("set operators and dialect guards", () => {
         .union(pgdb.select({ id: posts.id }).from(posts))
         .toSQL(),
     ),
-    ltsel.build(ltsel.union(ltsel.limit(left(), 5n), right())),
+    ltsel._lt_select_build(ltsel._lt_select_union(ltsel._lt_select_limit(left(), 5n), right())),
   );
 
   check(
     "negative limit is dropped",
     fromDrizzle(pgdb.select({ id: users.id }).from(users).limit(-1).toSQL()),
-    ltsel.build(ltsel.limit(left(), -1n)),
+    ltsel._lt_select_build(ltsel._lt_select_limit(left(), -1n)),
   );
 
   check(
     "zero offset is dropped",
     fromDrizzle(pgdb.select({ id: users.id }).from(users).offset(0).toSQL()),
-    ltsel.build(ltsel.offset(left(), 0n)),
+    ltsel._lt_select_build(ltsel._lt_select_offset(left(), 0n)),
   );
 
   test("on duplicate key update is rejected outside mysql", () => {
-    const result = ltins.build(
-      ltins.onDuplicateKeyUpdate(
-        ltins.values(ltdb.insert(pgLt, tu), list([ltsch.assign("name", ltexpr.str("a"))])),
-        list([ltsch.assign("name", ltexpr.str("b"))]),
+    const result = ltins._lt_insert_build(
+      ltins._lt_insert_onDuplicateKeyUpdate(
+        ltins._lt_insert_values(ltdb._lt_db_insert(pgLt, tu), list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("a"))])),
+        list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("b"))]),
       ),
     );
     expect(result.tag).toBe("err");
@@ -971,8 +971,8 @@ describe("set operators and dialect guards", () => {
   });
 
   test("returning is rejected on mysql delete", () => {
-    const result = ltdel.build(
-      ltdel.returning(ltdel.setDialect(ltdel.create(tu), mysqlDialect()), list([ltsch.field(tu, "id")])),
+    const result = ltdel._lt_delete_build(
+      ltdel._lt_delete_returning(ltdel._lt_delete_setDialect(ltdel._lt_delete_create(tu), mysqlDialect()), list([ltsch._lt_schema_field(tu, "id")])),
     );
     expect(result.tag).toBe("err");
     expect((result as any).values[0]?.tag).toBe("Unsupported");
@@ -980,10 +980,10 @@ describe("set operators and dialect guards", () => {
 
   const sqUsers = sqliteTable("users", { id: sqInt("id") });
   const sqdb = new (BaseSQLiteDatabase as any)("sync", new SQLiteSyncDialect(), {});
-  const sqLt = ltdb.create(sqliteDialect());
+  const sqLt = ltdb._lt_db_create(sqliteDialect());
   const sqT = plain("users", list([ltSqInt("id")]));
-  const sqLeft = () => ltsel.fields(ltsel.from(ltdb.select(sqLt), sqT), list([ltsch.field(sqT, "id")]));
-  const sqNoDialect = () => ltsel.fields(ltsel.from(ltsel.create(), sqT), list([ltsch.field(sqT, "id")]));
+  const sqLeft = () => ltsel._lt_select_fields(ltsel._lt_select_from(ltdb._lt_db_select(sqLt), sqT), list([ltsch._lt_schema_field(sqT, "id")]));
+  const sqNoDialect = () => ltsel._lt_select_fields(ltsel._lt_select_from(ltsel._lt_select_create(), sqT), list([ltsch._lt_schema_field(sqT, "id")]));
 
   check(
     "sqlite nested operand without a dialect",
@@ -995,12 +995,12 @@ describe("set operators and dialect guards", () => {
         .union(sqdb.select({ id: sqUsers.id }).from(sqUsers))
         .toSQL(),
     ),
-    ltsel.build(ltsel.union(sqLeft(), ltsel.union(sqNoDialect(), sqNoDialect()))),
+    ltsel._lt_select_build(ltsel._lt_select_union(sqLeft(), ltsel._lt_select_union(sqNoDialect(), sqNoDialect()))),
   );
 
   const nUsers = pgTable("users", { id: serial("id"), name: text("name"), age: integer("age") });
   const ndb = new (PgDatabase as any)(new PgDialect(), {});
-  const nlt = ltdb.create(postgres());
+  const nlt = ltdb._lt_db_create(postgres());
   const nt = plain("users", list([ltSerial("id"), ltText("name"), pgInteger("age")]));
 
   check(
@@ -1008,10 +1008,10 @@ describe("set operators and dialect guards", () => {
     fromDrizzle(
       ndb.update(nUsers).set({ age: 2, name: "x" }).where(eq(nUsers.id, 1)).toSQL(),
     ),
-    ltupd.build(
-      ltupd.where(
-        ltupd.set(ltdb.update(nlt, nt), list([ltsch.assign("age", ltexpr.int(2n)), ltsch.assign("name", ltexpr.str("x"))])),
-        ltexpr.eq(ltsch.col(nt, "id"), ltexpr.int(1n)),
+    ltupd._lt_update_build(
+      ltupd._lt_update_where(
+        ltupd._lt_update_set(ltdb._lt_db_update(nlt, nt), list([ltsch._lt_schema_assign("age", ltexpr._lt_expr_int(2n)), ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("x"))])),
+        ltexpr._lt_expr_eq(ltsch._lt_schema_col(nt, "id"), ltexpr._lt_expr_int(1n)),
       ),
     ),
   );
@@ -1025,28 +1025,28 @@ describe("set operators and dialect guards", () => {
         .onConflictDoUpdate({ target: [nUsers.name, nUsers.age], set: { age: 2, name: "b" } })
         .toSQL(),
     ),
-    ltins.build(
-      ltins.onConflictDoUpdate(
-        ltins.values(
-          ltdb.insert(nlt, nt),
-          list([ltsch.assign("name", ltexpr.str("a")), ltsch.assign("age", ltexpr.int(1n))]),
+    ltins._lt_insert_build(
+      ltins._lt_insert_onConflictDoUpdate(
+        ltins._lt_insert_values(
+          ltdb._lt_db_insert(nlt, nt),
+          list([ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("a")), ltsch._lt_schema_assign("age", ltexpr._lt_expr_int(1n))]),
         ),
         list(["name", "age"]),
-        list([ltsch.assign("age", ltexpr.int(2n)), ltsch.assign("name", ltexpr.str("b"))]),
+        list([ltsch._lt_schema_assign("age", ltexpr._lt_expr_int(2n)), ltsch._lt_schema_assign("name", ltexpr._lt_expr_str("b"))]),
       ),
     ),
   );
 
   test("select without a source is rejected", () => {
-    const result = ltsel.build(ltsel.fields(ltdb.select(nlt), list([ltsch.field(nt, "id")])));
+    const result = ltsel._lt_select_build(ltsel._lt_select_fields(ltdb._lt_db_select(nlt), list([ltsch._lt_schema_field(nt, "id")])));
     expect(result.tag).toBe("err");
     expect((result as any).values[0]?.tag).toBe("MissingTable");
   });
 
   test("select column from a table outside the query is rejected", () => {
     const posts = plain("posts", list([ltSerial("id"), ltText("title")]));
-    const result = ltsel.build(
-      ltsel.fields(ltsel.from(ltdb.select(nlt), nt), list([ltsch.field(posts, "title")])),
+    const result = ltsel._lt_select_build(
+      ltsel._lt_select_fields(ltsel._lt_select_from(ltdb._lt_db_select(nlt), nt), list([ltsch._lt_schema_field(posts, "title")])),
     );
     expect(result.tag).toBe("err");
     expect((result as any).values[0]?.tag).toBe("UnknownTable");
@@ -1054,12 +1054,12 @@ describe("set operators and dialect guards", () => {
 
   test("public schema is dropped", () => {
     const pub = withSchema("users", "public", list([ltSerial("id")]));
-    expect(sqlToQuery(postgres(), ltexpr.toSql(ltsch.col(pub, "id"))).sql).toBe('"users"."id"');
+    expect(sqlToQuery(postgres(), ltexpr._lt_expr_toSql(ltsch._lt_schema_col(pub, "id"))).sql).toBe('"users"."id"');
   });
 
   test("a single and/or item is not parenthesized", () => {
-    expect(sqlToQuery(postgres(), ltsql.and(list([raw("a = 1")]))).sql).toBe("a = 1");
-    expect(sqlToQuery(postgres(), ltsql.or(list([raw("a = 1")]))).sql).toBe("a = 1");
+    expect(sqlToQuery(postgres(), ltsql._lt_sql_core_and(list([raw("a = 1")]))).sql).toBe("a = 1");
+    expect(sqlToQuery(postgres(), ltsql._lt_sql_core_or(list([raw("a = 1")]))).sql).toBe("a = 1");
   });
 
   check(
@@ -1072,8 +1072,8 @@ describe("set operators and dialect guards", () => {
         .orderBy(asc(sqUsers.id))
         .toSQL(),
     ),
-    ltsel.build(
-      ltsel.orderBy(ltsel.union(sqLeft(), sqLeft()), list([ltexpr.asc(ltsch.field(sqT, "id"))])),
+    ltsel._lt_select_build(
+      ltsel._lt_select_orderBy(ltsel._lt_select_union(sqLeft(), sqLeft()), list([ltexpr._lt_expr_asc(ltsch._lt_schema_field(sqT, "id"))])),
     ),
   );
 });

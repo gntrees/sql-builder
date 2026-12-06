@@ -701,9 +701,7 @@ fn reuses_the_canonical_enum_type_in_nullable_packages() {
     let nullable = &files["schema_enum_role_nullable.lt"];
     assert!(canonical.contains("export enum Role"));
     assert!(!nullable.contains("export enum Role"));
-    assert!(
-        nullable.contains("import schema_enum_role { Role, role_value } \"./schema_enum_role.lt\"")
-    );
+    assert!(nullable.contains("import schema_enum_role { Role, role_value }"));
     assert!(nullable.contains("export struct NullableRoleColumn"));
 }
 
@@ -725,11 +723,7 @@ fn imports_an_enum_package_by_its_stored_name() {
     let files = files_by_name(&source);
     assert!(files.contains_key("schema_enum_role_2fa.lt"));
     let users = &files["schema_table_user.lt"];
-    assert!(
-        users.contains(
-            "import schema_enum_role_2fa { Role2faColumn } \"./schema_enum_role_2fa.lt\""
-        )
-    );
+    assert!(users.contains("import schema_enum_role_2fa { Role2faColumn }"));
     assert!(!users.contains("schema_enum_role2fa"));
 }
 
@@ -878,12 +872,12 @@ fn generated_lt_compiles() {
     ] {
         fs::copy(root.join("drizzle/src").join(name), temp.path().join(name)).expect("copy source");
     }
-    let use_file = r#"import schema_enum_role { Role } "./generated/schema_enum_role.lt"
-import schema_relations { users_organizations } "./generated/schema_relations.lt"
-import schema_table_users { users } "./generated/schema_table_users.lt"
-import expr { Expr } "./expr.lt"
+    let use_file = r#"package use {
+  import schema_enum_role { Role }
+  import schema_relations { users_organizations }
+  import schema_table_users { users }
+  import expr { Expr }
 
-package use {
   export fn by_id() -> Expr {
     users.id.eq(1)
   }

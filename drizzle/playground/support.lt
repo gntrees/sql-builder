@@ -1,8 +1,9 @@
-import core { Rendered, BuildError } "./core.lt"
-import sql_core { Sql } "./sql_core.lt"
-import dialect { Dialect, sql_to_query } "./dialect.lt"
 
 package support {
+  import core { Rendered, BuildError }
+  import sql_core { Sql }
+  import dialect { Dialect, sql_to_query }
+
   fn param_text(value: Value) -> Str {
     match value {
       Value.Null => "null"

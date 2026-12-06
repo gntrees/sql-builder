@@ -602,15 +602,20 @@ struct Snapshot<'a> {
 /// so `lt check` resolves imports on a fresh checkout.
 fn stage_support_modules(root: &Path, staging_root: &Path) -> Result<()> {
     let support = root.join("drizzle/src");
-    for entry in fs::read_dir(&support).with_context(|| format!("read {}", support.display()))? {
-        let entry = entry?;
-        let path = entry.path();
-        if path.extension().and_then(|value| value.to_str()) != Some("lt") {
-            continue;
-        }
-        let Some(name) = path.file_name() else {
-            continue;
-        };
+    // v4 resolves imports by package name inside the root project, so each
+    // case's check needs the hand-written modules next to the generated ones.
+    // Do not copy `index.lt` or the test packages: they import generated
+    // packages that are not part of a single case.
+    for name in [
+        "core.lt",
+        "sql_core.lt",
+        "sql_tag.lt",
+        "expr.lt",
+        "schema.lt",
+        "dialect.lt",
+        "relations.lt",
+    ] {
+        let path = support.join(name);
         fs::copy(&path, staging_root.join(name))
             .with_context(|| format!("stage {}", path.display()))?;
     }
@@ -644,7 +649,6 @@ pub fn run(update: bool, check: bool) -> Result<()> {
     }
 
     fs::create_dir_all(&staging_root)?;
-    stage_support_modules(&root, &staging_root)?;
     let mut results: Vec<CaseRun> = Vec::new();
 
     for file in &case_files {
@@ -693,6 +697,7 @@ pub fn run(update: bool, check: bool) -> Result<()> {
         for file in &emitted {
             fs::write(staging.join(&file.name), &file.content)?;
         }
+        stage_support_modules(&root, &staging)?;
 
         let (lt_status, lt_detail) = match &lt_bin {
             None => (

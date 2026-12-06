@@ -1,11 +1,12 @@
-import schema { Table } "./schema.lt"
-import dialect { Dialect } "./dialect.lt"
-import select as sel "./select.lt"
-import insert as ins "./insert.lt"
-import update as upd "./update.lt"
-import delete as del "./delete.lt"
 
 package db {
+  import schema { Table }
+  import dialect { Dialect }
+  import select as sel
+  import insert as ins
+  import update as upd
+  import delete as del
+
   /// Pabrik query murni. Tidak ada koneksi/IO; dialect hanya menentukan
   /// placeholder dan quoting.
   export struct Db {
