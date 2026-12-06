@@ -9,7 +9,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-commit="${LT_COMMIT:-37534c4cf9bafa05144fd6168216ff09762d16c7}"
+commit="${LT_COMMIT:-6c0fac96850fa721aade703d2176a129a6cabf9f}"
 src="$root/.lt/lt-src"
 bin="$root/.lt/bin/lt"
 marker="$root/.lt/bin/lt.commit"
