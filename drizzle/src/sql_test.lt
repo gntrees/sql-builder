@@ -1,8 +1,9 @@
-import sql_core { append, identifier, param, raw } "./sql_core.lt"
-import sql_tag { sql } "./sql_tag.lt"
-import dialect { mysql, postgres, sql_to_query } "./dialect.lt"
 
 package sql_test {
+  import sql_core { append, identifier, param, raw }
+  import sql_tag { sql }
+  import dialect { mysql, postgres, sql_to_query }
+
   test "raw sql is passed through" {
     let rendered = sql_to_query(postgres(), raw("select 1"))
     expect.eq(rendered.sql, "select 1")

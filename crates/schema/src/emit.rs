@@ -213,6 +213,9 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
         spec.package_name.to_string()
     };
     let mut lines = Lines::default();
+    lines.push("import expr { ColumnRef, Expr }");
+    lines.push("import schema { Assignment }");
+    lines.blank();
 
     lines.push(format!("export struct {column_type} {{"));
     lines.push("  embed as_expr: Expr");
@@ -394,7 +397,7 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
     lines.blank();
 
     let content = format!(
-        "{}import expr {{ ColumnRef, Expr }} \"../expr.lt\"\nimport schema {{ Assignment }} \"../schema.lt\"\n\npackage {package_name} {{\n{}}}\n",
+        "{}package {package_name} {{\n{}}}\n",
         header(),
         lines.join()
     );
@@ -418,17 +421,17 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
     let value_fn = enum_value_function_name(&item.name);
     let mut lines = Lines::default();
 
-    let mut imports = vec![
-        "import expr { ColumnRef, Expr } \"../expr.lt\"".to_string(),
-        "import schema { Assignment } \"../schema.lt\"".to_string(),
-    ];
-
+    lines.push("import expr { ColumnRef, Expr }");
+    lines.push("import schema { Assignment }");
     if nullable {
-        imports.push(format!(
-            "import {} {{ {}, {} }} \"./{}.lt\"",
-            item.package, item.name, value_fn, item.package
+        lines.push(format!(
+            "import {} {{ {}, {} }}",
+            item.package, item.name, value_fn
         ));
-    } else {
+    }
+    lines.blank();
+
+    if !nullable {
         lines.push(format!("export enum {} {{", item.name));
         for value in &item.values {
             lines.push(format!("  {}", value.name));
@@ -570,9 +573,8 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
     lines.blank();
 
     let content = format!(
-        "{}{}\n\npackage {package_name} {{\n{}}}\n",
+        "{}package {package_name} {{\n{}}}\n",
         header(),
-        imports.join("\n"),
         lines.join()
     );
     EmittedFile {
@@ -730,19 +732,22 @@ fn table_package(table: &TableIR, enums: &HashMap<String, &EnumIR>) -> Result<Em
         .iter()
         .map(|(package, types)| {
             format!(
-                "import {package} {{ {} }} \"./{package}.lt\"",
+                "import {package} {{ {} }}",
                 types.iter().cloned().collect::<Vec<_>>().join(", ")
             )
         })
         .collect();
-    import_lines.push("import schema { Column, Table } \"../schema.lt\"".to_string());
+    import_lines.push("import schema { Column, Table }".to_string());
     if uses_expr {
-        import_lines.push("import expr { ColumnRef } \"../expr.lt\"".to_string());
+        import_lines.push("import expr { ColumnRef }".to_string());
     }
     import_lines.sort();
-    let import_lines = import_lines.join("\n");
 
     let mut lines = Lines::default();
+    for line in &import_lines {
+        lines.push(line.clone());
+    }
+    lines.blank();
 
     lines.push(format!("export struct {type_name} {{"));
     lines.push(format!("  embed {embeds}: Table"));
@@ -826,9 +831,8 @@ fn table_package(table: &TableIR, enums: &HashMap<String, &EnumIR>) -> Result<Em
     lines.blank();
 
     let content = format!(
-        "{}{}\n\npackage {package_name} {{\n{}}}\n",
+        "{}package {package_name} {{\n{}}}\n",
         header(),
-        import_lines,
         lines.join()
     );
     Ok(EmittedFile {
@@ -854,21 +858,20 @@ fn schema_all_package(schema: &SchemaIR) -> Option<EmittedFile> {
     if schema.tables.is_empty() {
         return None;
     }
-    let mut import_lines: Vec<String> = schema
-        .tables
-        .iter()
-        .map(|table| {
-            let package = table_package_name(table);
-            format!("import {package} \"./{package}.lt\"")
-        })
-        .collect();
-    import_lines.push("import schema_tables \"./schema_tables.lt\"".to_string());
-    import_lines.sort();
-    let content = format!(
-        "{}{}\n\npackage schema_all {{\n  export struct Root {{}}\n}}\n",
-        header(),
-        import_lines.join("\n")
-    );
+    // v4 emits a package only when it is loaded. A re-export is always
+    // considered used, so this facade pulls every table package into the build
+    // without adding a second representation of the tables.
+    let mut lines = Lines::default();
+    for table in &schema.tables {
+        let package = table_package_name(table);
+        let binding = to_snake_case(&table.name);
+        lines.push(format!("export import {package} {{ {binding} }}"));
+    }
+    lines.push("export import schema_tables { all_table_meta }");
+    lines.blank();
+    lines.push("export struct Root {}");
+    lines.blank();
+    let content = format!("{}package schema_all {{\n{}}}\n", header(), lines.join());
     Some(EmittedFile {
         name: "schema_all.lt".to_string(),
         content,
@@ -880,10 +883,9 @@ fn tables_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
         return Ok(None);
     }
 
-    let import_lines =
-        "import schema_meta { ColumnMeta, IndexMeta, TableMeta } \"./schema_meta.lt\"";
-
     let mut body = Lines::default();
+    body.push("import schema_meta { ColumnMeta, IndexMeta, TableMeta }");
+    body.blank();
     for table in &schema.tables {
         body.push(format!(
             "export let {}_meta: TableMeta = TableMeta(",
@@ -963,12 +965,7 @@ fn tables_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     body.push("]".to_string());
     body.blank();
 
-    let content = format!(
-        "{}{}\n\npackage schema_tables {{\n{}}}\n",
-        header(),
-        import_lines,
-        body.join()
-    );
+    let content = format!("{}package schema_tables {{\n{}}}\n", header(), body.join());
     Ok(Some(EmittedFile {
         name: "schema_tables.lt".to_string(),
         content,

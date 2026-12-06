@@ -1,6 +1,7 @@
-import schema { Column } "./schema.lt"
 
 package mysql_core {
+  import schema { Column }
+
   fn base(name: Str, sql_type: Str) -> Column {
     Column(
       name: name,

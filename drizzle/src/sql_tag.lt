@@ -1,6 +1,7 @@
-import sql_core { Sql, SqlChunk } "./sql_core.lt"
 
 package sql_tag {
+  import sql_core { Sql, SqlChunk }
+
   /// Padanan tag `sql` drizzle.
   ///
   /// Dipakai sebagai tagged template (`sql\`...\`` setelah diimpor) maupun

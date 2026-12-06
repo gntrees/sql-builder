@@ -4,7 +4,7 @@ Status: **selesai** — core fluent, codegen, differential, playground, dan DB r
 Gate Go belum dijalankan lokal (toolchain tidak ada di PATH).
 Branch: `experiment/drizzle-port-v3` (base: `playground/schema-cases`)
 Direktori: `drizzle/` (in-place; nama dipertahankan)
-Compiler: **Lingua Tungga v0.6.0**, tag `v0.6.0`, commit `13fe9e6`
+Compiler: **Lingua Tungga v0.12.0**, tag `v0.12.0`, commit `37534c4`
 Referensi perilaku: `drizzle-orm@0.44.4`
 
 Plan v2 ([`drizzle-port-v2.md`](./drizzle-port-v2.md)) tetap berlaku sebagai
@@ -28,7 +28,7 @@ Bukan tujuan: driver/IO, relational query, type-level inference.
 
 | # | Keputusan |
 |---|---|
-| V1 | Compiler dipin ke **v0.6.0** (tag `v0.6.0`), bukan v0.3.0. |
+| V1 | Compiler dipin ke **v0.12.0** (tag `v0.12.0`), bukan v0.3.0. |
 | V2 | API fluent hanya di **source `.lt`**. Host TS/Py/Go tetap fungsi bebas (`from_(select_(db), users.tableInfo)`), karena receiver sugar LT tidak di-emit sebagai method. |
 | V3 | `Db` adalah pabrik query murni (dialect saja), bukan koneksi: `db.select()`, `db.insert(t)`, `db.update(t)`, `db.delete(t)`. |
 | V4 | Nilai memakai enum prelude `Value` (`Null`, `Bool`, `Int`, `Float`, `Str`, `Array`, `Object`). Paket `value` dan enum `SqlArg` dihapus. |

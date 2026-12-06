@@ -1,15 +1,16 @@
-import schema_table_users { users } "./generated/schema_table_users.lt"
-import schema_table_posts { posts } "./generated/schema_table_posts.lt"
-import dialect { mysql, postgres, sql_to_query } "./dialect.lt"
-import expr "./expr.lt"
-import schema "./schema.lt"
-import db { create } "./db.lt"
-import select { build } "./select.lt"
-import insert "./insert.lt"
-import update "./update.lt"
-import delete "./delete.lt"
 
 package api_test {
+  import schema_table_users { users }
+  import schema_table_posts { posts }
+  import dialect { mysql, postgres, sql_to_query }
+  import expr
+  import schema
+  import db { create }
+  import select { build }
+  import insert
+  import update
+  import delete
+
   test "select chain renders like drizzle" {
     let d = create(postgres())
     let q = d.select().from(users).where(users.id.eq(1)).order_by([users.name.asc()]).limit(10)

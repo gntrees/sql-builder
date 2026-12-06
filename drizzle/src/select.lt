@@ -1,10 +1,11 @@
-import sql_core { Sql, append, empty, identifier, int, is_empty, join, raw } "./sql_core.lt"
-import expr { Expr } "./expr.lt"
-import schema { Table, from_ref } "./schema.lt"
-import dialect { Dialect, sql_to_query } "./dialect.lt"
-import core { Rendered, BuildError } "./core.lt"
 
 package select {
+  import sql_core { Sql, append, empty, identifier, int, is_empty, join, raw }
+  import expr { Expr }
+  import schema { Table, from_ref }
+  import dialect { Dialect, sql_to_query }
+  import core { Rendered, BuildError }
+
   /// Satu klausa join.
   export struct Join {
     kind: Str

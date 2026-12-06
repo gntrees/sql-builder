@@ -1,10 +1,11 @@
-import sql_core { Sql, append } "./sql_core.lt"
-import expr { Expr } "./expr.lt"
-import schema { Table, Assignment, from_ref } "./schema.lt"
-import dialect { Dialect, sql_to_query } "./dialect.lt"
-import core { Rendered, BuildError } "./core.lt"
 
 package update {
+  import sql_core { Sql, append }
+  import expr { Expr }
+  import schema { Table, Assignment, from_ref }
+  import dialect { Dialect, sql_to_query }
+  import core { Rendered, BuildError }
+
   /// Builder UPDATE.
   export struct Update {
     table: Option<Table>

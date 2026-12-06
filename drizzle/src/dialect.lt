@@ -1,7 +1,8 @@
-import core { Rendered } "./core.lt"
-import sql_core { Sql, SqlChunk } "./sql_core.lt"
 
 package dialect {
+  import core { Rendered }
+  import sql_core { Sql, SqlChunk }
+
   /// Aturan per-target yang harus persis mengikuti drizzle 0.44.4.
   export struct Dialect {
     kind: Str
