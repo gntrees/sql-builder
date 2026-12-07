@@ -68,7 +68,7 @@ jobs:
         if: steps.changes.outputs.relevant == 'true'
         with:
           repository: gntrees/lingua-tungga
-          ref: 6c0fac96850fa721aade703d2176a129a6cabf9f
+          ref: 681a2ad29573739a872d2bebdcce4fb5740b7f7e
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         if: steps.changes.outputs.relevant == 'true'
@@ -115,7 +115,7 @@ jobs:
         run: set -o pipefail; cargo test -p sql-builder-schema 2>&1 | tee schema-test.log
 
       # The codegen output is canonical. Formatting it would make the gate
-      # depend on the formatter version: the pinned v0.12.2 compiler and newer
+      # depend on the formatter version: the pinned v0.13.0 compiler and newer
       # local builds disagree about line breaking. `schema:generate` must
       # therefore reproduce the committed files byte-for-byte.
       - name: generated code is current

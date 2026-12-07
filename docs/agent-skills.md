@@ -40,12 +40,12 @@ Repo profile for the global agent skills (`file-pr`, `babysit-pr`,
 `pnpm run lt:pin` builds the compiler pin into `.lt/bin/lt`; run it once per
 checkout (or after the pin changes). `verify:all` expects Docker and Go.
 
-The LT compiler is pinned to v0.12.2 (`6c0fac9`). The Rust CLI resolves
+The LT compiler is pinned to v0.13.0 (`681a2ad`). The Rust CLI resolves
 `LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a sibling
 `gntrees-lingua-tungga` checkout.
 
 Generated schema files are canonical codegen output, not `lt fmt` output. The
-pinned v0.12.2 formatter and newer local builds disagree on line breaking, so
+pinned v0.13.0 formatter and newer local builds disagree on line breaking, so
 the gate compares codegen output byte-for-byte instead of formatting it.
 
 ## Code audit
