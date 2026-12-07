@@ -82,7 +82,7 @@ Codegen LT menerima `--out` agar v3 bisa menulis ke tree-nya sendiri.
 5. Adapter mengubah `Expr` menjadi `Sql` v2
 
 Output codegen adalah bentuk kanonik: file generated tidak dijalankan lewat `lt fmt`.
-Formatter berbeda versi memecah baris secara berbeda (compiler v0.12.2 yang di-pin
+Formatter berbeda versi memecah baris secara berbeda (compiler 0.13.x `b8f2c1d` yang di-pin
 vs build lokal yang lebih baru), jadi gate membandingkan hasil codegen byte-for-byte
 lewat `git diff`.
 
