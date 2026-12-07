@@ -50,7 +50,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gntrees/lingua-tungga
-          ref: 6c0fac96850fa721aade703d2176a129a6cabf9f
+          ref: 681a2ad29573739a872d2bebdcce4fb5740b7f7e
           path: .lt-src
 
       - uses: dtolnay/rust-toolchain@stable
