@@ -1,10 +1,10 @@
-# Plan: Port Drizzle v3 (fluent API di atas LT 0.6.0)
+# Plan: Port Drizzle v3 (fluent API di atas LT 0.13.x)
 
 Status: **selesai** — core fluent, codegen, differential, playground, dan DB roundtrip hijau.
 Gate Go belum dijalankan lokal (toolchain tidak ada di PATH).
 Branch: `experiment/drizzle-port-v3` (base: `playground/schema-cases`)
 Direktori: `drizzle/` (in-place; nama dipertahankan)
-Compiler: **Lingua Tungga v0.12.2**, tag `v0.12.2`, commit `6c0fac9`
+Compiler: **Lingua Tungga 0.13.x**, commit `b8f2c1d` (after tag `v0.13.0`)
 Referensi perilaku: `drizzle-orm@0.44.4`
 
 Plan v2 ([`drizzle-port-v2.md`](./drizzle-port-v2.md)) tetap berlaku sebagai
@@ -28,7 +28,7 @@ Bukan tujuan: driver/IO, relational query, type-level inference.
 
 | # | Keputusan |
 |---|---|
-| V1 | Compiler dipin ke **v0.12.2** (tag `v0.12.2`), bukan v0.3.0. |
+| V1 | Compiler dipin ke **0.13.x** (commit `b8f2c1d`, setelah tag `v0.13.0`), bukan v0.3.0. |
 | V2 | API fluent hanya di **source `.lt`**. Host TS/Py/Go tetap fungsi bebas (`from_(select_(db), users.tableInfo)`), karena receiver sugar LT tidak di-emit sebagai method. |
 | V3 | `Db` adalah pabrik query murni (dialect saja), bukan koneksi: `db.select()`, `db.insert(t)`, `db.update(t)`, `db.delete(t)`. |
 | V4 | Nilai memakai enum prelude `Value` (`Null`, `Bool`, `Int`, `Float`, `Str`, `Array`, `Object`). Paket `value` dan enum `SqlArg` dihapus. |
