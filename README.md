@@ -19,7 +19,7 @@ Documentation: <https://sql-builder.gntrees.com>
 | `crates/schema` | Schema IR and codegen library |
 | `crates/playground` | Static evidence renderers for the parity and schema galleries |
 | `site/` | Public documentation site (Vite + Solid 2, fully static) |
-| `tools/` | Oracle fixtures and the Node recorder live under `tools/oracle/`, alongside gate/oracle helper scripts |
+| `tools/` | Frozen Drizzle fixtures and the Node recorder (`tools/oracle/`) |
 | `scripts/` | Local gate (`check.sh`) and two-phase release script |
 | `engineering/` | Agent policy, audit units/reports, and release notes |
 
