@@ -9,4 +9,4 @@ if [ "${SKIP_GATES:-}" = "1" ]; then
 fi
 
 echo "pre-push: running fast gates; SKIP_GATES=1 bypasses" >&2
-exec pnpm run gates:fast
+exec bash scripts/check.sh
