@@ -3,8 +3,11 @@ name: playground
 on:
   # The playground gate runs three language targets plus real databases. Go is
   # required (no skipped target), but the database roundtrip still keeps it out
-  # of the push gates; run it manually (`workflow_dispatch`) or locally with
-  # `pnpm run playground`. Pages deploys belong to `site.yml` only.
+  # of the push gates; it runs on a nightly schedule, manually
+  # (`workflow_dispatch`), or locally with `pnpm run playground`. Pages deploys
+  # belong to `site.yml` only.
+  schedule:
+    - cron: "0 19 * * *"
   workflow_dispatch:
 
 permissions:

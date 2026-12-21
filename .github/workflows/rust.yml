@@ -1,21 +1,11 @@
 name: rust
 
+# No `paths:` filter on pull_request: `rust (ubuntu)` and `rust (windows-latest)`
+# are required checks, so every PR must run them.
 on:
+  pull_request:
   push:
     branches: [main]
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "crates/**"
-      - ".github/workflows/rust.yml"
-  pull_request:
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - "crates/**"
-      - ".github/workflows/rust.yml"
   workflow_dispatch:
 
 defaults:
@@ -23,7 +13,8 @@ defaults:
     shell: bash
 
 jobs:
-  check:
+  rust-ubuntu:
+    name: rust (ubuntu)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +23,35 @@ jobs:
           toolchain: "1.96.0"
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
+      - name: fmt
+        run: set -o pipefail; cargo fmt --all --check 2>&1 | tee fmt.log
+      - name: clippy
+        run: set -o pipefail; cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee clippy.log
+      - name: test
+        run: set -o pipefail; cargo test --workspace 2>&1 | tee test.log
+      - name: annotate failure
+        if: failure()
+        run: |
+          lines="$(grep -ahE 'error(\[E[0-9]+\])?:|panicked at|FAILED|test result: FAILED|No such file' *.log 2>/dev/null | tail -10)"
+          if [ -z "$lines" ]; then lines="$(tail -10 *.log 2>/dev/null)"; fi
+          printf '%s\n' "$lines" | sed 's/^/::error::/' || true
+          exit 0
+
+  rust-windows:
+    name: rust (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.96.0"
+      - uses: Swatinem/rust-cache@v2
+      - name: test
+        run: set -o pipefail; cargo test --workspace 2>&1 | tee test.log
+      - name: annotate failure
+        if: failure()
+        run: |
+          lines="$(grep -ahE 'error(\[E[0-9]+\])?:|panicked at|FAILED|test result: FAILED' test.log 2>/dev/null | tail -10)"
+          if [ -z "$lines" ]; then lines="$(tail -10 test.log 2>/dev/null)"; fi
+          printf '%s\n' "$lines" | sed 's/^/::error::/' || true
+          exit 0
