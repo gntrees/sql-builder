@@ -1,22 +1,10 @@
 name: site
 
-# Verification only. Publishing is manual: `pnpm run site:release` builds the
-# site and pushes `site/dist/client` to the `gh-pages` branch, which Pages
-# serves. Nothing is deployed from this workflow.
-
+# No `paths:` filter on pull_request: `site` is a required check, so every PR
+# must run it. A docs-only PR still reports `site`, but the change detector
+# skips the heavy steps.
 on:
   pull_request:
-    paths:
-      - "site/**"
-      - "drizzle/**"
-      - "crates/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "schema/**"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
-      - ".github/workflows/site.yml"
   push:
     branches: [main]
   workflow_dispatch:
@@ -24,68 +12,147 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   site:
+    name: site
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: detect relevant changes
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -uo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ -z "$BASE_SHA" ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Fail open: if the base commit cannot be fetched, run the gate rather
+          # than skip it.
+          if ! git fetch --no-tags --depth=1 origin "$BASE_SHA"; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --quiet "$BASE_SHA" HEAD -- \
+            site crates schema drizzle Cargo.toml Cargo.lock rust-toolchain.toml \
+            package.json pnpm-lock.yaml pnpm-workspace.yaml \
+            .github/workflows/site.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - uses: pnpm/action-setup@v4
+        if: steps.changes.outputs.relevant == 'true'
 
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.relevant == 'true'
         with:
           node-version: "22.12"
           cache: pnpm
 
       - uses: actions/setup-python@v5
+        if: steps.changes.outputs.relevant == 'true'
         with:
           python-version: "3.12"
 
       - uses: actions/setup-go@v5
+        if: steps.changes.outputs.relevant == 'true'
         with:
           go-version: stable
 
       # The playground galleries and the home demo both need the pinned LT
       # compiler, so one toolchain serves the whole job.
       - uses: actions/checkout@v4
+        if: steps.changes.outputs.relevant == 'true'
         with:
           repository: gntrees/lingua-tungga
           ref: b8f2c1dbb45d720deeff28f804a122d1146cbc23
           path: .lt-src
 
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.changes.outputs.relevant == 'true'
         with:
           toolchain: "1.96.0"
 
       - uses: Swatinem/rust-cache@v2
+        if: steps.changes.outputs.relevant == 'true'
         with:
           workspaces: |
             .lt-src -> target
             . -> target
 
       - name: Build the LT compiler
+        if: steps.changes.outputs.relevant == 'true'
         run: cargo build --release --manifest-path .lt-src/Cargo.toml --bin lt
 
       - name: Put LT on PATH
+        if: steps.changes.outputs.relevant == 'true'
         run: echo "$GITHUB_WORKSPACE/.lt-src/target/release" >> "$GITHUB_PATH"
 
       - name: Prepare the Python toolchain
+        if: steps.changes.outputs.relevant == 'true'
         run: |
           python3 -m venv .lt/venv
           .lt/venv/bin/pip -q install mypy pytest
 
       - name: Install workspace dependencies
+        if: steps.changes.outputs.relevant == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Emit the TypeScript port
+        if: steps.changes.outputs.relevant == 'true'
         run: cargo run --quiet --bin sql-builder -- build
 
       - name: Build the galleries
+        if: steps.changes.outputs.relevant == 'true'
         run: |
           bash drizzle/playground.sh
           cargo run --quiet --bin sql-builder -- playground schema --check
 
       - name: Verify site
+        if: steps.changes.outputs.relevant == 'true'
         env:
           SITE_REQUIRE_PLAYGROUND: "1"
         run: pnpm run site:verify
+
+      - uses: actions/upload-artifact@v4
+        if: steps.changes.outputs.relevant == 'true'
+        with:
+          name: docs-site
+          path: site/dist/client
+          retention-days: 7
+
+  deploy:
+    name: deploy site
+    needs: site
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: docs-site
+          path: site/dist/client
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist/client
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

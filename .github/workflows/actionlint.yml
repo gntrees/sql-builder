@@ -1,0 +1,29 @@
+name: actionlint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: go install github.com/rhysd/actionlint/cmd/actionlint@latest
+      # shellcheck is installed on the runner (and not everywhere locally), so
+      # its findings would make this job platform-dependent. YAML, expressions
+      # and runner labels are what we want validated here.
+      - run: '"$(go env GOPATH)/bin/actionlint" -shellcheck= .github/workflows/*.yml'

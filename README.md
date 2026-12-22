@@ -19,21 +19,35 @@ Documentation: <https://sql-builder.gntrees.com>
 | `crates/schema` | Schema IR and codegen library |
 | `crates/playground` | Static evidence renderers for the parity and schema galleries |
 | `site/` | Public documentation site (Vite + Solid 2, fully static) |
-| `tools/oracle` | Frozen Drizzle fixtures and the Node recorder |
+| `tools/` | Frozen Drizzle fixtures and the Node recorder (`tools/oracle/`) |
+| `scripts/` | Local gate (`check.sh`) and two-phase release script |
+| `engineering/` | Agent policy, audit units/reports, and release notes |
 
 Generated output (`generated/drizzle/`, `*/playground/out/`) is never committed.
 
 ## Build and verify
 
 First run `pnpm run lt:pin` once: it builds the pinned Lingua Tungga compiler
-into `.lt/bin/lt`, which the CLI and the gates pick up automatically.
+into `.lt/bin/lt`, which the CLI and the gate pick up automatically.
 
 ```bash
-pnpm run lt:pin            # build the pinned lt into .lt/bin/lt
-pnpm run verify:all        # every CI gate locally (needs Docker + Go)
-pnpm run gates:fast        # pre-push subset: fmt, schema drift, parity
-pnpm run hooks:install     # enable the pre-push hook
+pnpm run lt:pin            # build the pinned lt into .lt/bin/lt (scripts/lt-pin.sh)
+./scripts/check.sh         # default: fmt, clippy, workspace tests, schema drift, drizzle parity
+./scripts/check.sh --full  # adds database roundtrip, playgrounds, schema playground, site verify
+./scripts/check.sh --refresh  # --full, but regenerates playground evidence
+pnpm run verify:all        # alias for ./scripts/check.sh --full (needs Docker + Go)
+pnpm run gates:fast        # alias for ./scripts/check.sh (default)
+pnpm run hooks:install     # enable .githooks/pre-push, which runs scripts/check.sh
 ```
+
+The default gate runs `cargo fmt --all --check`, `cargo clippy --workspace
+--all-targets -- -D warnings`, `cargo test --workspace`, `pnpm run schema:check`,
+and `pnpm run drizzle:verify`. `--full` adds `drizzle/verify-db.sh`,
+`pnpm run playground`, the schema playground, and `pnpm run site:verify`, so it
+needs Docker, Go, and Node.js 22.12+. `--refresh` is `--full` while regenerating
+the committed playground evidence (`drizzle/playground/evidence.json` and
+`usage.json`). The gate checks that the pinned `lt` compiler is available and
+tells you to run `pnpm run lt:pin` if it is missing.
 
 ```bash
 pnpm run drizzle:build     # emit TypeScript, Python, and Go
@@ -43,15 +57,32 @@ pnpm run site:verify       # typecheck, build, and validate the docs site
 ```
 
 `pnpm run drizzle:db` adds the Postgres and MySQL roundtrip and needs Docker.
-`pnpm run verify:local` runs the local gates end to end.
+`pnpm run verify:local` runs the drizzle verify, DB, and playground scripts.
+Frozen oracle fixtures are re-recorded explicitly with `pnpm run
+oracle:differential` or `pnpm run oracle:db`.
 
-The Rust workspace is checked separately:
+The Rust workspace commands remain available on their own:
 
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
+
+## Development workflow
+
+Every change lands through a pull request. Use a short branch prefix (`feat/`,
+`fix/`, `docs/`, `chore/`, `ci/`; `experiment/` for spikes) and a PR title of
+the form `area: sentence` (for example `schema:`, `drizzle:`, `playground:`,
+`docs:`, `ci:`, `chore:`) — the title becomes the squashed commit message.
+
+Every PR that is not docs/site-only (only `docs/**` and/or `site/**`) needs a
+mandatory `sol-loop` review before merge and, for code paths, a `CHANGELOG.md`
+entry under `## Unreleased` (checked by `pr policy`). Docs/site-only PRs are
+exempt from review and the local gate, but all required checks still run. See
+`engineering/agent-skills.md` for the full PR, review, and branch protection
+rules, `engineering/release.md` for the two-phase release process, and
+`engineering/audit/README.md` for code-audit units.
 
 ## Working on the docs site
 
@@ -73,22 +104,24 @@ optional (`pnpm run playground`, `pnpm run schema:playground`); CI sets
 
 ## Publishing
 
-GitHub Pages serves the `gh-pages` branch, which is not compiled by GitHub.
-Publish from a machine with the full toolchain:
+The docs site is deployed by GitHub Actions. `.github/workflows/site.yml`
+builds and verifies the site on every pull request and deploys the built output
+to GitHub Pages on push to `main` (and on manual `workflow_dispatch`). The
+production custom domain is `sql-builder.gntrees.com`, provided through a
+generated `CNAME` file in `site/dist/client`. In the repository settings, Pages
+must use **GitHub Actions** as its source and have `sql-builder.gntrees.com` set
+as the custom domain.
 
-```bash
-pnpm run site:release
-```
+The manual `gh-pages` flow still exists as a fallback. `pnpm run site:release`
+emits the TypeScript port, rebuilds both galleries, runs `site:verify`, then
+force-pushes `site/dist/client` to the standalone `gh-pages` branch;
+`pnpm run site:deploy` publishes an already-built `site/dist/client`. That
+fallback only works after switching the repository Pages source back from
+GitHub Actions to the `gh-pages` branch (root), and the custom domain must point
+there again.
 
-That emits the TypeScript port, rebuilds both galleries, runs `site:verify`,
-then force-pushes `site/dist/client` to `gh-pages`. To publish an already-built
-`site/dist/client`, run `pnpm run site:deploy`. The branch is standalone: its
-history records deployments, and `main` stays free of build output.
-
-In the repository settings, Pages must point at the `gh-pages` branch (root),
-and the custom domain `sql-builder.gntrees.com` must be set there.
-
-Internal planning and audit notes live under `docs/` and are not published.
+Internal planning notes live under `docs/plans/`; agent, audit, and release
+notes live under `engineering/`. None of them are published.
 
 ## Status
 

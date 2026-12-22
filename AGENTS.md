@@ -8,21 +8,47 @@ retired.
 
 | Perubahan pada | Jalankan |
 |---|---|
+| Gate lokal default | `./scripts/check.sh` (fmt, clippy, workspace tests, `schema:check`, `drizzle:verify`) |
+| Gate penuh | `./scripts/check.sh --full` (default + database roundtrip, playground, schema playground, `site:verify`; butuh Docker, Go, dan `pnpm run lt:pin` sekali) |
+| Refresh evidence | `./scripts/check.sh --refresh` (`--full`, tetapi meregenerasi `drizzle/playground/evidence.json` + `usage.json` dan schema playground tanpa `--check`) |
 | `crates/schema/**`, `schema/schema.json` | `cargo test -p sql-builder-schema && pnpm run schema:check` |
 | `drizzle/src/**` | `pnpm run drizzle:verify` |
 | `drizzle/playground/**` | `pnpm run playground` (butuh Docker + Postgres/MySQL) |
 | `schema/playground/**` | `pnpm run schema:playground` |
 | `crates/**`, `Cargo.toml` | `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
 | `site/**` | `pnpm run site:verify` (butuh `generated/drizzle/typescript`; jalankan `pnpm run drizzle:build` dulu) |
-| Semua gate | `pnpm run verify:all` (butuh Docker, Go, dan `pnpm run lt:pin` sekali) |
-| Sebelum push | `pnpm run gates:fast`, atau `pnpm run hooks:install` untuk hook pre-push |
+| Semua gate | `./scripts/check.sh --full` (butuh Docker, Go, dan `pnpm run lt:pin` sekali) |
+| Sebelum push | `./scripts/check.sh`, atau `pnpm run hooks:install` untuk hook pre-push yang menjalankan `scripts/check.sh` |
 | Shell script | `bash -n <script>` |
 
+`pnpm run verify:all` adalah alias untuk `./scripts/check.sh --full`;
+`pnpm run gates:fast` adalah alias untuk `./scripts/check.sh`.
 `pnpm run drizzle:db` menjalankan roundtrip database dan membutuhkan Docker.
 
 Gate tidak memakai Bun sama sekali. Boundary oracle (`tools/oracle/**`) dan
-Prisma berjalan di Node; re-record dengan `pnpm run oracle:differential` atau
-`pnpm run oracle:db`.
+Prisma berjalan di Node; re-record oracle tetap eksplisit dengan
+`pnpm run oracle:differential` atau `pnpm run oracle:db`.
+
+Gate memeriksa ketersediaan compiler `lt` yang dipin dan memberi tahu untuk
+menjalankan `pnpm run lt:pin` bila belum ada. Compiler dipin ke 0.13.x
+(`b8f2c1d`).
+
+## Workflow
+
+- Setiap perubahan masuk lewat PR; `main` mewajibkan PR, linear history,
+  squash merge, dan branch dihapus otomatis. Prefix branch: `feat/`, `fix/`,
+  `docs/`, `chore/`, `ci/` (`experiment/` untuk spike). Judul PR menjadi pesan
+  commit: `area: sentence` dengan area huruf kecil (mis. `schema:`, `drizzle:`,
+  `playground:`, `docs:`, `ci:`, `chore:`).
+- PR yang bukan docs/site-only (hanya `docs/**` dan/atau `site/**`) wajib
+  melewati review `sol-loop` sebelum merge. Untuk jalur kode (`crates/**`,
+  `drizzle/**`, `schema/**`, `tools/**`, `scripts/**`), PR wajib menambah entri
+  di `CHANGELOG.md` di bawah `## Unreleased` dan mencantumkan baris penanda
+  `sol-loop:` di body PR (dicek oleh `pr policy`). PR docs/site-only dikecualikan
+  dari review dan gate lokal, tetapi semua required check tetap berjalan.
+- Detail lengkap: `engineering/agent-skills.md` (kebijakan PR, review, branch
+  protection), `engineering/release.md` (rilis dua fase), dan
+  `engineering/audit/README.md` (unit code audit).
 
 ## Umum
 

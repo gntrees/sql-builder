@@ -1,0 +1,149 @@
+name: release
+
+# A pushed `v*` tag builds every published target and attaches the archives to
+# its GitHub Release. The workflow can also be dispatched by hand against an
+# existing tag, e.g. to rebuild after a runner outage.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish, e.g. v0.14.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          # GitHub-hosted arm64 Linux runner. The repository is public, so this
+          # runner is free; a native build needs no cross linker or Docker.
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            archive: tar.gz
+          # The repository's runner configuration rejects the arm64 macOS
+          # image (`macos-14-arm64-us-default`), so build the arm64 binary on
+          # the Intel runner: Apple's toolchain cross-links `-arch arm64`.
+          - os: macos-15-intel
+            target: aarch64-apple-darwin
+            archive: tar.gz
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.96.0"
+          # Install the target's std: the Intel macOS runner cross-builds the
+          # arm64 artifact, and a native runner installs its own default.
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - run: set -o pipefail; cargo build --release --bin sql-builder --target ${{ matrix.target }} 2>&1 | tee build.log
+      - name: annotate failure
+        if: failure()
+        run: |
+          lines="$(grep -ahE 'error(\[|:)|failed|cannot find' build.log 2>/dev/null | tail -10)"
+          if [ -z "$lines" ]; then lines="$(tail -10 build.log 2>/dev/null)"; fi
+          printf '%s\n' "$lines" | sed 's/^/::error::/' || true
+          exit 0
+      - name: package (tar.gz)
+        if: matrix.archive == 'tar.gz'
+        run: |
+          name="sql-builder-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/sql-builder" "dist/$name/sql-builder"
+          cp README.md LICENSE "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+          else
+            (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+          fi
+      - name: package (zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $name = "sql-builder-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path "dist/$name" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/sql-builder.exe" "dist/$name/sql-builder.exe"
+          Copy-Item README.md "dist/$name/"
+          Copy-Item LICENSE "dist/$name/"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Out-File -Encoding ascii "dist/$name.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sql-builder-${{ matrix.target }}
+          path: dist/sql-builder-${{ matrix.target }}.${{ matrix.archive }}*
+
+  attach:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: release notes
+        run: |
+          version="${TAG#v}"
+          changes="$(mktemp)"
+          if [ -f CHANGELOG.md ]; then
+            awk -v v="## $version " 'index($0, v) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > "$changes"
+          fi
+          notes="release-notes.md"
+          {
+            echo "# sql-builder $version"
+            echo
+            cat "$changes"
+            echo
+            echo "Targets: \`x86_64-unknown-linux-gnu\` and \`aarch64-unknown-linux-gnu\`"
+            echo "(tar.gz), \`x86_64-pc-windows-msvc\` (zip), and"
+            echo "\`aarch64-apple-darwin\` / \`x86_64-apple-darwin\` (tar.gz)."
+            echo
+            echo "Each archive contains \`sql-builder\` (Windows: \`sql-builder.exe\`),"
+            echo "\`README.md\`, and \`LICENSE\`; every archive has a matching \`.sha256\` file."
+          } > "$notes"
+          rm -f "$changes"
+      - name: create or update the release
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/sql-builder-* --clobber
+          else
+            gh release create "$TAG" dist/sql-builder-* \
+              --title "sql-builder ${TAG#v}" \
+              --notes-file release-notes.md
+          fi
