@@ -42,8 +42,8 @@ Your application supplies the driver and executes the SQL. The project ships a q
 | --- | --- | --- |
 | Host API | method chains | free functions in emitted packages (`from_`, `delete_`) |
 | Operators | `eq(column, value)` | column methods in LT source; free functions in hosts |
-| Table metadata | table properties | `users.table_info.*` |
-| Projection | object selection | `.fields([users.id])` |
+| Table metadata | table properties | `USERS.table_info.*` |
+| Projection | object selection | `.fields([USERS.id])` |
 | Multi-row insert | array of objects | `.values_many([[...]])` |
 | `limit` / `offset` | parameters | parameters |
 

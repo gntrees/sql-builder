@@ -20,8 +20,8 @@ related:
 `Db` is a pure factory. It carries a dialect, not a connection.
 
 ```lt
-let d = create(postgres())
-let q = d.select().fields([users.id]).from(users).where(users.id.eq(1))
+d :: create(postgres())
+q :: d.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
 ```
 
 The fluent chain is Lingua Tungga source syntax. The emitted TypeScript, Python, and Go packages expose free functions instead, because the LT receiver sugar is not emitted as a method.
@@ -41,7 +41,7 @@ Each builder has `build()` and returns a result with the rendered SQL or a build
 
 Columns, literals, operators, and aggregates all produce `Expr`. Raw SQL is a separate `Sql` chunk. That separation is what lets the builder decide how to qualify a column, when to bind a value, and where to place a placeholder.
 
-Values are bound, not inlined. `users.id.eq(1)` renders `"users"."id" = $1` with parameter `1`; the SQL text does not change when the value changes.
+Values are bound, not inlined. `USERS.id.eq(1)` renders `"users"."id" = $1` with parameter `1`; the SQL text does not change when the value changes.
 
 ## Host naming
 

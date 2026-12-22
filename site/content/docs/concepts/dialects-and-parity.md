@@ -17,16 +17,16 @@ related:
 A dialect determines identifier quoting, placeholder syntax, and a few rendering choices. Construct one explicitly:
 
 ```lt
-let pg = create(postgres())
-let my = create(mysql())
-let sq = create(sqlite())
+pg :: create(postgres())
+my :: create(mysql())
+sq :: create(sqlite())
 ```
 
 The builder is the same. Only the rendered bytes differ.
 
 ## The same query in three dialects
 
-For `fields([users.id, users.name]).from(users).where(users.active.eq(true))`:
+For `fields([USERS.id, USERS.name]).from(USERS).where(USERS.active.eq(true))`:
 
 ```sql
 -- Postgres

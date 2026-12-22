@@ -51,8 +51,8 @@ Comparisons are made on the rendered SQL string plus the ordered parameter list,
 
 ```lt
 // Lingua Tungga source (fluent syntax; emitted host APIs use free functions)
-let d = create(postgres())
-let q = d.select().fields([users.id]).from(users).where(users.id.eq(1))
+d :: create(postgres())
+q :: d.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
 select.build(q)
 
 // Postgres

@@ -20,15 +20,15 @@ Foreign keys are generated as relation metadata. The metadata describes the colu
 ## Join with a generated relation
 
 ```lt
-import schema_relations { posts_users } "./generated/schema_relations.lt"
-import relations { on } "./relations.lt"
+schema_relations { POSTS_USERS } :: import
+relations { on } :: import
 
-let d = create(postgres())
-let q = d
+d :: create(postgres())
+q :: d
   .select()
-  .fields([users.name, posts.title])
-  .from(users)
-  .inner_join(posts, on(posts_users))
+  .fields([USERS.name, POSTS.title])
+  .from(USERS)
+  .inner_join(POSTS, on(POSTS_USERS))
 
 build(q)
 ```
@@ -38,20 +38,20 @@ select "users"."name", "posts"."title" from "users"
 inner join "posts" on "posts"."user_id" = "users"."id"
 ```
 
-`on(rel)` renders the forward or inverse condition in the form `from.column = to.column`. The binding name is the table pair: `posts_users` for posts → users, `users_posts` for the inverse.
+`on(rel)` renders the forward or inverse condition in the form `from.column = to.column`. The binding name is the table pair: `POSTS_USERS` for posts → users, `USERS_POSTS` for the inverse.
 
 ## Join with aliases
 
 Aliasing clones the table metadata and requalifies every column.
 
 ```lt
-let u = users.alias("u")
-let p = posts.alias("p")
-let q = d
+u :: USERS.alias("u")
+p :: POSTS.alias("p")
+q :: d
   .select()
   .fields([u.name, p.title])
   .from(u)
-  .inner_join(p, on_alias(posts_users, "p", "u"))
+  .inner_join(p, on_alias(POSTS_USERS, "p", "u"))
 
 build(q)
 ```
@@ -61,7 +61,7 @@ select "u"."name", "p"."title" from "users" "u"
 inner join "posts" "p" on "p"."user_id" = "u"."id"
 ```
 
-`on_alias(rel, from_alias, to_alias)` takes the aliases in the direction of the join condition. Predicates on an aliased table must use the aliased column bindings (`u.id`, not `users.id`).
+`on_alias(rel, from_alias, to_alias)` takes the aliases in the direction of the join condition. Predicates on an aliased table must use the aliased column bindings (`u.id`, not `USERS.id`).
 
 ## Composite foreign keys
 
@@ -79,7 +79,7 @@ The select builder exposes:
 All take a table and an expression. An explicit column comparison is valid too:
 
 ```lt
-.inner_join(posts, posts.user_id.eq_col(users.id))
+.inner_join(POSTS, POSTS.user_id.eq_col(USERS.id))
 ```
 
 ## Next

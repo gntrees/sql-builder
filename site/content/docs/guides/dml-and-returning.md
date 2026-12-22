@@ -20,12 +20,12 @@ The same `Db` and table bindings drive writes. Values are still bound parameters
 ## Insert one row
 
 ```lt
-let d = create(postgres())
-let i = d
-  .insert(users)
+d :: create(postgres())
+i :: d
+  .insert(USERS)
   .values([
-    users.name.assign("Ana"),
-    users.active.assign(true),
+    USERS.name.assign("Ana"),
+    USERS.active.assign(true),
   ])
 
 build(i)
@@ -36,9 +36,9 @@ Omitted columns fall back to the database default. Use `assign_null(column)` to 
 ## Insert many rows
 
 ```lt
-let i = d.insert(users).values_many([
-  [users.name.assign("Ana"), users.active.assign(true)],
-  [users.name.assign("Ben"), users.active.assign(false)],
+i :: d.insert(USERS).values_many([
+  [USERS.name.assign("Ana"), USERS.active.assign(true)],
+  [USERS.name.assign("Ben"), USERS.active.assign(false)],
 ])
 ```
 
@@ -56,10 +56,10 @@ The last one is the MySQL form. Choose the method that matches your dialect rath
 ## Update
 
 ```lt
-let u = d
-  .update(users)
-  .set([users.name.assign("Ana")])
-  .where(users.id.eq(1))
+u :: d
+  .update(USERS)
+  .set([USERS.name.assign("Ana")])
+  .where(USERS.id.eq(1))
 
 build(u)
 ```
@@ -69,10 +69,10 @@ build(u)
 ## Delete
 
 ```lt
-let r = d
-  .delete(users)
-  .where(users.id.eq(1))
-  .returning([users.id])
+r :: d
+  .delete(USERS)
+  .where(USERS.id.eq(1))
+  .returning([USERS.id])
 
 build(r)
 ```
@@ -86,11 +86,11 @@ build(r)
 Nullable columns assign `Option<T>`:
 
 ```lt
-users.email.assign(Some("ana@example.com"))
-users.email.assign(None)
+USERS.email.assign(Some("ana@example.com"))
+USERS.email.assign(None)
 ```
 
-Predicates still take raw values, for example `users.email.eq("ana@example.com")` or `users.email.is_null()`.
+Predicates still take raw values, for example `USERS.email.eq("ana@example.com")` or `USERS.email.is_null()`.
 
 ## Next
 

@@ -17,10 +17,10 @@ related:
 In Lingua Tungga source, operators are methods on typed columns:
 
 ```lt
-users.id.eq(1)
-users.name.ilike("%ana%")
-users.age.is_null()
-posts.user_id.eq_col(users.id)
+USERS.id.eq(1)
+USERS.name.ilike("%ana%")
+USERS.age.is_null()
+POSTS.user_id.eq_col(USERS.id)
 ```
 
 The emitted host packages expose free functions with the host's naming style.
@@ -37,15 +37,15 @@ The emitted host packages expose free functions with the host's naming style.
 | `as_alias(name)` | projection alias |
 | `eq_col(other)` / `ne_col(other)` | column-to-column comparison |
 
-## Ordered types
+## Ordered columns
 
-`Int`, `Float`, `Decimal`, `Uuid`, `Temporal`, and their nullable variants add:
+`IntColumn`, `FloatColumn`, `DecimalColumn`, `UuidColumn`, `TemporalColumn`, and their nullable variants add:
 
 `gt`, `gte`, `lt`, `lte`, `in_list`, `not_in_list`, `between`, `not_between`.
 
 ## Strings
 
-`Str` and `NullableStr` add:
+`StrColumn` and `NullableStrColumn` add:
 
 `like`, `not_like`, `ilike`, `not_ilike`.
 
@@ -53,7 +53,7 @@ An `ilike` is dialect-sensitive; the rendered SQL follows the selected dialect.
 
 ## Booleans
 
-`Bool` supports equality, null predicates, distinctness, ordering, and column comparison. It does not expose range operators.
+`BoolColumn` supports equality, null predicates, distinctness, ordering, and column comparison. It does not expose range operators.
 
 ## Enums
 
@@ -72,7 +72,7 @@ Use these when the left side is already an `Expr`, not a typed column:
 | `in_list`, `not_in_list`, `between`, `not_between` | list and range predicates |
 | `is_null`, `is_not_null` | null predicates |
 | `raw(text)`, `raw_sql(sql)` | escape hatch |
-| `param(value)`, `int`, `float`, `str`, `bool`, `null_value` | literals |
+| `param(value)`, `int`, `number`, `str`, `bool`, `null_value` | literals |
 | `exists(query)`, `not_exists(query)`, `in_subquery(expr, query)` | subqueries |
 | `count`, `count_all`, `sum`, `avg`, `min`, `max` | aggregates |
 | `asc`, `desc`, `as_alias` | ordering and projection |

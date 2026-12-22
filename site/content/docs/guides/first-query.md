@@ -20,12 +20,12 @@ This guide builds one query and follows it from Lingua Tungga source to a driver
 ## The query
 
 ```lt
-let d = create(postgres())
-let q = d.select()
-  .fields([users.id, users.name])
-  .from(users)
-  .where(users.active.eq(true))
-  .order_by([users.name.asc()])
+d :: create(postgres())
+q :: d.select()
+  .fields([USERS.id, USERS.name])
+  .from(USERS)
+  .where(USERS.active.eq(true))
+  .order_by([USERS.name.asc()])
   .limit(10)
 build(q)
 ```
@@ -51,18 +51,17 @@ The values are parameters, not text in the SQL. The ordered parameter list is pa
 The source API is fluent because Lingua Tungga supports receiver sugar. The emitted TypeScript package uses free functions:
 
 ```ts
-import { create, select } from "../generated/drizzle/typescript/src/db";
-import { postgres } from "../generated/drizzle/typescript/src/dialect";
-import { asc, bool, eq } from "../generated/drizzle/typescript/src/expr";
-import { users } from "../generated/drizzle/typescript/src/generated/schema_table_users";
-import { build, fields, from, limit, orderBy, where } from "../generated/drizzle/typescript/src/select";
-import { LList } from "$rt";
+import { _lt_db_create as create, _lt_db_select as select } from "../generated/drizzle/typescript/src/db";
+import { _lt_dialect_postgres as postgres } from "../generated/drizzle/typescript/src/dialect";
+import { _lt_expr_asc as asc, _lt_expr_bool as bool, _lt_expr_eq as eq } from "../generated/drizzle/typescript/src/expr";
+import { _lt_schema_table_users_USERS as USERS } from "../generated/drizzle/typescript/src/generated/schema_table_users";
+import { _lt_select_build as build, _lt_select_fields as fields, _lt_select_from as from, _lt_select_limit as limit, _lt_select_orderBy as orderBy, _lt_select_where as where } from "../generated/drizzle/typescript/src/select";
 
 const db = create(postgres());
-let q = from(select(db), users.tableInfo);
-q = fields(q, new LList([users.id.asExpr, users.name.asExpr]));
-q = where(q, eq(users.active.asExpr, bool(true)));
-q = orderBy(q, new LList([asc(users.name.asExpr)]));
+let q = from(select(db), USERS.tableInfo);
+q = fields(q, [USERS.id.asExpr, USERS.name.asExpr]);
+q = where(q, eq(USERS.active.asExpr, bool(true)));
+q = orderBy(q, [asc(USERS.name.asExpr)]);
 q = limit(q, 10n);
 
 const result = build(q);
