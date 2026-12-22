@@ -13,6 +13,9 @@ application schema:
 
 - active-adult filter with ordering and limit;
 - aggregate count with an alias;
+- `group_by`/`having` aggregate over active status;
+- CTE (`with ... as (...)`) filtering active users;
+- set operations (`union`, `intersect`, `except`);
 - subquery (`IN (SELECT ...)`) filtering by a related post;
 - existing join/alias, nullable, insert/update/delete, and returning coverage
   remains.

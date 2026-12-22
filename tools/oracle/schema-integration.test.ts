@@ -425,6 +425,135 @@ for (const name of dialects) {
       expect(rows.map((row) => row.name)).toEqual(["alice"]);
     });
 
+    test("group_by and having aggregate active statuses", async () => {
+      const query = selectQuery(
+        ltsel._lt_select_orderBy(
+          ltsel._lt_select_having(
+            ltsel._lt_select_groupBy(
+              ltsel._lt_select_fields(
+                base(name, users.tableInfo),
+                list([
+                  ltsch._lt_schema_col(users.tableInfo, "active"),
+                  ltexpr._lt_expr_asAlias(
+                    ltexpr._lt_expr_count(ltsch._lt_schema_col(users.tableInfo, "id")),
+                    "total",
+                  ),
+                ]),
+              ),
+              list([ltsch._lt_schema_col(users.tableInfo, "active")]),
+            ),
+            ltexpr._lt_expr_gte(
+              ltexpr._lt_expr_count(ltsch._lt_schema_col(users.tableInfo, "id")),
+              ltexpr._lt_expr_int(1n),
+            ),
+          ),
+          list([ltexpr._lt_expr_asc(ltsch._lt_schema_col(users.tableInfo, "active"))]),
+        ),
+      );
+
+      if (name === "postgres") {
+        expect(query.sql).toBe(
+          'select "active", count("id") as "total" from "users" group by "users"."active" having count("users"."id") >= $1 order by "users"."active" asc',
+        );
+      } else {
+        expect(query.sql).toBe(
+          "select `active`, count(`id`) as `total` from `users` group by `users`.`active` having count(`users`.`id`) >= ? order by `users`.`active` asc",
+        );
+      }
+      expect(query.params).toEqual([1]);
+
+      const rows = (await execute(sql, query)) as { total: number | string }[];
+      expect(rows).toHaveLength(2);
+      expect(rows.map((row) => Number(row.total))).toEqual([1, 1]);
+    });
+
+    test("CTE filters active users", async () => {
+      const activeUsers = ltsel._lt_select_where(
+        ltsel._lt_select_fields(
+          base(name, users.tableInfo),
+          selected(users.tableInfo, ["id", "name"]),
+        ),
+        eqBool(users.active, true),
+      );
+      const named = ltsel._lt_select_withCte(
+        ltdb._lt_db_select(dbFor(name)),
+        "active_users",
+        activeUsers,
+      );
+      const cteTable = ltsch._lt_schema_plain("active_users", users.tableInfo.columns);
+      const query = selectQuery(
+        ltsel._lt_select_fields(
+          ltsel._lt_select_from(named, cteTable),
+          selected(cteTable, ["name"]),
+        ),
+      );
+
+      if (name === "postgres") {
+        expect(query.sql).toBe(
+          'with "active_users" as (select "id", "name" from "users" where "users"."active" = $1) select "name" from "active_users"',
+        );
+      } else {
+        expect(query.sql).toBe(
+          "with `active_users` as (select `id`, `name` from `users` where `users`.`active` = ?) select `name` from `active_users`",
+        );
+      }
+      expect(query.params).toEqual([true]);
+
+      const rows = (await execute(sql, query)) as { name: string }[];
+      expect(rows.map((row) => row.name)).toEqual(["alice"]);
+    });
+
+    test("set operations union, intersect, and except", async () => {
+      const userAges = () =>
+        ltsel._lt_select_fields(
+          base(name, users.tableInfo),
+          list([ltsch._lt_schema_col(users.tableInfo, "age")]),
+        );
+      const postIds = () =>
+        ltsel._lt_select_fields(
+          base(name, posts.tableInfo),
+          list([ltsch._lt_schema_col(posts.tableInfo, "id")]),
+        );
+
+      const unionQuery = selectQuery(ltsel._lt_select_union(userAges(), postIds()));
+      const intersectQuery = selectQuery(
+        ltsel._lt_select_intersect(userAges(), postIds()),
+      );
+      const exceptQuery = selectQuery(
+        ltsel._lt_select_exceptQuery(userAges(), postIds()),
+      );
+
+      if (name === "postgres") {
+        expect(unionQuery.sql).toBe(
+          '(select "age" from "users") union (select "id" from "posts")',
+        );
+        expect(intersectQuery.sql).toBe(
+          '(select "age" from "users") intersect (select "id" from "posts")',
+        );
+        expect(exceptQuery.sql).toBe(
+          '(select "age" from "users") except (select "id" from "posts")',
+        );
+      } else {
+        expect(unionQuery.sql).toBe(
+          "(select `age` from `users`) union (select `id` from `posts`)",
+        );
+        expect(intersectQuery.sql).toBe(
+          "(select `age` from `users`) intersect (select `id` from `posts`)",
+        );
+        expect(exceptQuery.sql).toBe(
+          "(select `age` from `users`) except (select `id` from `posts`)",
+        );
+      }
+
+      const valuesOf = async (query: Query) => {
+        const rows = (await execute(sql, query)) as { age: number | string }[];
+        return rows.map((row) => Number(row.age)).sort((left, right) => left - right);
+      };
+      expect(await valuesOf(unionQuery)).toEqual([1, 2, 17, 30]);
+      expect(await valuesOf(intersectQuery)).toEqual([]);
+      expect(await valuesOf(exceptQuery)).toEqual([17, 30]);
+    });
+
     test("insert, update and delete use generated assignments", async () => {
       await execute(
         sql,
