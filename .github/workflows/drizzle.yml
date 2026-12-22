@@ -17,6 +17,9 @@ on:
       - ".github/workflows/drizzle.yml"
   # No path filter: `parity` is a required check, so every PR must run it.
   pull_request:
+  # Nightly database roundtrip; manual dispatch remains available.
+  schedule:
+    - cron: "0 20 * * *"
   workflow_dispatch:
 
 defaults:
@@ -103,7 +106,7 @@ jobs:
   database:
     name: database (postgres + mysql)
     # DB roundtrips are heavy and available locally via `pnpm run drizzle:db`.
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
