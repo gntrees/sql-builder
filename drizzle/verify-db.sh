@@ -17,3 +17,8 @@ docker compose -f docker-compose.test.yml up -d --wait postgres mysql
 docker compose -f docker-compose.test.yml run --rm migrate-postgres >/dev/null
 docker compose -f docker-compose.test.yml run --rm migrate-mysql >/dev/null
 cargo run --quiet --bin sql-builder -- parity db
+
+echo "== node integration (schema + db) =="
+DB_TESTS=1 node --import tsx --test --test-concurrency=1 \
+  tools/oracle/schema-integration.test.ts \
+  tools/oracle/db.test.ts
