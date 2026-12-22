@@ -17,10 +17,10 @@ import * as ltdb from "../../generated/drizzle/typescript/src/db";
 import * as ltdel from "../../generated/drizzle/typescript/src/delete";
 import { _lt_dialect_mysql as mysqlDialect, _lt_dialect_postgres as postgresDialect } from "../../generated/drizzle/typescript/src/dialect";
 import * as ltexpr from "../../generated/drizzle/typescript/src/expr";
-import { _lt_schema_bool_assign as assignBool } from "../../generated/drizzle/typescript/src/generated/schema_bool";
+import { _lt_schema_bool_assign as assignBool, _lt_schema_bool_eq as eqBool } from "../../generated/drizzle/typescript/src/generated/schema_bool";
 import { _lt_schema_enum_user_role_assign as assignRole, _lt_schema_enum_user_role_eq as eqRole, _lt_schema_enum_user_role_UserRole as UserRole } from "../../generated/drizzle/typescript/src/generated/schema_enum_user_role";
 import { _lt_schema_int_asc as asc, _lt_schema_int_assign as assignInt } from "../../generated/drizzle/typescript/src/generated/schema_int";
-import { _lt_schema_nullable_int_assign as assignNullableInt, _lt_schema_nullable_int_assignNull as assignNullInt } from "../../generated/drizzle/typescript/src/generated/schema_nullable_int";
+import { _lt_schema_nullable_int_assign as assignNullableInt, _lt_schema_nullable_int_assignNull as assignNullInt, _lt_schema_nullable_int_desc as descNullableInt, _lt_schema_nullable_int_gte as gteNullableInt } from "../../generated/drizzle/typescript/src/generated/schema_nullable_int";
 import { _lt_schema_nullable_str_assign as assignNullableStr, _lt_schema_nullable_str_isNull as isNullNullableStr } from "../../generated/drizzle/typescript/src/generated/schema_nullable_str";
 import { _lt_schema_relations_POSTS_USERS as postsUsers } from "../../generated/drizzle/typescript/src/generated/schema_relations";
 import { _lt_schema_str_assign as assignStr, _lt_schema_str_eq as eqStr } from "../../generated/drizzle/typescript/src/generated/schema_str";
@@ -319,6 +319,110 @@ for (const name of dialects) {
 
       const rows = (await execute(sql, query)) as any[];
       expect(rows.map((row) => row.title)).toEqual(["hello", "world"]);
+    });
+
+    test("filter, order and limit select active adults", async () => {
+      const query = selectQuery(
+        ltsel._lt_select_limit(
+          ltsel._lt_select_orderBy(
+            ltsel._lt_select_where(
+              ltsel._lt_select_fields(
+                base(name, users.tableInfo),
+                selected(users.tableInfo, ["name", "age"]),
+              ),
+              ltexpr._lt_expr_and([
+                eqBool(users.active, true),
+                gteNullableInt(users.age, 18n),
+              ]),
+            ),
+            list([descNullableInt(users.age)]),
+          ),
+          1n,
+        ),
+      );
+
+      if (name === "postgres") {
+        expect(query.sql).toBe(
+          'select "name", "age" from "users" where ("users"."active" = $1 and "users"."age" >= $2) order by "users"."age" desc limit $3',
+        );
+      } else {
+        expect(query.sql).toBe(
+          "select `name`, `age` from `users` where (`users`.`active` = ? and `users`.`age` >= ?) order by `users`.`age` desc limit ?",
+        );
+      }
+      expect(query.params).toEqual([true, 18, 1]);
+
+      const rows = (await execute(sql, query)) as { name: string; age: number }[];
+      expect(rows.map((row) => row.name)).toEqual(["alice"]);
+      expect(Number(rows[0].age)).toBe(30);
+    });
+
+    test("aggregate with an alias counts active users", async () => {
+      const query = selectQuery(
+        ltsel._lt_select_where(
+          ltsel._lt_select_fields(
+            base(name, users.tableInfo),
+            list([
+              ltexpr._lt_expr_asAlias(
+                ltexpr._lt_expr_count(ltsch._lt_schema_col(users.tableInfo, "id")),
+                "total",
+              ),
+            ]),
+          ),
+          eqBool(users.active, true),
+        ),
+      );
+
+      if (name === "postgres") {
+        expect(query.sql).toBe(
+          'select count("id") as "total" from "users" where "users"."active" = $1',
+        );
+      } else {
+        expect(query.sql).toBe(
+          "select count(`id`) as `total` from `users` where `users`.`active` = ?",
+        );
+      }
+      expect(query.params).toEqual([true]);
+
+      const rows = (await execute(sql, query)) as { total: number | string }[];
+      expect(rows).toHaveLength(1);
+      expect(Number(rows[0].total)).toBe(1);
+    });
+
+    test("subquery filters users by a related post", async () => {
+      const relatedPosts = ltsel._lt_select_where(
+        ltsel._lt_select_fields(
+          base(name, posts.tableInfo),
+          list([ltsch._lt_schema_col(posts.tableInfo, "user_id")]),
+        ),
+        eqStr(posts.title, "hello"),
+      );
+      const query = selectQuery(
+        ltsel._lt_select_where(
+          ltsel._lt_select_fields(
+            base(name, users.tableInfo),
+            selected(users.tableInfo, ["name"]),
+          ),
+          ltsel._lt_select_inSubquery(
+            ltsch._lt_schema_col(users.tableInfo, "id"),
+            relatedPosts,
+          ),
+        ),
+      );
+
+      if (name === "postgres") {
+        expect(query.sql).toBe(
+          'select "name" from "users" where "users"."id" in (select "user_id" from "posts" where "posts"."title" = $1)',
+        );
+      } else {
+        expect(query.sql).toBe(
+          "select `name` from `users` where `users`.`id` in (select `user_id` from `posts` where `posts`.`title` = ?)",
+        );
+      }
+      expect(query.params).toEqual(["hello"]);
+
+      const rows = (await execute(sql, query)) as { name: string }[];
+      expect(rows.map((row) => row.name)).toEqual(["alice"]);
     });
 
     test("insert, update and delete use generated assignments", async () => {
