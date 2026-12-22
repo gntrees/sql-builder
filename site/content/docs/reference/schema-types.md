@@ -45,15 +45,15 @@ email: NullableStrColumn
 Predicates take raw values:
 
 ```lt
-users.email.eq("ana@example.com")
-users.age.is_null()
+USERS.email.eq("ana@example.com")
+USERS.age.is_null()
 ```
 
 Assignments take `Option<T>`:
 
 ```lt
-users.email.assign(Some("ana@example.com"))
-users.email.assign(None)
+USERS.email.assign(Some("ana@example.com"))
+USERS.email.assign(None)
 ```
 
 ## Unsupported columns

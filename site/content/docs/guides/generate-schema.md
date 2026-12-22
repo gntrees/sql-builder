@@ -76,21 +76,21 @@ This fails when the generated `.lt` would differ from the committed IR. In CI, t
 The emitted table module is a package with a typed struct, a table binding, and an `alias()` function:
 
 ```lt
-export struct UsersTable {
+export UsersTable :: struct {
   embed table_info: Table
   id: IntColumn
   name: StrColumn
   active: BoolColumn
 }
 
-export let users: UsersTable = UsersTable(...)
+export USERS: UsersTable :: UsersTable(...)
 ```
 
 Use the binding directly in a query:
 
 ```lt
-let d = create(postgres())
-let q = d.select().fields([users.id]).from(users)
+d :: create(postgres())
+q :: d.select().fields([USERS.id]).from(USERS)
 ```
 
 ## Next

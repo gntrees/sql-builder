@@ -21,7 +21,7 @@ Codegen turns `schema/schema.json` into Lingua Tungga packages under `drizzle/sr
 Each table gets its own package. The table struct embeds neutral metadata and exposes one typed field per column:
 
 ```lt
-export struct UsersTable {
+export UsersTable :: struct {
   embed table_info: Table
   id: IntColumn
   name: StrColumn
@@ -33,30 +33,30 @@ export struct UsersTable {
 A module-level binding is generated too:
 
 ```lt
-export let users: UsersTable = UsersTable(...)
+export USERS: UsersTable :: UsersTable(...)
 ```
 
-That binding can be passed where a `Table` is expected, so `from(users)`, `insert(users)`, and `join(..., users)` all work. SQL metadata stays at `users.table_info.*`.
+That binding can be passed where a `Table` is expected, so `from(USERS)`, `insert(USERS)`, and `join(..., USERS)` all work. SQL metadata stays at `USERS.table_info.*`.
 
 ## Columns are expressions
 
-Every generated column embeds an `Expr` and keeps its table, column, SQL type, and nullability. This is why a column can be passed directly to `fields([users.id])`, `order_by([users.name.asc()])`, or `returning([users.id])`.
+Every generated column embeds an `Expr` and keeps its table, column, SQL type, and nullability. This is why a column can be passed directly to `fields([USERS.id])`, `order_by([USERS.name.asc()])`, or `returning([USERS.id])`.
 
-Nullable columns use `Nullable<...>Column`. Predicates still accept raw values; assignments take `Option<T>`, so a nullable column is written as `users.email.assign(Some("a@b"))` or `users.email.assign(None)`.
+Nullable columns use `Nullable<...>Column`. Predicates still accept raw values; assignments take `Option<T>`, so a nullable column is written as `USERS.email.assign(Some("a@b"))` or `USERS.email.assign(None)`.
 
 ## Aliases and relations
 
 Each table package emits `alias(t, name)`. Aliasing clones the table metadata and requalifies every column, which makes joins and self-joins readable:
 
 ```lt
-let u = users.alias("u")
-let p = posts.alias("p")
+u :: USERS.alias("u")
+p :: POSTS.alias("p")
 ```
 
-Foreign keys become `RelationMeta` bindings in `schema_relations`: forward as `posts_users`, inverse as `users_posts`. Composite keys become `CompositeRelationMeta`. Joins stay explicit; the relation binding only supplies the condition:
+Foreign keys become `RelationMeta` bindings in `schema_relations`: forward as `POSTS_USERS`, inverse as `USERS_POSTS`. Composite keys become `CompositeRelationMeta`. Joins stay explicit; the relation binding only supplies the condition:
 
 ```lt
-inner_join(q, posts, on(posts_users))
+inner_join(q, POSTS, on(POSTS_USERS))
 ```
 
 ## Files you will see

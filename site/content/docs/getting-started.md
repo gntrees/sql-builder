@@ -39,8 +39,8 @@ If the compiler is not on PATH, point `LT_BIN` at it. The build checks the compi
 The builder has no connection pool and no driver. It needs a dialect and a table, and it returns SQL plus an ordered parameter list.
 
 ```lt
-let d = create(postgres())
-let q = d.select().fields([users.id]).from(users).where(users.id.eq(1))
+d :: create(postgres())
+q :: d.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
 build(q)
 ```
 
@@ -57,14 +57,14 @@ with parameters `[1]`.
 The emitted API uses free functions and the host language's naming conventions.
 
 ```ts
-import { create, select } from "../generated/drizzle/typescript/src/db";
-import { postgres } from "../generated/drizzle/typescript/src/dialect";
-import { eq, int } from "../generated/drizzle/typescript/src/expr";
-import { users } from "../generated/drizzle/typescript/src/generated/schema_table_users";
-import { build, from, where } from "../generated/drizzle/typescript/src/select";
+import { _lt_db_create as create, _lt_db_select as select } from "../generated/drizzle/typescript/src/db";
+import { _lt_dialect_postgres as postgres } from "../generated/drizzle/typescript/src/dialect";
+import { _lt_expr_eq as eq, _lt_expr_int as int } from "../generated/drizzle/typescript/src/expr";
+import { _lt_schema_table_users_USERS as USERS } from "../generated/drizzle/typescript/src/generated/schema_table_users";
+import { _lt_select_build as build, _lt_select_from as from, _lt_select_where as where } from "../generated/drizzle/typescript/src/select";
 
 const db = create(postgres());
-const query = where(from(select(db), users.tableInfo), eq(users.id.asExpr, int(1n)));
+const query = where(from(select(db), USERS.tableInfo), eq(USERS.id.asExpr, int(1n)));
 const result = build(query);
 
 if (result.tag !== "ok") throw new Error(result.values[0].tag);
