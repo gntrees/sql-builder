@@ -304,19 +304,26 @@ fn parse_features(path: &Path) -> Result<Vec<String>> {
 }
 
 fn case_module(source: &str) -> Result<String> {
-    let marker = "package ";
-    let Some(index) = source.find(marker) else {
-        bail!("case has no package declaration");
-    };
-    let rest = &source[index + marker.len()..];
-    let name: String = rest
-        .chars()
-        .take_while(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || *ch == '_')
-        .collect();
-    if name.is_empty() || !name.starts_with(|ch: char| ch.is_ascii_lowercase()) {
-        bail!("case has no package declaration");
+    for raw in source.lines() {
+        let line = raw.trim();
+        if line.is_empty() || line.starts_with("//") {
+            continue;
+        }
+        let Some((head, rest)) = line.split_once(":: package") else {
+            continue;
+        };
+        let name = head.trim();
+        if rest.trim_start().starts_with('{')
+            && !name.is_empty()
+            && name.starts_with(|ch: char| ch.is_ascii_lowercase())
+            && name
+                .chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
+        {
+            return Ok(name.to_string());
+        }
     }
-    Ok(name)
+    bail!("case has no package declaration");
 }
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
@@ -548,7 +555,8 @@ pub fn run() -> Result<()> {
                 "py" => {
                     let command = vec![
                         root.join(".lt/venv/bin/python").display().to_string(),
-                        format!("usage/{}.py", item.module),
+                        "-m".to_string(),
+                        format!("usage.{}", item.module),
                     ];
                     let (code, stdout, stderr) = sh(&command, &out_dir.join("py"))?;
                     let source = fs::read_to_string(
@@ -892,7 +900,7 @@ fn render_page(results: &[CaseResult], features: &[String]) -> String {
     html.push_str("</style>\n</head>\n<body>\n<div class=\"wrap\">\n  <header class=\"hero\">\n    <h1>Drizzle → Lingua Tungga</h1>\n    <p class=\"lede\">\n");
     let _ = writeln!(
         html,
-        "      {} cases, {} features, {failing} failing. Every value below comes from a real run — <code>lt test --usage</code> on TypeScript, Python, and Go — compared with <code>drizzle-orm@0.44.4</code>. The compiler is pinned to Lingua Tungga 0.13.x (b8f2c1d).",
+        "      {} cases, {} features, {failing} failing. Every value below comes from a real run — <code>lt test --usage</code> on TypeScript, Python, and Go — compared with <code>drizzle-orm@0.44.4</code>. The compiler is pinned to Lingua Tungga 0.17.2 (9e6764d).",
         results.len(),
         features.len()
     );

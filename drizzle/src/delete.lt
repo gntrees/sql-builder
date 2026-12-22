@@ -1,13 +1,13 @@
 
-package delete {
-  import sql_core { Sql, append }
-  import expr { Expr }
-  import schema { Table, from_ref }
-  import dialect { Dialect, sql_to_query }
-  import core { Rendered, BuildError }
+delete :: package {
+  sql_core { Sql, append } :: import
+  expr { Expr } :: import
+  schema { Table, from_ref } :: import
+  dialect { Dialect, sql_to_query } :: import
+  core { Rendered, BuildError } :: import
 
   /// Builder DELETE.
-  export struct Delete {
+  export Delete :: struct {
     table: Option<Table>
     where_clause: Option<Expr>
     returning_fields: List<Expr>
@@ -15,7 +15,7 @@ package delete {
     dialect: Option<Dialect>
   }
 
-  export fn create(table: Table) -> Delete {
+  export create :: (table: Table) -> Delete {
     Delete(
       table: Some(table),
       where_clause: None,
@@ -25,7 +25,7 @@ package delete {
     )
   }
 
-  fn copy(
+  copy :: (
     s: Delete,
     where_clause: Option<Expr>,
     returning_fields: List<Expr>,
@@ -41,23 +41,23 @@ package delete {
     )
   }
 
-  export fn where(s: Delete, value: Expr) -> Delete {
+  export where :: (s: Delete, value: Expr) -> Delete {
     copy(s, Some(value), s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn returning(s: Delete, fields_list: List<Expr>) -> Delete {
+  export returning :: (s: Delete, fields_list: List<Expr>) -> Delete {
     copy(s, s.where_clause, fields_list, false, s.dialect)
   }
 
-  export fn returning_all_columns(s: Delete) -> Delete {
+  export returning_all_columns :: (s: Delete) -> Delete {
     copy(s, s.where_clause, [], true, s.dialect)
   }
 
-  export fn set_dialect(s: Delete, d: Dialect) -> Delete {
+  export set_dialect :: (s: Delete, d: Dialect) -> Delete {
     copy(s, s.where_clause, s.returning_fields, s.returning_all, Some(d))
   }
 
-  fn validate(s: Delete, d: Dialect) -> Option<BuildError> {
+  validate :: (s: Delete, d: Dialect) -> Option<BuildError> {
     if d.kind == "mysql" && (s.returning_all || s.returning_fields.len() > 0) {
       Some(BuildError.Unsupported("returning", "mysql"))
     } else {
@@ -65,7 +65,7 @@ package delete {
     }
   }
 
-  export fn build(s: Delete) -> Result<Rendered, BuildError> {
+  export build :: (s: Delete) -> Result<Rendered, BuildError> {
     match s.dialect {
       None => Err(BuildError.MissingDialect)
       Some(d) => {
@@ -82,12 +82,12 @@ package delete {
     }
   }
 
-  fn to_sql(s: Delete, table: Table) -> Sql {
-    let mut q = append(sql_core.raw("delete from "), from_ref(table))
+  to_sql :: (s: Delete, table: Table) -> Sql {
+    q := append(sql_core.raw("delete from "), from_ref(table))
 
     match s.where_clause {
       Some(value) => {
-        let rendered = expr.to_sql(value)
+        rendered :: expr.to_sql(value)
         if !sql_core.is_empty(rendered) {
           q = append(append(q, sql_core.raw(" where ")), rendered)
         }
@@ -95,10 +95,10 @@ package delete {
       None => {}
     }
 
-    let returned = if s.returning_all {
-      table.columns.map(fn(column) => sql_core.identifier(column.name))
+    returned :: if s.returning_all {
+      table.columns.map((column) => sql_core.identifier(column.name))
     } else {
-      s.returning_fields.map(fn(item) => expr.to_select_sql(item))
+      s.returning_fields.map((item) => expr.to_select_sql(item))
     }
     if returned.len() > 0 {
       q = append(append(q, sql_core.raw(" returning ")), sql_core.join(returned, ", "))

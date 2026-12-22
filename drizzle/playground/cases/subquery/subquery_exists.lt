@@ -1,32 +1,32 @@
 
-package case_subquery_exists {
-  import expr { Expr }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
-  import select { Select }
+case_subquery_exists :: package {
+  expr { Expr } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
+  select { Select } :: import
 
-  fn t() -> Table {
+  t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn p() -> Table {
+  p :: () -> Table {
     schema.plain("posts", [pg_core.serial("id"), pg_core.integer("user_id"), pg_core.text("title")])
   }
-  export fn q() -> Select {
-    let tb = t()
-    let other = p()
-    let inner = select.where(select.fields(select.from(select.create(), other), [schema.field(other, "id")]), expr.eq(schema.col(other, "user_id"), schema.col(tb, "id")))
+  export q :: () -> Select {
+    tb :: t()
+    other :: p()
+    inner :: select.where(select.fields(select.from(select.create(), other), [schema.field(other, "id")]), expr.eq(schema.col(other, "user_id"), schema.col(tb, "id")))
     select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), select.exists(inner))
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }
 }

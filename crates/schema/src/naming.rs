@@ -159,6 +159,10 @@ pub fn to_pascal_case(raw: &str) -> String {
     finish(&words(raw), true)
 }
 
+pub fn to_upper_snake_case(raw: &str) -> String {
+    to_snake_case(raw).to_ascii_uppercase()
+}
+
 pub fn table_type_name(table_name: &str) -> String {
     format!("{}Table", to_pascal_case(table_name))
 }

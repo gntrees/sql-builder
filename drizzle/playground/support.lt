@@ -1,32 +1,32 @@
 
-package support {
-  import core { Rendered, BuildError }
-  import sql_core { Sql }
-  import dialect { Dialect, sql_to_query }
+support :: package {
+  core { Rendered, BuildError } :: import
+  sql_core { Sql } :: import
+  dialect { Dialect, sql_to_query } :: import
 
-  fn param_text(value: Value) -> Str {
+  param_text :: (value: Value) -> Utf8 {
     match value {
       Value.Null => "null"
       Value.Bool(v) => if v { "bool:true" } else { "bool:false" }
       Value.Int(v) => `int:${v}`
-      Value.Float(v) => `float:${v}`
+      Value.Number(v) => `number:${v}`
       Value.Str(v) => `text:${v}`
       Value.Array(_) => "array"
       Value.Object(_) => "object"
     }
   }
 
-  fn format(rendered: Rendered) -> Str {
-    `${rendered.sql}\t${rendered.params.map(fn(value) => param_text(value)).join(",")}`
+  format :: (rendered: Rendered) -> Utf8 {
+    `${rendered.sql}\t${rendered.params.map((value) => param_text(value)).join(",")}`
   }
 
   /// Baris kanonik `<sql>\t<params>`; formatnya dikunci di plan (P7/P8).
-  export fn render(d: Dialect, q: Sql) -> Str {
+  export render :: (d: Dialect, q: Sql) -> Utf8 {
     format(sql_to_query(d, q))
   }
 
   /// Sama, untuk builder yang mengembalikan `Result` (INSERT/UPDATE/DELETE).
-  export fn render_built(result: Result<Rendered, BuildError>) -> Str {
+  export render_built :: (result: Result<Rendered, BuildError>) -> Utf8 {
     match result {
       Ok(rendered) => format(rendered)
       Err(_) => "error"

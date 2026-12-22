@@ -5,7 +5,7 @@ import { docsContent } from "./scripts/vite-plugin-docs.ts";
 
 const src = fileURLToPath(new URL("./src", import.meta.url));
 const generated = fileURLToPath(new URL("../generated/drizzle/typescript/src", import.meta.url));
-const generatedRuntime = fileURLToPath(new URL("../generated/drizzle/typescript/_lingua_rt.ts", import.meta.url));
+const generatedRuntime = fileURLToPath(new URL("../generated/drizzle/typescript/_lingua_rt/index.ts", import.meta.url));
 
 export default defineConfig({
   plugins: [docsContent(), solid({ ssr: true })],

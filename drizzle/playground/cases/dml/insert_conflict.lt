@@ -1,24 +1,24 @@
 
-package case_insert_conflict {
-  import expr { Expr }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
-  import insert
+case_insert_conflict :: package {
+  expr { Expr } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
+  insert :: import
 
-  fn t() -> Table {
+  t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  export fn q(d: Dialect) -> Str {
-    let tb = t()
+  export q :: (d: Dialect) -> Utf8 {
+    tb :: t()
     support.render_built(insert.build(insert.set_dialect(insert.on_conflict_do_nothing(insert.values(insert.create(tb), [schema.assign("name", expr.str("a"))])), d)))
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(q(dialect.postgres()), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(q(dialect.sqlite()), "")
   }
 }

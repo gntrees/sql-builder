@@ -1,25 +1,25 @@
 
-package case_schema_relation_join {
-  import dialect { Dialect }
-  import schema_relations { posts_users }
-  import schema_table_posts { posts }
-  import schema_table_users { users }
-  import relations { on }
-  import select { Select }
-  import support
+case_schema_relation_join :: package {
+  dialect { Dialect } :: import
+  schema_relations { POSTS_USERS } :: import
+  schema_table_posts { POSTS } :: import
+  schema_table_users { USERS } :: import
+  relations { on } :: import
+  select { Select } :: import
+  support :: import
 
-  export fn q() -> Select {
-    let joined = select.inner_join(select.from(select.create(), users), posts, on(posts_users))
-    select.fields(joined, [users.name, posts.title])
+  export q :: () -> Select {
+    joined :: select.inner_join(select.from(select.create(), USERS), POSTS, on(POSTS_USERS))
+    select.fields(joined, [USERS.name, POSTS.title])
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }
 }

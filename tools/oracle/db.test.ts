@@ -7,7 +7,6 @@ import { flushRecords, recordSql } from "./db-record";
 import { mysqlDriver, postgresDriver, type Driver } from "./drivers";
 import { after as afterAll, describe, expect, test } from "./harness";
 
-import { LList } from "../../generated/drizzle/typescript/_lingua_rt";
 import * as ltdb from "../../generated/drizzle/typescript/src/db";
 import * as ltdel from "../../generated/drizzle/typescript/src/delete";
 import { _lt_dialect_mysql as mysqlDialect, _lt_dialect_postgres as postgresDialect } from "../../generated/drizzle/typescript/src/dialect";
@@ -30,8 +29,8 @@ const PG_URL =
 const MYSQL_URL =
   process.env.LT_DRIZZLE_MYSQL_URL ?? "mysql://gntrees:gntrees@127.0.0.1:3307/gntrees_test";
 
-function list<T>(items: T[]): LList<T> {
-  return new LList<T>(items);
+function list<T>(items: readonly T[]): readonly T[] {
+  return items;
 }
 
 function native(value: Value): unknown {
@@ -43,8 +42,8 @@ function native(value: Value): unknown {
       return value.values[0];
     case "Int":
       return Number(value.values[0]);
-    case "Float":
-      return value.values[0];
+    case "Number":
+      return Number(value.values[0]);
     default:
       throw new Error(`unsupported value tag ${value.tag}`);
   }
@@ -57,7 +56,7 @@ function unwrap(result: any): Query {
     throw new Error(`build failed: ${result.values[0]?.tag}`);
   }
   const rendered = result.values[0];
-  return { sql: rendered.sql, params: rendered.params.items.map(native) };
+  return { sql: rendered.sql, params: rendered.params.map(native) };
 }
 
 async function applyDdl(sql: Driver, path: string): Promise<void> {
@@ -158,7 +157,7 @@ describeDb("postgres roundtrip", () => {
     const deleted = unwrap(
       ltdel._lt_delete_build(
         ltdel._lt_delete_where(
-          ltdb._lt_db_delete_(db, pgTable),
+          ltdb._lt_db_delete$(db, pgTable),
           ltexpr._lt_expr_eq(ltsch._lt_schema_col(pgTable, "name"), ltexpr._lt_expr_str("ana")),
         ),
       ),
@@ -202,7 +201,7 @@ describeDb("mysql roundtrip", () => {
     const deleted = unwrap(
       ltdel._lt_delete_build(
         ltdel._lt_delete_where(
-          ltdb._lt_db_delete_(db, myTable),
+          ltdb._lt_db_delete$(db, myTable),
           ltexpr._lt_expr_eq(ltsch._lt_schema_col(myTable, "name"), ltexpr._lt_expr_str("ana")),
         ),
       ),

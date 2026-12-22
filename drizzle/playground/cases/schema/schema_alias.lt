@@ -1,18 +1,18 @@
 
-package case_schema_alias {
-  import expr { Expr }
-  import sql_core { Sql }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
+case_schema_alias :: package {
+  expr { Expr } :: import
+  sql_core { Sql } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
 
-  export fn q() -> Sql {
-    let tb = schema.with_alias("users", "u", [pg_core.serial("id")])
+  export q :: () -> Sql {
+    tb :: schema.with_alias("users", "u", [pg_core.serial("id")])
     expr.to_sql(schema.col(tb, "id"))
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), q()), "")
   }
 }

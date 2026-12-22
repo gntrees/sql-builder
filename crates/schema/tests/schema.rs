@@ -439,29 +439,30 @@ fn keeps_sql_names_separate_from_accessor_names() {
     assert!(files["schema_table_audit.lt"].contains("schema: Some(\"auth\""));
 
     let meta = &files["schema_tables.lt"];
-    assert!(meta.contains("export let users_meta: TableMeta"));
+    assert!(meta.contains("export USERS_META: TableMeta"));
     assert!(meta.contains("primary_key: [\"id\"]"));
     assert!(meta.contains("default_sql: \"autoincrement\""));
     assert!(meta.contains("default_sql: \"'USER'\""));
-    assert!(meta.contains("export let all_table_meta: List<TableMeta>"));
-    assert!(meta.contains("export let audit_meta: TableMeta"));
+    assert!(meta.contains("export ALL_TABLE_META: List<TableMeta>"));
+    assert!(meta.contains("export AUDIT_META: TableMeta"));
 }
 
 #[test]
 fn emits_typed_operators_and_enum_values() {
     let files = files_by_name(&fixture());
-    assert!(files["schema_int.lt"].contains("export fn gt(c: IntColumn, v: Int) -> Expr"));
+    assert!(files["schema_int.lt"].contains("export gt :: (c: IntColumn, v: I64) -> Expr"));
     assert!(
-        files["schema_int.lt"].contains("export fn is_distinct_from(c: IntColumn, v: Int) -> Expr")
+        files["schema_int.lt"]
+            .contains("export is_distinct_from :: (c: IntColumn, v: I64) -> Expr")
     );
     assert!(
         files["schema_enum_role.lt"]
-            .contains("export fn is_not_distinct_from(c: RoleColumn, v: Role) -> Expr")
+            .contains("export is_not_distinct_from :: (c: RoleColumn, v: Role) -> Expr")
     );
-    assert!(files["schema_str.lt"].contains("export fn ilike(c: StrColumn, v: Str) -> Expr"));
-    assert!(!files["schema_bool.lt"].contains("export fn gt"));
+    assert!(files["schema_str.lt"].contains("export ilike :: (c: StrColumn, v: Utf8) -> Expr"));
+    assert!(!files["schema_bool.lt"].contains("export gt ::"));
     assert!(files["schema_enum_role.lt"].contains("Role.Admin => \"admin\""));
-    assert!(files["schema_enum_role.lt"].contains("export fn eq(c: RoleColumn, v: Role) -> Expr"));
+    assert!(files["schema_enum_role.lt"].contains("export eq :: (c: RoleColumn, v: Role) -> Expr"));
 }
 
 fn bindings(document: &DmmfDocument) -> String {
@@ -474,14 +475,14 @@ fn bindings(document: &DmmfDocument) -> String {
 #[test]
 fn emits_forward_and_inverse_relation_bindings() {
     let relations = bindings(&fixture());
-    assert!(relations.contains("export struct RelationMeta"));
-    assert!(relations.contains("export let users_organizations: RelationMeta"));
-    assert!(relations.contains("export let organizations_users: RelationMeta"));
+    assert!(relations.contains("export RelationMeta :: struct"));
+    assert!(relations.contains("export USERS_ORGANIZATIONS: RelationMeta"));
+    assert!(relations.contains("export ORGANIZATIONS_USERS: RelationMeta"));
     assert!(relations.contains("from_table: \"users\""));
     assert!(relations.contains("from_column: \"orgId\""));
     assert!(relations.contains("to_table: \"organizations\""));
     assert!(relations.contains("on_delete: \"Cascade\""));
-    assert!(relations.contains("export let all_relations: List<RelationMeta>"));
+    assert!(relations.contains("export ALL_RELATIONS: List<RelationMeta>"));
 }
 
 #[test]
@@ -502,18 +503,18 @@ fn emits_composite_relation_bindings() {
     relation.relation_to_fields = Some(vec!["id".to_string(), "name".to_string()]);
 
     let relations = bindings(&source);
-    assert!(relations.contains("export struct CompositeRelationMeta"));
-    assert!(relations.contains("export let users_organizations: CompositeRelationMeta"));
+    assert!(relations.contains("export CompositeRelationMeta :: struct"));
+    assert!(relations.contains("export USERS_ORGANIZATIONS: CompositeRelationMeta"));
     assert!(relations.contains("from_columns: [\"orgId\", \"email\"]"));
     assert!(relations.contains("to_columns: [\"id\", \"name\"]"));
-    assert!(relations.contains("export let all_composite_relations"));
-    assert!(!relations.contains("export let all_relations"));
+    assert!(relations.contains("export ALL_COMPOSITE_RELATIONS"));
+    assert!(!relations.contains("export ALL_RELATIONS"));
 }
 
 #[test]
 fn emits_index_metadata_and_nullable_packages() {
     let files = files_by_name(&fixture());
-    assert!(files["schema_meta.lt"].contains("export struct IndexMeta"));
+    assert!(files["schema_meta.lt"].contains("export IndexMeta :: struct"));
     assert!(files["schema_meta.lt"].contains("indexes: List<IndexMeta>"));
     let tables = &files["schema_tables.lt"];
     assert!(tables.contains("name: \"users_email_org_id_key\""));
@@ -522,14 +523,14 @@ fn emits_index_metadata_and_nullable_packages() {
     assert!(tables.contains("unique: false"));
 
     let nullable = &files["schema_nullable_str.lt"];
-    assert!(nullable.contains("export struct NullableStrColumn"));
+    assert!(nullable.contains("export NullableStrColumn :: struct"));
     assert!(
-        nullable.contains("export fn assign(c: NullableStrColumn, v: Option<Str>) -> Assignment")
+        nullable.contains("export assign :: (c: NullableStrColumn, v: Option<Utf8>) -> Assignment")
     );
     assert!(nullable.contains("Some(item) => Assignment"));
     assert!(nullable.contains("None => Assignment"));
-    assert!(nullable.contains("export fn like(c: NullableStrColumn, v: Str) -> Expr"));
-    assert!(files["schema_nullable_uuid.lt"].contains("export struct NullableUuidColumn"));
+    assert!(nullable.contains("export like :: (c: NullableStrColumn, v: Utf8) -> Expr"));
+    assert!(files["schema_nullable_uuid.lt"].contains("export NullableUuidColumn :: struct"));
     assert!(!files.contains_key("schema_nullable_int.lt"));
 }
 
@@ -537,28 +538,28 @@ fn emits_index_metadata_and_nullable_packages() {
 fn emits_typed_assignments_and_alias_helpers() {
     let files = files_by_name(&fixture());
     assert!(
-        files["schema_int.lt"].contains("export fn assign(c: IntColumn, v: Int) -> Assignment")
+        files["schema_int.lt"].contains("export assign :: (c: IntColumn, v: I64) -> Assignment")
     );
     assert!(
-        files["schema_str.lt"].contains("export fn assign(c: StrColumn, v: Str) -> Assignment")
+        files["schema_str.lt"].contains("export assign :: (c: StrColumn, v: Utf8) -> Assignment")
     );
     assert!(
-        files["schema_bool.lt"].contains("export fn assign(c: BoolColumn, v: Bool) -> Assignment")
+        files["schema_bool.lt"].contains("export assign :: (c: BoolColumn, v: Bool) -> Assignment")
     );
     assert!(
         files["schema_decimal.lt"]
-            .contains("export fn assign(c: DecimalColumn, v: Str) -> Assignment")
+            .contains("export assign :: (c: DecimalColumn, v: Utf8) -> Assignment")
     );
     assert!(
         files["schema_enum_role.lt"]
-            .contains("export fn assign(c: RoleColumn, v: Role) -> Assignment")
+            .contains("export assign :: (c: RoleColumn, v: Role) -> Assignment")
     );
     assert!(files["schema_enum_role.lt"].contains("Assignment(column: c.column, value: param(v))"));
-    assert!(files["schema_int.lt"].contains("export fn assign_null(c: IntColumn) -> Assignment"));
+    assert!(files["schema_int.lt"].contains("export assign_null :: (c: IntColumn) -> Assignment"));
     assert!(!files["schema_unsupported.lt"].contains("assign"));
     assert!(
         files["schema_table_users.lt"]
-            .contains("export fn alias(t: UsersTable, name: Str) -> UsersTable")
+            .contains("export alias :: (t: UsersTable, name: Utf8) -> UsersTable")
     );
     assert!(files["schema_table_users.lt"].contains("alias: Some(name)"));
 }
@@ -589,10 +590,12 @@ fn emits_one_binding_for_a_self_reference() {
             .iter()
             .any(|entry| { entry.kind == sql_builder_schema::types::UnsupportedKind::ForeignKey })
     );
-    assert_eq!(
-        relations.matches("export let category_category:").count(),
-        1
+    assert!(
+        result.unsupported.entries.is_empty(),
+        "unexpected unsupported entries: {:?}",
+        result.unsupported.entries
     );
+    assert_eq!(relations.matches("export CATEGORY_CATEGORY:").count(), 1);
 }
 
 #[test]
@@ -617,8 +620,8 @@ fn disambiguates_two_self_references() {
         Vec::new(),
     );
     let relations = bindings(&source);
-    assert!(relations.contains("export let category_category_parent_id: RelationMeta"));
-    assert!(relations.contains("export let category_category_mentor_id: RelationMeta"));
+    assert!(relations.contains("export CATEGORY_CATEGORY_PARENT_ID: RelationMeta"));
+    assert!(relations.contains("export CATEGORY_CATEGORY_MENTOR_ID: RelationMeta"));
 }
 
 #[test]
@@ -660,7 +663,10 @@ fn disambiguates_foreign_keys_in_opposite_directions() {
         "user_deal_user_id",
     ] {
         assert!(
-            relations.contains(&format!("export let {name}: RelationMeta")),
+            relations.contains(&format!(
+                "export {}: RelationMeta ::",
+                name.to_ascii_uppercase()
+            )),
             "missing {name}"
         );
     }
@@ -699,10 +705,10 @@ fn reuses_the_canonical_enum_type_in_nullable_packages() {
     let files = files_by_name(&source);
     let canonical = &files["schema_enum_role.lt"];
     let nullable = &files["schema_enum_role_nullable.lt"];
-    assert!(canonical.contains("export enum Role"));
-    assert!(!nullable.contains("export enum Role"));
-    assert!(nullable.contains("import schema_enum_role { Role, role_value }"));
-    assert!(nullable.contains("export struct NullableRoleColumn"));
+    assert!(canonical.contains("export Role :: enum"));
+    assert!(!nullable.contains("export Role :: enum"));
+    assert!(nullable.contains("schema_enum_role { Role, role_value } :: import"));
+    assert!(nullable.contains("export NullableRoleColumn :: struct"));
 }
 
 #[test]
@@ -723,7 +729,7 @@ fn imports_an_enum_package_by_its_stored_name() {
     let files = files_by_name(&source);
     assert!(files.contains_key("schema_enum_role_2fa.lt"));
     let users = &files["schema_table_user.lt"];
-    assert!(users.contains("import schema_enum_role_2fa { Role2faColumn }"));
+    assert!(users.contains("schema_enum_role_2fa { Role2faColumn } :: import"));
     assert!(!users.contains("schema_enum_role2fa"));
 }
 
@@ -872,42 +878,42 @@ fn generated_lt_compiles() {
     ] {
         fs::copy(root.join("drizzle/src").join(name), temp.path().join(name)).expect("copy source");
     }
-    let use_file = r#"package use {
-  import schema_enum_role { Role }
-  import schema_relations { users_organizations }
-  import schema_table_users { users }
-  import expr { Expr }
+    let use_file = r#"use :: package {
+  schema_enum_role { Role } :: import
+  schema_relations { USERS_ORGANIZATIONS } :: import
+  schema_table_users { USERS } :: import
+  expr { Expr } :: import
 
-  export fn by_id() -> Expr {
-    users.id.eq(1)
+  export by_id :: () -> Expr {
+    USERS.id.eq(1)
   }
 
-  export fn relation_name() -> Str {
-    users_organizations.from_table
+  export relation_name :: () -> Utf8 {
+    USERS_ORGANIZATIONS.from_table
   }
 
-  export fn admins() -> Expr {
-    users.role.eq(Role.Admin)
+  export admins :: () -> Expr {
+    USERS.role.eq(Role.Admin)
   }
 
-  export fn names() -> Expr {
-    users.display_name.like("%a%")
+  export names :: () -> Expr {
+    USERS.display_name.like("%a%")
   }
 
-  export fn recent() -> Expr {
-    users.created_at.gt("2020-01-01")
+  export recent :: () -> Expr {
+    USERS.created_at.gt("2020-01-01")
   }
 
-  export fn balance() -> Expr {
-    users.balance.gte("0")
+  export balance :: () -> Expr {
+    USERS.balance.gte("0")
   }
 
-  export fn external() -> Expr {
-    users.external_id.eq("00000000-0000-0000-0000-000000000000")
+  export external :: () -> Expr {
+    USERS.external_id.eq("00000000-0000-0000-0000-000000000000")
   }
 
-  export fn columns() -> List<Expr> {
-    [users.id, users.role]
+  export columns :: () -> List<Expr> {
+    [USERS.id, USERS.role]
   }
 }
 "#;

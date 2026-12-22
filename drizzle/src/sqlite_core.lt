@@ -1,8 +1,8 @@
 
-package sqlite_core {
-  import schema { Column }
+sqlite_core :: package {
+  schema { Column } :: import
 
-  fn base(name: Str, sql_type: Str) -> Column {
+  base :: (name: Utf8, sql_type: Utf8) -> Column {
     Column(
       name: name,
       sql_type: sql_type,
@@ -14,35 +14,35 @@ package sqlite_core {
     )
   }
 
-  export fn integer(name: Str) -> Column {
+  export integer :: (name: Utf8) -> Column {
     base(name, "integer")
   }
 
-  export fn real(name: Str) -> Column {
+  export real :: (name: Utf8) -> Column {
     base(name, "real")
   }
 
-  export fn text(name: Str) -> Column {
+  export text :: (name: Utf8) -> Column {
     base(name, "text")
   }
 
-  export fn blob(name: Str) -> Column {
+  export blob :: (name: Utf8) -> Column {
     base(name, "blob")
   }
 
-  export fn boolean(name: Str) -> Column {
+  export boolean :: (name: Utf8) -> Column {
     base(name, "boolean")
   }
 
-  export fn timestamp(name: Str) -> Column {
+  export timestamp :: (name: Utf8) -> Column {
     base(name, "timestamp")
   }
 
-  export fn numeric(name: Str, precision: Int, scale: Int) -> Column {
+  export numeric :: (name: Utf8, precision: I64, scale: I64) -> Column {
     base(name, `numeric(${precision}, ${scale})`)
   }
 
-  export fn custom(name: Str, sql_type: Str) -> Column {
+  export custom :: (name: Utf8, sql_type: Utf8) -> Column {
     base(name, sql_type)
   }
 }

@@ -1,29 +1,29 @@
 
-package case_subquery_from {
-  import expr { Expr }
-  import sql_core { Sql }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
-  import select { Select }
+case_subquery_from :: package {
+  expr { Expr } :: import
+  sql_core { Sql } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
+  select { Select } :: import
 
-  fn t() -> Table {
+  t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  export fn q() -> Select {
-    let tb = t()
-    let inner = select.fields(select.from(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
+  export q :: () -> Select {
+    tb :: t()
+    inner :: select.fields(select.from(select.create(), tb), [schema.field(tb, "id"), schema.field(tb, "name")])
     select.fields(select.from_subquery(select.create(), inner, "s"), [expr.raw_sql(sql_core.identifier("id"))])
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }
 }

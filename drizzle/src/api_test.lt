@@ -1,19 +1,19 @@
 
-package api_test {
-  import schema_table_users { users }
-  import schema_table_posts { posts }
-  import dialect { mysql, postgres, sql_to_query }
-  import expr
-  import schema
-  import db { create }
-  import select { build }
-  import insert
-  import update
-  import delete
+api_test :: package {
+  schema_table_users { USERS } :: import
+  schema_table_posts { POSTS } :: import
+  dialect { mysql, postgres, sql_to_query } :: import
+  expr :: import
+  schema :: import
+  db { create } :: import
+  select { build } :: import
+  insert :: import
+  update :: import
+  delete :: import
 
-  test "select chain renders like drizzle" {
-    let d = create(postgres())
-    let q = d.select().from(users).where(users.id.eq(1)).order_by([users.name.asc()]).limit(10)
+  select_chain_renders_like_drizzle :: test {
+    d :: create(postgres())
+    q :: d.select().from(USERS).where(USERS.id.eq(1)).order_by([USERS.name.asc()]).limit(10)
     match select.build(q) {
       Ok(rendered) => {
         expect.eq(
@@ -28,9 +28,9 @@ package api_test {
     }
   }
 
-  test "typed fields select subset unqualified" {
-    let d = create(postgres())
-    let q = d.select().fields([users.id, users.name]).from(users)
+  typed_fields_select_subset_unqualified :: test {
+    d :: create(postgres())
+    q :: d.select().fields([USERS.id, USERS.name]).from(USERS)
     match select.build(q) {
       Ok(rendered) => {
         expect.eq(rendered.sql, `select "id", "name" from "users"`)
@@ -41,9 +41,9 @@ package api_test {
     }
   }
 
-  test "insert fills missing columns with default" {
-    let d = create(postgres())
-    let q = d.insert(users).values([users.name.assign("Dan"), users.active.assign(true)])
+  insert_fills_missing_columns_with_default :: test {
+    d :: create(postgres())
+    q :: d.insert(USERS).values([USERS.name.assign("Dan"), USERS.active.assign(true)])
     match insert.build(q) {
       Ok(rendered) => {
         expect.eq(
@@ -58,9 +58,9 @@ package api_test {
     }
   }
 
-  test "update and delete render like drizzle" {
-    let d = create(postgres())
-    let updated = d.update(users).set([users.name.assign("X")]).where(users.id.eq(2))
+  update_and_delete_render_like_drizzle :: test {
+    d :: create(postgres())
+    updated :: d.update(USERS).set([USERS.name.assign("X")]).where(USERS.id.eq(2))
     match update.build(updated) {
       Ok(rendered) => {
         expect.eq(rendered.sql, `update "users" set "name" = $1 where "users"."id" = $2`)
@@ -69,7 +69,7 @@ package api_test {
         expect.true(false)
       }
     }
-    let removed = d.delete(users).where(users.id.eq(3)).returning([users.id])
+    removed :: d.delete(USERS).where(USERS.id.eq(3)).returning([USERS.id])
     match delete.build(removed) {
       Ok(rendered) => {
         expect.eq(rendered.sql, `delete from "users" where "users"."id" = $1 returning "id"`)
@@ -80,10 +80,10 @@ package api_test {
     }
   }
 
-  test "table alias requalifies typed columns" {
-    let d = create(postgres())
-    let u = users.alias("u")
-    let q = d.select().fields([u.id, u.name]).from(u).where(u.id.eq(1))
+  table_alias_requalifies_typed_columns :: test {
+    d :: create(postgres())
+    u :: USERS.alias("u")
+    q :: d.select().fields([u.id, u.name]).from(u).where(u.id.eq(1))
     match select.build(q) {
       Ok(rendered) => {
         expect.eq(
@@ -97,9 +97,9 @@ package api_test {
     }
   }
 
-  test "not like renders infix like drizzle" {
-    let d = create(postgres())
-    let q = d.select().fields([users.id]).from(users).where(users.name.not_like("a%"))
+  not_like_renders_infix_like_drizzle :: test {
+    d :: create(postgres())
+    q :: d.select().fields([USERS.id]).from(USERS).where(USERS.name.not_like("a%"))
     match select.build(q) {
       Ok(rendered) => {
         expect.eq(
@@ -113,12 +113,12 @@ package api_test {
     }
   }
 
-  test "joins qualify selected columns and select-all" {
-    let d = create(postgres())
-    let q = d.select()
-      .fields([users.id, posts.title])
-      .from(users)
-      .left_join(posts, posts.user_id.eq_col(users.id))
+  joins_qualify_selected_columns_and_select_all :: test {
+    d :: create(postgres())
+    q :: d.select()
+      .fields([USERS.id, POSTS.title])
+      .from(USERS)
+      .left_join(POSTS, POSTS.user_id.eq_col(USERS.id))
     match select.build(q) {
       Ok(rendered) => {
         expect.eq(
@@ -131,7 +131,7 @@ package api_test {
       }
     }
 
-    let all = d.select().from(users).left_join(posts, posts.user_id.eq_col(users.id))
+    all :: d.select().from(USERS).left_join(POSTS, POSTS.user_id.eq_col(USERS.id))
     match select.build(all) {
       Ok(rendered) => {
         expect.eq(
@@ -145,9 +145,9 @@ package api_test {
     }
   }
 
-  test "aggregate renders unqualified without a join and qualified with a join" {
-    let d = create(postgres())
-    let plain = d.select().fields([expr.sum(users.age)]).from(users)
+  aggregate_renders_unqualified_without_a_join_and_qualified_with_a_join :: test {
+    d :: create(postgres())
+    plain :: d.select().fields([expr.sum(USERS.age)]).from(USERS)
     match select.build(plain) {
       Ok(rendered) => {
         expect.eq(rendered.sql, `select sum("age") from "users"`)
@@ -157,10 +157,10 @@ package api_test {
       }
     }
 
-    let joined = d.select()
-      .fields([expr.sum(users.age)])
-      .from(users)
-      .left_join(posts, posts.user_id.eq_col(users.id))
+    joined :: d.select()
+      .fields([expr.sum(USERS.age)])
+      .from(USERS)
+      .left_join(POSTS, POSTS.user_id.eq_col(USERS.id))
     match select.build(joined) {
       Ok(rendered) => {
         expect.eq(
@@ -174,9 +174,9 @@ package api_test {
     }
   }
 
-  test "single-element and or has no parentheses" {
-    let d = create(postgres())
-    let q = d.select().from(users).where(expr.and([users.id.eq(1)]))
+  single_element_and_or_has_no_parentheses :: test {
+    d :: create(postgres())
+    q :: d.select().from(USERS).where(expr.and([USERS.id.eq(1)]))
     match select.build(q) {
       Ok(rendered) => {
         expect.eq(
@@ -190,9 +190,9 @@ package api_test {
     }
   }
 
-  test "insert rejects unknown columns and mysql returning" {
-    let pg = create(postgres())
-    let bad = pg.insert(users).values([schema.assign("typo", expr.int(1))])
+  insert_rejects_unknown_columns_and_mysql_returning :: test {
+    pg :: create(postgres())
+    bad :: pg.insert(USERS).values([schema.assign("typo", expr.int(1))])
     match insert.build(bad) {
       Ok(rendered) => {
         expect.true(false)
@@ -205,8 +205,8 @@ package api_test {
       }
     }
 
-    let my = create(mysql())
-    let returning = my.insert(users).values([users.id.assign(1)]).returning([users.id])
+    my :: create(mysql())
+    returning :: my.insert(USERS).values([USERS.id.assign(1)]).returning([USERS.id])
     match insert.build(returning) {
       Ok(rendered) => {
         expect.true(false)
@@ -220,10 +220,10 @@ package api_test {
     }
   }
 
-  test "on duplicate key update is rejected outside mysql" {
-    let q = insert.on_duplicate_key_update(
-      insert.set_dialect(insert.values(insert.create(users), [users.name.assign("a")]), postgres()),
-      [users.name.assign("b")],
+  on_duplicate_key_update_is_rejected_outside_mysql :: test {
+    q :: insert.on_duplicate_key_update(
+      insert.set_dialect(insert.values(insert.create(USERS), [USERS.name.assign("a")]), postgres()),
+      [USERS.name.assign("b")],
     )
     match insert.build(q) {
       Err(error) => match error {
@@ -237,8 +237,8 @@ package api_test {
     }
   }
 
-  test "returning is rejected on mysql delete" {
-    let q = delete.returning(delete.set_dialect(delete.create(users), mysql()), [users.id])
+  returning_is_rejected_on_mysql_delete :: test {
+    q :: delete.returning(delete.set_dialect(delete.create(USERS), mysql()), [USERS.id])
     match delete.build(q) {
       Err(error) => match error {
         Unsupported(clause, dialect_name) => {
@@ -251,8 +251,8 @@ package api_test {
     }
   }
 
-  test "select without a source is rejected" {
-    let q = create(postgres()).select().fields([users.id])
+  select_without_a_source_is_rejected :: test {
+    q :: create(postgres()).select().fields([USERS.id])
     match build(q) {
       Err(error) => match error {
         MissingTable => {}
@@ -262,8 +262,8 @@ package api_test {
     }
   }
 
-  test "select column from a table outside the query is rejected" {
-    let q = create(postgres()).select().fields([posts.title]).from(users)
+  select_column_from_a_table_outside_the_query_is_rejected :: test {
+    q :: create(postgres()).select().fields([POSTS.title]).from(USERS)
     match build(q) {
       Err(error) => match error {
         UnknownTable(_) => {}
@@ -273,13 +273,13 @@ package api_test {
     }
   }
 
-  test "public schema is dropped" {
-    let public_users = schema.with_schema("users", "public", users.table_info.columns)
-    let rendered = sql_to_query(postgres(), expr.to_sql(schema.col(public_users, "id")))
+  public_schema_is_dropped :: test {
+    public_users :: schema.with_schema("users", "public", USERS.table_info.columns)
+    rendered :: sql_to_query(postgres(), expr.to_sql(schema.col(public_users, "id")))
     expect.eq(rendered.sql, `"users"."id"`)
   }
 
-  test "a single and/or item is not parenthesized" {
+  a_single_and_or_item_is_not_parenthesized :: test {
     expect.eq(sql_to_query(postgres(), expr.to_sql(expr.and([expr.raw("a = 1")]))).sql, "a = 1")
     expect.eq(sql_to_query(postgres(), expr.to_sql(expr.or([expr.raw("a = 1")]))).sql, "a = 1")
   }

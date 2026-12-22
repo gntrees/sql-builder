@@ -1,18 +1,18 @@
 
-package case_schema_namespace {
-  import expr { Expr }
-  import sql_core { Sql }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
+case_schema_namespace :: package {
+  expr { Expr } :: import
+  sql_core { Sql } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
 
-  export fn q() -> Sql {
-    let tb = schema.with_schema("accounts", "auth", [pg_core.integer("account_id")])
+  export q :: () -> Sql {
+    tb :: schema.with_schema("accounts", "auth", [pg_core.integer("account_id")])
     expr.to_sql(schema.col(tb, "account_id"))
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), q()), "")
   }
 }

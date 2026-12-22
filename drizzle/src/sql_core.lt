@@ -1,108 +1,108 @@
-package sql_core {
+sql_core :: package {
   /// Potongan SQL. Chunk selalu rata (tidak ada `Nested`), sehingga tipe tidak
   /// rekursif lewat field struct; tanda kurung ditulis sebagai `Raw`.
-  export enum SqlChunk {
-    Raw(Str)
+  export SqlChunk :: enum {
+    Raw(Utf8)
     Param(Value)
-    Ident(Str)
+    Ident(Utf8)
   }
 
   /// Ekspresi SQL yang belum di-deparse.
-  export struct Sql {
+  export Sql :: struct {
     chunks: List<SqlChunk>
   }
 
-  export fn raw(text: Str) -> Sql {
+  export raw :: (text: Utf8) -> Sql {
     Sql(chunks: [SqlChunk.Raw(text)])
   }
 
-  export fn empty() -> Sql {
+  export empty :: () -> Sql {
     Sql(chunks: [])
   }
 
-  export fn param(value: Value) -> Sql {
+  export param :: (value: Value) -> Sql {
     Sql(chunks: [SqlChunk.Param(value)])
   }
 
-  export fn identifier(name: Str) -> Sql {
+  export identifier :: (name: Utf8) -> Sql {
     Sql(chunks: [SqlChunk.Ident(name)])
   }
 
-  export fn int(value: Int) -> Sql {
+  export int :: (value: I64) -> Sql {
     Sql(chunks: [SqlChunk.Param(Value.Int(value))])
   }
 
-  export fn float(value: Float) -> Sql {
-    Sql(chunks: [SqlChunk.Param(Value.Float(value))])
+  export number :: (value: JsonNumber) -> Sql {
+    Sql(chunks: [SqlChunk.Param(Value.Number(value))])
   }
 
-  export fn str(value: Str) -> Sql {
+  export str :: (value: Utf8) -> Sql {
     Sql(chunks: [SqlChunk.Param(Value.Str(value))])
   }
 
-  export fn bool(value: Bool) -> Sql {
+  export bool :: (value: Bool) -> Sql {
     Sql(chunks: [SqlChunk.Param(Value.Bool(value))])
   }
 
-  export fn null_value() -> Sql {
+  export null_value :: () -> Sql {
     Sql(chunks: [SqlChunk.Param(Value.Null)])
   }
 
-  export fn append(s: Sql, other: Sql) -> Sql {
+  export append :: (s: Sql, other: Sql) -> Sql {
     Sql(chunks: s.chunks.concat(other.chunks))
   }
 
-  export fn is_empty(s: Sql) -> Bool {
+  export is_empty :: (s: Sql) -> Bool {
     s.chunks.len() == 0
   }
 
   // ---- operator (receiver) ----
 
-  fn binary(s: Sql, operator: Str, other: Sql) -> Sql {
+  binary :: (s: Sql, operator: Utf8, other: Sql) -> Sql {
     append(append(s, raw(` ${operator} `)), other)
   }
 
-  export fn eq(s: Sql, other: Sql) -> Sql {
+  export eq :: (s: Sql, other: Sql) -> Sql {
     binary(s, "=", other)
   }
 
-  export fn ne(s: Sql, other: Sql) -> Sql {
+  export ne :: (s: Sql, other: Sql) -> Sql {
     binary(s, "<>", other)
   }
 
-  export fn gt(s: Sql, other: Sql) -> Sql {
+  export gt :: (s: Sql, other: Sql) -> Sql {
     binary(s, ">", other)
   }
 
-  export fn gte(s: Sql, other: Sql) -> Sql {
+  export gte :: (s: Sql, other: Sql) -> Sql {
     binary(s, ">=", other)
   }
 
-  export fn lt(s: Sql, other: Sql) -> Sql {
+  export lt :: (s: Sql, other: Sql) -> Sql {
     binary(s, "<", other)
   }
 
-  export fn lte(s: Sql, other: Sql) -> Sql {
+  export lte :: (s: Sql, other: Sql) -> Sql {
     binary(s, "<=", other)
   }
 
-  export fn like(s: Sql, other: Sql) -> Sql {
+  export like :: (s: Sql, other: Sql) -> Sql {
     binary(s, "like", other)
   }
 
-  export fn not_like(s: Sql, other: Sql) -> Sql {
+  export not_like :: (s: Sql, other: Sql) -> Sql {
     binary(s, "not like", other)
   }
 
-  export fn ilike(s: Sql, other: Sql) -> Sql {
+  export ilike :: (s: Sql, other: Sql) -> Sql {
     binary(s, "ilike", other)
   }
 
-  export fn not_ilike(s: Sql, other: Sql) -> Sql {
+  export not_ilike :: (s: Sql, other: Sql) -> Sql {
     binary(s, "not ilike", other)
   }
 
-  export fn in_list(s: Sql, items: List<Sql>) -> Sql {
+  export in_list :: (s: Sql, items: List<Sql>) -> Sql {
     if items.len() == 0 {
       raw("false")
     } else {
@@ -110,7 +110,7 @@ package sql_core {
     }
   }
 
-  export fn not_in_list(s: Sql, items: List<Sql>) -> Sql {
+  export not_in_list :: (s: Sql, items: List<Sql>) -> Sql {
     if items.len() == 0 {
       raw("true")
     } else {
@@ -118,39 +118,39 @@ package sql_core {
     }
   }
 
-  export fn between(s: Sql, low: Sql, high: Sql) -> Sql {
+  export between :: (s: Sql, low: Sql, high: Sql) -> Sql {
     append(append(append(append(s, raw(" between ")), low), raw(" and ")), high)
   }
 
-  export fn not_between(s: Sql, low: Sql, high: Sql) -> Sql {
+  export not_between :: (s: Sql, low: Sql, high: Sql) -> Sql {
     append(append(append(append(s, raw(" not between ")), low), raw(" and ")), high)
   }
 
-  export fn is_null(s: Sql) -> Sql {
+  export is_null :: (s: Sql) -> Sql {
     append(s, raw(" is null"))
   }
 
-  export fn is_not_null(s: Sql) -> Sql {
+  export is_not_null :: (s: Sql) -> Sql {
     append(s, raw(" is not null"))
   }
 
-  export fn asc(s: Sql) -> Sql {
+  export asc :: (s: Sql) -> Sql {
     append(s, raw(" asc"))
   }
 
-  export fn desc(s: Sql) -> Sql {
+  export desc :: (s: Sql) -> Sql {
     append(s, raw(" desc"))
   }
 
-  export fn as_alias(s: Sql, alias: Str) -> Sql {
+  export as_alias :: (s: Sql, alias: Utf8) -> Sql {
     append(append(s, raw(" as ")), identifier(alias))
   }
 
   // ---- statis ----
 
-  export fn join(items: List<Sql>, separator: Str) -> Sql {
-    let mut result = empty()
-    let mut first = true
+  export join :: (items: List<Sql>, separator: Utf8) -> Sql {
+    result := empty()
+    first := true
     for item in items {
       if first {
         result = append(result, item)
@@ -162,55 +162,55 @@ package sql_core {
     result
   }
 
-  export fn and(items: List<Sql>) -> Sql {
+  export and :: (items: List<Sql>) -> Sql {
     if items.len() == 0 {
       empty()
     } else if items.len() == 1 {
-      items.get(0).unwrap()
+      items.get(0).unwrap_or(empty())
     } else {
       append(append(raw("("), join(items, " and ")), raw(")"))
     }
   }
 
-  export fn or(items: List<Sql>) -> Sql {
+  export or :: (items: List<Sql>) -> Sql {
     if items.len() == 0 {
       empty()
     } else if items.len() == 1 {
-      items.get(0).unwrap()
+      items.get(0).unwrap_or(empty())
     } else {
       append(append(raw("("), join(items, " or ")), raw(")"))
     }
   }
 
-  export fn not(expr: Sql) -> Sql {
+  export not :: (expr: Sql) -> Sql {
     append(raw("not "), expr)
   }
 
-  fn call(name: Str, argument: Sql) -> Sql {
+  call :: (name: Utf8, argument: Sql) -> Sql {
     append(append(append(raw(name), raw("(")), argument), raw(")"))
   }
 
-  export fn count(expr: Sql) -> Sql {
+  export count :: (expr: Sql) -> Sql {
     call("count", expr)
   }
 
-  export fn count_all() -> Sql {
+  export count_all :: () -> Sql {
     raw("count(*)")
   }
 
-  export fn sum(expr: Sql) -> Sql {
+  export sum :: (expr: Sql) -> Sql {
     call("sum", expr)
   }
 
-  export fn avg(expr: Sql) -> Sql {
+  export avg :: (expr: Sql) -> Sql {
     call("avg", expr)
   }
 
-  export fn min(expr: Sql) -> Sql {
+  export min :: (expr: Sql) -> Sql {
     call("min", expr)
   }
 
-  export fn max(expr: Sql) -> Sql {
+  export max :: (expr: Sql) -> Sql {
     call("max", expr)
   }
 }
