@@ -25,7 +25,7 @@ pub fn run() -> Result<()> {
             .arg("build")
             .arg("-t")
             .arg(target)
-            .arg(root.join("drizzle/src/index.lt"))
+            .arg("drizzle/src/index.lt")
             .arg("--out")
             .arg(&tmp)
             .current_dir(&root);
