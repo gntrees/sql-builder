@@ -72,7 +72,7 @@ jobs:
         if: steps.changes.outputs.relevant == 'true'
         with:
           repository: gntrees/lingua-tungga
-          ref: 9e6764da4a8654ff7f2bbcaaa1242348dc9a2b46
+          ref: af5c4d307349f707527ac9da90fe1ec7f133b9e3
           path: .lt-src
 
       - uses: dtolnay/rust-toolchain@stable

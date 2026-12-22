@@ -2,7 +2,7 @@
 # Gate for the drizzle port on Lingua Tungga v2: emit, native checkers,
 # differential. The database roundtrip lives in verify-db.sh.
 #
-# Compiler pin: 0.17.2 (`9e6764d`), see docs/plans/drizzle-port-v3.md (V1).
+# Compiler pin: 0.17.3 (`af5c4d3`), see docs/plans/drizzle-port-v3.md (V1).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -49,9 +49,9 @@ if [ -z "$lt_bin" ]; then
   exit 1
 fi
 rm -rf .lt/test-drizzle
-"$lt_bin" test -t ts "$root/drizzle/src/sql_test.lt" "$root/drizzle/src/api_test.lt" --out "$root/.lt/test-drizzle" >/dev/null
-"$lt_bin" test -t py "$root/drizzle/src/sql_test.lt" "$root/drizzle/src/api_test.lt" --out "$root/.lt/test-drizzle" >/dev/null
-"$lt_bin" test -t go "$root/drizzle/src/sql_test.lt" "$root/drizzle/src/api_test.lt" --out "$root/.lt/test-drizzle" >/dev/null
+"$lt_bin" test -t ts drizzle/src/sql_test.lt drizzle/src/api_test.lt --out .lt/test-drizzle >/dev/null
+"$lt_bin" test -t py drizzle/src/sql_test.lt drizzle/src/api_test.lt --out .lt/test-drizzle >/dev/null
+"$lt_bin" test -t go drizzle/src/sql_test.lt drizzle/src/api_test.lt --out .lt/test-drizzle >/dev/null
 (
   cd .lt/test-drizzle/ts
   pnpm install --allow-build=esbuild --reporter=silent >/dev/null

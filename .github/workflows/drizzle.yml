@@ -64,12 +64,12 @@ jobs:
         if: steps.changes.outputs.relevant == 'true'
         with:
           go-version: stable
-      # The compiler is pinned to 0.17.2 (9e6764d); embed-field widening is required.
+      # The compiler is pinned to 0.17.3 (af5c4d3); embed-field widening is required.
       - uses: actions/checkout@v4
         if: steps.changes.outputs.relevant == 'true'
         with:
           repository: gntrees/lingua-tungga
-          ref: 9e6764da4a8654ff7f2bbcaaa1242348dc9a2b46
+          ref: af5c4d307349f707527ac9da90fe1ec7f133b9e3
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         if: steps.changes.outputs.relevant == 'true'
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gntrees/lingua-tungga
-          ref: 9e6764da4a8654ff7f2bbcaaa1242348dc9a2b46
+          ref: af5c4d307349f707527ac9da90fe1ec7f133b9e3
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         with:
