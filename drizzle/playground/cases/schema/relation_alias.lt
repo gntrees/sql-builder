@@ -1,27 +1,27 @@
 
-package case_schema_relation_alias {
-  import dialect { Dialect }
-  import schema_relations { posts_users }
-  import schema_table_posts { posts }
-  import schema_table_users { users }
-  import relations { on_alias }
-  import select { Select }
-  import support
+case_schema_relation_alias :: package {
+  dialect { Dialect } :: import
+  schema_relations { POSTS_USERS } :: import
+  schema_table_posts { POSTS } :: import
+  schema_table_users { USERS } :: import
+  relations { on_alias } :: import
+  select { Select } :: import
+  support :: import
 
-  export fn q() -> Select {
-    let u = users.alias("u")
-    let p = posts.alias("p")
-    let joined = select.inner_join(select.from(select.create(), u), p, on_alias(posts_users, "p", "u"))
+  export q :: () -> Select {
+    u :: USERS.alias("u")
+    p :: POSTS.alias("p")
+    joined :: select.inner_join(select.from(select.create(), u), p, on_alias(POSTS_USERS, "p", "u"))
     select.order_by(select.fields(joined, [u.name, p.title]), [p.title.asc()])
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }
 }

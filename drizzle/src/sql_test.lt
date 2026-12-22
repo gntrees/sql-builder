@@ -1,17 +1,17 @@
 
-package sql_test {
-  import sql_core { append, identifier, param, raw }
-  import sql_tag { sql }
-  import dialect { mysql, postgres, sql_to_query }
+sql_test :: package {
+  sql_core { append, identifier, param, raw } :: import
+  sql_tag { sql } :: import
+  dialect { mysql, postgres, sql_to_query } :: import
 
-  test "raw sql is passed through" {
-    let rendered = sql_to_query(postgres(), raw("select 1"))
+  raw_sql_is_passed_through :: test {
+    rendered :: sql_to_query(postgres(), raw("select 1"))
     expect.eq(rendered.sql, "select 1")
     expect.eq(rendered.params.len(), 0)
   }
 
-  test "parameters are numbered in order" {
-    let rendered = sql_to_query(
+  parameters_are_numbered_in_order :: test {
+    rendered :: sql_to_query(
       postgres(),
       append(append(raw("select "), param(Value.Int(1))), append(raw(", "), param(Value.Str("x")))),
     )
@@ -19,15 +19,15 @@ package sql_test {
     expect.eq(rendered.params.len(), 2)
   }
 
-  test "identifiers are quoted per dialect" {
-    let postgres_sql = sql_to_query(postgres(), append(raw("select "), identifier("users")))
-    let mysql_sql = sql_to_query(mysql(), append(raw("select "), identifier("users")))
+  identifiers_are_quoted_per_dialect :: test {
+    postgres_sql :: sql_to_query(postgres(), append(raw("select "), identifier("users")))
+    mysql_sql :: sql_to_query(mysql(), append(raw("select "), identifier("users")))
     expect.eq(postgres_sql.sql, `select "users"`)
     expect.eq(mysql_sql.sql, "select `users`")
   }
 
-  test "tag keeps typed values" {
-    let rendered = sql_to_query(
+  tag_keeps_typed_values :: test {
+    rendered :: sql_to_query(
       postgres(),
       sql([`select `, `, `, ``], [Value.Int(1), Value.Str("x")]),
     )

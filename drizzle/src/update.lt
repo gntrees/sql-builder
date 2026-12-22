@@ -1,13 +1,13 @@
 
-package update {
-  import sql_core { Sql, append }
-  import expr { Expr }
-  import schema { Table, Assignment, from_ref }
-  import dialect { Dialect, sql_to_query }
-  import core { Rendered, BuildError }
+update :: package {
+  sql_core { Sql, append } :: import
+  expr { Expr } :: import
+  schema { Table, Assignment, from_ref } :: import
+  dialect { Dialect, sql_to_query } :: import
+  core { Rendered, BuildError } :: import
 
   /// Builder UPDATE.
-  export struct Update {
+  export Update :: struct {
     table: Option<Table>
     assignments: List<Assignment>
     where_clause: Option<Expr>
@@ -16,7 +16,7 @@ package update {
     dialect: Option<Dialect>
   }
 
-  export fn create(table: Table) -> Update {
+  export create :: (table: Table) -> Update {
     Update(
       table: Some(table),
       assignments: [],
@@ -27,7 +27,7 @@ package update {
     )
   }
 
-  fn copy(
+  copy :: (
     s: Update,
     assignments: List<Assignment>,
     where_clause: Option<Expr>,
@@ -45,27 +45,27 @@ package update {
     )
   }
 
-  export fn set(s: Update, assignments: List<Assignment>) -> Update {
+  export set :: (s: Update, assignments: List<Assignment>) -> Update {
     copy(s, assignments, s.where_clause, s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn where(s: Update, value: Expr) -> Update {
+  export where :: (s: Update, value: Expr) -> Update {
     copy(s, s.assignments, Some(value), s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn returning(s: Update, fields_list: List<Expr>) -> Update {
+  export returning :: (s: Update, fields_list: List<Expr>) -> Update {
     copy(s, s.assignments, s.where_clause, fields_list, false, s.dialect)
   }
 
-  export fn returning_all_columns(s: Update) -> Update {
+  export returning_all_columns :: (s: Update) -> Update {
     copy(s, s.assignments, s.where_clause, [], true, s.dialect)
   }
 
-  export fn set_dialect(s: Update, d: Dialect) -> Update {
+  export set_dialect :: (s: Update, d: Dialect) -> Update {
     copy(s, s.assignments, s.where_clause, s.returning_fields, s.returning_all, Some(d))
   }
 
-  fn validate(s: Update, table: Table, d: Dialect) -> Option<BuildError> {
+  validate :: (s: Update, table: Table, d: Dialect) -> Option<BuildError> {
     if d.kind == "mysql" && (s.returning_all || s.returning_fields.len() > 0) {
       Some(BuildError.Unsupported("returning", "mysql"))
     } else {
@@ -78,7 +78,7 @@ package update {
     }
   }
 
-  export fn build(s: Update) -> Result<Rendered, BuildError> {
+  export build :: (s: Update) -> Result<Rendered, BuildError> {
     match s.dialect {
       None => Err(BuildError.MissingDialect)
       Some(d) => {
@@ -96,10 +96,10 @@ package update {
   }
 
 
-  fn ordered_assignments(assignments: List<Assignment>, table: Table) -> List<Assignment> {
+  ordered_assignments :: (assignments: List<Assignment>, table: Table) -> List<Assignment> {
     // Drizzle emits SET assignments in table-column order, regardless of the
     // order the caller passed them in.
-    let mut ordered: List<Assignment> = []
+    ordered: List<Assignment> := []
     for column in table.columns {
       for item in assignments {
         if item.column == column.name {
@@ -110,15 +110,15 @@ package update {
     ordered
   }
 
-  fn to_sql(s: Update, table: Table) -> Sql {
-    let mut q = append(
+  to_sql :: (s: Update, table: Table) -> Sql {
+    q := append(
       append(append(sql_core.raw("update "), from_ref(table)), sql_core.raw(" set ")),
-      sql_core.join(ordered_assignments(s.assignments, table).map(fn(item) => schema.to_sql(item)), ", "),
+      sql_core.join(ordered_assignments(s.assignments, table).map((item) => schema.to_sql(item)), ", "),
     )
 
     match s.where_clause {
       Some(value) => {
-        let rendered = expr.to_sql(value)
+        rendered :: expr.to_sql(value)
         if !sql_core.is_empty(rendered) {
           q = append(append(q, sql_core.raw(" where ")), rendered)
         }
@@ -126,10 +126,10 @@ package update {
       None => {}
     }
 
-    let returned = if s.returning_all {
-      table.columns.map(fn(column) => sql_core.identifier(column.name))
+    returned :: if s.returning_all {
+      table.columns.map((column) => sql_core.identifier(column.name))
     } else {
-      s.returning_fields.map(fn(item) => expr.to_select_sql(item))
+      s.returning_fields.map((item) => expr.to_select_sql(item))
     }
     if returned.len() > 0 {
       q = append(append(q, sql_core.raw(" returning ")), sql_core.join(returned, ", "))

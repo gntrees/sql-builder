@@ -1,24 +1,24 @@
 
-package case_schema_distinct_from {
-  import dialect { Dialect }
-  import schema_table_users { users }
-  import select { Select }
-  import support
+case_schema_distinct_from :: package {
+  dialect { Dialect } :: import
+  schema_table_users { USERS } :: import
+  select { Select } :: import
+  support :: import
 
-  export fn q() -> Select {
+  export q :: () -> Select {
     select.where(
-      select.fields(select.from(select.create(), users), [users.age]),
-      users.age.is_distinct_from(18),
+      select.fields(select.from(select.create(), USERS), [USERS.age]),
+      USERS.age.is_distinct_from(18),
     )
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }
 }

@@ -1,27 +1,27 @@
 
-package case_delete_row {
-  import expr { Expr }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
-  import delete
+case_delete_row :: package {
+  expr { Expr } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
+  delete :: import
 
-  fn t() -> Table {
+  t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  export fn q(d: Dialect) -> Str {
-    let tb = t()
+  export q :: (d: Dialect) -> Utf8 {
+    tb :: t()
     support.render_built(delete.build(delete.set_dialect(delete.where(delete.create(tb), expr.eq(schema.col(tb, "id"), expr.int(1))), d)))
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(q(dialect.postgres()), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(q(dialect.mysql()), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(q(dialect.sqlite()), "")
   }
 }

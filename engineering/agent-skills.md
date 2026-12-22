@@ -93,12 +93,12 @@ the pinned Lingua Tungga compiler is available and tells you to run
 `pnpm run lt:pin` runs `scripts/lt-pin.sh` and builds the compiler pin into
 `.lt/bin/lt`; run it once per checkout (or after the pin changes).
 
-The LT compiler is pinned to 0.13.x (`b8f2c1d`). The Rust CLI resolves
+The LT compiler is pinned to 0.17.2 (`9e6764d`). The Rust CLI resolves
 `LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a sibling
 `gntrees-lingua-tungga` checkout.
 
 Generated schema files are canonical codegen output, not `lt fmt` output. The
-pinned 0.13.x formatter and newer local builds disagree on line breaking, so
+pinned 0.17.2 formatter and newer local builds disagree on line breaking, so
 the gate compares codegen output byte-for-byte instead of formatting it.
 
 Oracle fixtures are only re-recorded explicitly with `pnpm run oracle:differential`

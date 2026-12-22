@@ -1,31 +1,31 @@
 
-package case_joins_left {
-  import expr { Expr }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
-  import select { Select }
+case_joins_left :: package {
+  expr { Expr } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
+  select { Select } :: import
 
-  fn t() -> Table {
+  t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  fn p() -> Table {
+  p :: () -> Table {
     schema.plain("posts", [pg_core.serial("id"), pg_core.integer("user_id"), pg_core.text("title")])
   }
-  export fn q() -> Select {
-    let tb = t()
-    let other = p()
+  export q :: () -> Select {
+    tb :: t()
+    other :: p()
     select.fields(select.left_join(select.from(select.create(), tb), other, expr.eq(schema.col(tb, "id"), schema.col(other, "user_id"))), [schema.field(tb, "id")])
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }
 }

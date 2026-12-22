@@ -1,9 +1,8 @@
-import { LList } from "$rt";
 import { _lt_db_create as create, _lt_db_select as dbSelect } from "$gen/db";
 import { _lt_dialect_mysql as mysql, _lt_dialect_postgres as postgres, _lt_dialect_sqlite as sqlite } from "$gen/dialect";
 import * as expr from "$gen/expr";
-import { _lt_schema_table_posts_posts as posts } from "$gen/generated/schema_table_posts";
-import { _lt_schema_table_users_users as users } from "$gen/generated/schema_table_users";
+import { _lt_schema_table_posts_POSTS as posts } from "$gen/generated/schema_table_posts";
+import { _lt_schema_table_users_USERS as users } from "$gen/generated/schema_table_users";
 import { _lt_select_build as build, _lt_select_fields as fields, _lt_select_from as from, _lt_select_limit as limit, _lt_select_orderBy as orderBy, _lt_select_where as where } from "$gen/select";
 import type { _lt_value_Value as Value } from "$gen/value";
 import { columnMeta, inputFor, type DemoState } from "./state";
@@ -29,7 +28,8 @@ function paramValue(value: Value): unknown {
   switch (value.tag) {
     case "Int":
       return Number(value.values[0]);
-    case "Float":
+    case "Number":
+      return Number(value.values[0]);
     case "Str":
     case "Bool":
       return value.values[0];
@@ -54,7 +54,7 @@ function condition(state: DemoState): unknown {
   const right = typeof value === "boolean" ? expr._lt_expr_bool(value) : typeof value === "number" ? expr._lt_expr_int(BigInt(value)) : expr._lt_expr_str(String(value));
 
   if (filter.op === "gt") return expr._lt_expr_gt(left, right as never);
-  if (filter.op === "lt") return expr._lt_expr_lt(left, right as never);
+  if (filter.op === "lt") return expr._lt_expr_lt$(left, right as never);
   return expr._lt_expr_eq(left, right as never);
 }
 
@@ -65,7 +65,7 @@ export function runOurs(state: DemoState): Query {
   const allColumns = Object.keys(table).filter((key) => (table as unknown as Record<string, ColumnLike>)[key]?.asExpr);
   if (state.columns.length > 0 && state.columns.length < allColumns.length) {
     const selected = state.columns.map((name) => columnExpr(state, name).asExpr as never);
-    query = fields(query, new LList(selected));
+    query = fields(query, selected);
   }
 
   const filter = condition(state);
@@ -73,7 +73,7 @@ export function runOurs(state: DemoState): Query {
 
   if (state.order) {
     const target = columnExpr(state, state.order.column).asExpr as never;
-    query = orderBy(query, new LList([state.order.dir === "asc" ? expr._lt_expr_asc(target) : expr._lt_expr_desc(target)]));
+    query = orderBy(query, [state.order.dir === "asc" ? expr._lt_expr_asc(target) : expr._lt_expr_desc(target)]);
   }
 
   if (state.limit && state.limit > 0) {
@@ -86,5 +86,5 @@ export function runOurs(state: DemoState): Query {
   }
 
   const rendered = result.values[0];
-  return { sql: rendered.sql, params: rendered.params.items.map(paramValue) };
+  return { sql: rendered.sql, params: rendered.params.map(paramValue) };
 }

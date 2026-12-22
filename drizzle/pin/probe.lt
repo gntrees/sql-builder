@@ -1,41 +1,41 @@
 // Compiler probe for the drizzle pin. The emitted package is hashed by
 // `sql-builder pin`; edit this file only together with a pin bump.
-package pin_probe {
-  export enum Kind {
+pin_probe :: package {
+  export Kind :: enum {
     Plain
-    Named(Str)
+    Named(Utf8)
   }
 
-  export struct Base {
-    value: Int
+  export Base :: struct {
+    value: I64
   }
 
   /// Embed field plus one-step widening: `Base` is accepted where `Base` is
   /// expected, and a wrapper is accepted in its place.
-  export struct Wrapped {
+  export Wrapped :: struct {
     embed base: Base
-    label: Str
+    label: Utf8
   }
 
-  export fn unwrap(w: Wrapped) -> Base {
+  export unwrap :: (w: Wrapped) -> Base {
     w.base
   }
 
-  export fn label(w: Wrapped) -> Str {
+  export label :: (w: Wrapped) -> Utf8 {
     w.label
   }
 
-  export fn kind_name(k: Kind) -> Str {
+  export kind_name :: (k: Kind) -> Utf8 {
     match k {
       Kind.Plain => "plain"
       Kind.Named(name) => name
     }
   }
 
-  export fn ints(items: List<Int>) -> Int {
-    let mut total: Int = 0
+  export ints :: (items: List<I64>) -> I64 {
+    total: I64 := 0
     for item in items {
-      total = total + item
+      total = result.unwrap_or(total + item, total)
     }
     total
   }

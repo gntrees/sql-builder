@@ -1,20 +1,20 @@
 
-package case_sql_identifier {
-  import sql_core { Sql, append, identifier, raw }
-  import dialect { Dialect }
-  import support
+case_sql_identifier :: package {
+  sql_core { Sql, append, identifier, raw } :: import
+  dialect { Dialect } :: import
+  support :: import
 
-  export fn q() -> Sql {
+  export q :: () -> Sql {
     append(raw("select "), identifier("users"))
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), q()), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), q()), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), q()), "")
   }
 }

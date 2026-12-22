@@ -13,13 +13,12 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "verbatimModuleSyntax": true,
     "types": ["node", "vite/client"],
     "baseUrl": ".",
     "paths": {
       "~/*": ["src/*"],
       "$gen/*": ["../generated/drizzle/typescript/src/*"],
-      "$rt": ["../generated/drizzle/typescript/_lingua_rt.ts"]
+      "$rt": ["../generated/drizzle/typescript/_lingua_rt/index.ts"]
     }
   },
   "include": ["src", "scripts", "vite.config.ts"]

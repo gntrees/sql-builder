@@ -1,25 +1,25 @@
 
-package case_schema_table {
-  import sql_core { Sql }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
+case_schema_table :: package {
+  sql_core { Sql } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
 
-  fn t() -> Table {
+  t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  export fn q() -> Sql {
+  export q :: () -> Sql {
     schema.ref(t())
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), q()), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), q()), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), q()), "")
   }
 }

@@ -20,9 +20,9 @@ import { PgDatabase } from "drizzle-orm/pg-core";
 import { alias, integer, pgSchema, pgTable, serial, text } from "drizzle-orm/pg-core";
 import { PgDialect } from "drizzle-orm/pg-core";
 
-import { LList } from "../../generated/drizzle/typescript/_lingua_rt";
+import type { JsonNumber } from "../../generated/drizzle/typescript/_lingua_rt";
 import { _lt_dialect_mysql as mysql, _lt_dialect_postgres as postgres, _lt_dialect_sqlToQuery as sqlToQuery } from "../../generated/drizzle/typescript/src/dialect";
-import { _lt_sql_core_append as append, _lt_sql_core_bool as bool, _lt_sql_core_float as float, _lt_sql_core_identifier as identifier, _lt_sql_core_int as int, _lt_sql_core_nullValue as nullValue, _lt_sql_core_param as param, _lt_sql_core_raw as raw, _lt_sql_core_str as str } from "../../generated/drizzle/typescript/src/sql_core";
+import { _lt_sql_core_append as append, _lt_sql_core_bool as bool, _lt_sql_core_number as numberParam, _lt_sql_core_identifier as identifier, _lt_sql_core_int as int, _lt_sql_core_nullValue as nullValue, _lt_sql_core_param as param, _lt_sql_core_raw as raw, _lt_sql_core_str as str } from "../../generated/drizzle/typescript/src/sql_core";
 import type { _lt_sql_core_Sql as Sql } from "../../generated/drizzle/typescript/src/sql_core";
 import { _lt_value_Value as Value } from "../../generated/drizzle/typescript/src/value";
 
@@ -55,15 +55,15 @@ function native(value: Value): unknown {
       return value.values[0];
     case "Int":
       return Number(value.values[0]);
-    case "Float":
-      return value.values[0];
+    case "Number":
+      return Number(value.values[0]);
     default:
       throw new Error(`unsupported value tag in a flat parameter: ${value.tag}`);
   }
 }
 
-function fromLt(rendered: { sql: string; params: { items: readonly Value[] } }): Outcome {
-  return { sql: rendered.sql, params: rendered.params.items.map(native) };
+function fromLt(rendered: { sql: string; params: readonly Value[] }): Outcome {
+  return { sql: rendered.sql, params: rendered.params.map(native) };
 }
 
 function fromDrizzle(result: { sql: string; params: unknown[] }): Outcome {
@@ -97,8 +97,8 @@ describe("postgres", () => {
   );
 });
 
-function list<T>(items: T[]): LList<T> {
-  return new LList<T>(items);
+function list<T>(items: readonly T[]): readonly T[] {
+  return items;
 }
 
 function cat(...parts: Sql[]): Sql {
@@ -148,7 +148,7 @@ describe("identifiers and typed parameters", () => {
             Value.Bool(true),
             Value.Bool(false),
             Value.Null,
-            Value.Float(2.5),
+            Value.Number("2.5" as JsonNumber),
             Value.Str("x"),
           ]),
         ),
@@ -162,7 +162,7 @@ describe("identifiers and typed parameters", () => {
     fromLt(
       sqlToQuery(
         postgres(),
-        cat(raw("select "), int(1n), raw(", "), float(2.5), raw(", "), bool(true), raw(", "), nullValue(), raw(", "), str("x")),
+        cat(raw("select "), int(1n), raw(", "), numberParam("2.5" as JsonNumber), raw(", "), bool(true), raw(", "), nullValue(), raw(", "), str("x")),
       ),
     ),
   );
@@ -763,7 +763,7 @@ describe("dml", () => {
     "delete",
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).toSQL()),
     ltdel._lt_delete_build(
-      ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
+      ltdel._lt_delete_where(ltdb._lt_db_delete$(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
     ),
   );
 
@@ -772,7 +772,7 @@ describe("dml", () => {
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).returning({ id: users.id }).toSQL()),
     ltdel._lt_delete_build(
       ltdel._lt_delete_returning(
-        ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
+        ltdel._lt_delete_where(ltdb._lt_db_delete$(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n))),
         list([ltsch._lt_schema_field(t, "id")]),
       ),
     ),
@@ -828,7 +828,7 @@ describe("mysql parity", () => {
   check(
     "delete",
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).toSQL()),
-    ltdel._lt_delete_build(ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)))),
+    ltdel._lt_delete_build(ltdel._lt_delete_where(ltdb._lt_db_delete$(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)))),
   );
 });
 
@@ -880,7 +880,7 @@ describe("sqlite parity", () => {
   check(
     "delete",
     fromDrizzle(db.delete(users).where(eq(users.id, 1)).toSQL()),
-    ltdel._lt_delete_build(ltdel._lt_delete_where(ltdb._lt_db_delete_(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)))),
+    ltdel._lt_delete_build(ltdel._lt_delete_where(ltdb._lt_db_delete$(lt, t), ltexpr._lt_expr_eq(ltsch._lt_schema_col(t, "id"), ltexpr._lt_expr_int(1n)))),
   );
 });
 

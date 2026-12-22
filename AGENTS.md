@@ -30,8 +30,8 @@ Prisma berjalan di Node; re-record oracle tetap eksplisit dengan
 `pnpm run oracle:differential` atau `pnpm run oracle:db`.
 
 Gate memeriksa ketersediaan compiler `lt` yang dipin dan memberi tahu untuk
-menjalankan `pnpm run lt:pin` bila belum ada. Compiler dipin ke 0.13.x
-(`b8f2c1d`).
+menjalankan `pnpm run lt:pin` bila belum ada. Compiler dipin ke 0.17.2
+(`9e6764d`).
 
 ## Workflow
 

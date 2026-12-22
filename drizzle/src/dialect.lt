@@ -1,27 +1,27 @@
 
-package dialect {
-  import core { Rendered }
-  import sql_core { Sql, SqlChunk }
+dialect :: package {
+  core { Rendered } :: import
+  sql_core { Sql, SqlChunk } :: import
 
   /// Aturan per-target yang harus persis mengikuti drizzle 0.44.4.
-  export struct Dialect {
-    kind: Str
+  export Dialect :: struct {
+    kind: Utf8
   }
 
-  export fn postgres() -> Dialect {
+  export postgres :: () -> Dialect {
     Dialect(kind: "postgres")
   }
 
-  export fn mysql() -> Dialect {
+  export mysql :: () -> Dialect {
     Dialect(kind: "mysql")
   }
 
-  export fn sqlite() -> Dialect {
+  export sqlite :: () -> Dialect {
     Dialect(kind: "sqlite")
   }
 
   /// Karakter quote identifier per dialect.
-  export fn quote_char(d: Dialect) -> Str {
+  export quote_char :: (d: Dialect) -> Utf8 {
     if d.kind == "mysql" {
       "`"
     } else {
@@ -34,7 +34,7 @@ package dialect {
   /// Drizzle 0.44.4 tidak meng-escape karakter quote di dalam identifier
   /// (`sql.identifier('we"ird')` menghasilkan `"we"ird"`); port meniru apa
   /// adanya karena kontraknya output yang identik.
-  export fn quote_identifier(d: Dialect, name: Str) -> Str {
+  export quote_identifier :: (d: Dialect, name: Utf8) -> Utf8 {
     if d.kind == "mysql" {
       `\`${name}\``
     } else {
@@ -45,9 +45,9 @@ package dialect {
   /// Deparse menjadi teks SQL + daftar parameter.
   ///
   /// M0 baru menangani `Raw` dan `Param`; quoting identifier masuk di M1.
-  export fn sql_to_query(d: Dialect, q: Sql) -> Rendered {
-    let mut text = ""
-    let mut params: List<Value> = []
+  export sql_to_query :: (d: Dialect, q: Sql) -> Rendered {
+    text := ""
+    params: List<Value> := []
     for chunk in q.chunks {
       match chunk {
         SqlChunk.Raw(part) => {

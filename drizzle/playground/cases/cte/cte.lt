@@ -1,30 +1,30 @@
 
-package case_cte {
-  import expr { Expr }
-  import sql_core { Sql }
-  import schema { Table }
-  import dialect { Dialect }
-  import support
-  import pg_core
-  import select { Select }
+case_cte :: package {
+  expr { Expr } :: import
+  sql_core { Sql } :: import
+  schema { Table } :: import
+  dialect { Dialect } :: import
+  support :: import
+  pg_core :: import
+  select { Select } :: import
 
-  fn t() -> Table {
+  t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
-  export fn q() -> Select {
-    let tb = t()
-    let inner = select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.eq(schema.col(tb, "name"), expr.str("a")))
-    let named = select.with_cte(select.create(), "active", inner)
+  export q :: () -> Select {
+    tb :: t()
+    inner :: select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.eq(schema.col(tb, "name"), expr.str("a")))
+    named :: select.with_cte(select.create(), "active", inner)
     select.fields(select.from(named, schema.plain("active", [pg_core.integer("id")])), [expr.raw_sql(sql_core.identifier("id"))])
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }
 }

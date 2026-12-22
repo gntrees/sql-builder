@@ -1,34 +1,34 @@
 
-package schema {
-  import sql_core { Sql, append, identifier, raw }
-  import expr { Expr, ColumnRef }
+schema :: package {
+  sql_core { Sql, append, identifier, raw } :: import
+  expr { Expr, ColumnRef } :: import
 
   /// Definisi satu kolom.
-  export struct Column {
-    name: Str
-    sql_type: Str
+  export Column :: struct {
+    name: Utf8
+    sql_type: Utf8
     not_null: Bool
     primary: Bool
     unique: Bool
     has_default: Bool
-    default_sql: Str
+    default_sql: Utf8
   }
 
   /// Definisi tabel: nama SQL, schema opsional, alias opsional, dan kolom.
-  export struct Table {
-    name: Str
-    schema: Option<Str>
-    alias: Option<Str>
+  export Table :: struct {
+    name: Utf8
+    schema: Option<Utf8>
+    alias: Option<Utf8>
     columns: List<Column>
   }
 
   /// Satu pasangan kolom = nilai untuk `insert`/`update`.
-  export struct Assignment {
-    column: Str
+  export Assignment :: struct {
+    column: Utf8
     value: Expr
   }
 
-  export fn with_not_null(c: Column) -> Column {
+  export with_not_null :: (c: Column) -> Column {
     Column(
       name: c.name,
       sql_type: c.sql_type,
@@ -40,7 +40,7 @@ package schema {
     )
   }
 
-  export fn with_primary(c: Column) -> Column {
+  export with_primary :: (c: Column) -> Column {
     Column(
       name: c.name,
       sql_type: c.sql_type,
@@ -52,7 +52,7 @@ package schema {
     )
   }
 
-  export fn with_unique(c: Column) -> Column {
+  export with_unique :: (c: Column) -> Column {
     Column(
       name: c.name,
       sql_type: c.sql_type,
@@ -64,7 +64,7 @@ package schema {
     )
   }
 
-  export fn with_default(c: Column, value: Str) -> Column {
+  export with_default :: (c: Column, value: Utf8) -> Column {
     Column(
       name: c.name,
       sql_type: c.sql_type,
@@ -76,37 +76,37 @@ package schema {
     )
   }
 
-  export fn plain(name: Str, columns: List<Column>) -> Table {
+  export plain :: (name: Utf8, columns: List<Column>) -> Table {
     Table(name: name, schema: None, alias: None, columns: columns)
   }
 
-  export fn with_schema(name: Str, schema_name: Str, columns: List<Column>) -> Table {
+  export with_schema :: (name: Utf8, schema_name: Utf8, columns: List<Column>) -> Table {
     Table(name: name, schema: Some(schema_name), alias: None, columns: columns)
   }
 
-  export fn with_alias(name: Str, alias_name: Str, columns: List<Column>) -> Table {
+  export with_alias :: (name: Utf8, alias_name: Utf8, columns: List<Column>) -> Table {
     Table(name: name, schema: None, alias: Some(alias_name), columns: columns)
   }
 
-  export fn with_schema_alias(
-    name: Str,
-    schema_name: Str,
-    alias_name: Str,
+  export with_schema_alias :: (
+    name: Utf8,
+    schema_name: Utf8,
+    alias_name: Utf8,
     columns: List<Column>,
   ) -> Table {
     Table(name: name, schema: Some(schema_name), alias: Some(alias_name), columns: columns)
   }
 
   /// Nama yang dipakai untuk mengkualifikasi kolom.
-  export fn label(t: Table) -> Str {
+  export label :: (t: Table) -> Utf8 {
     match t.alias {
       Some(value) => value
       None => t.name
     }
   }
 
-  export fn has_column(t: Table, name: Str) -> Bool {
-    let mut found = false
+  export has_column :: (t: Table, name: Utf8) -> Bool {
+    found := false
     for column in t.columns {
       if column.name == name {
         found = true
@@ -115,14 +115,14 @@ package schema {
     found
   }
 
-  fn ref_schema(t: Table) -> Option<Str> {
+  ref_schema :: (t: Table) -> Option<Utf8> {
     match t.alias {
       Some(_) => None
       None => t.schema
     }
   }
 
-  fn column_ref(t: Table, column: Column) -> ColumnRef {
+  to_column_ref :: (t: Table, column: Column) -> ColumnRef {
     ColumnRef(
       schema: ref_schema(t),
       table: label(t),
@@ -133,9 +133,9 @@ package schema {
   }
 
   /// Referensi kolom bertipe. Dipakai `where`, join, dan order.
-  export fn col(t: Table, name: Str) -> Expr {
-    let mut sql_type = ""
-    let mut nullable = false
+  export col :: (t: Table, name: Utf8) -> Expr {
+    sql_type := ""
+    nullable := false
     for column in t.columns {
       if column.name == name {
         sql_type = column.sql_type
@@ -152,9 +152,9 @@ package schema {
   }
 
   /// Field untuk daftar `select`; dirender tanpa kualifikasi tabel.
-  export fn field(t: Table, name: Str) -> Expr {
-    let mut sql_type = ""
-    let mut nullable = false
+  export field :: (t: Table, name: Utf8) -> Expr {
+    sql_type := ""
+    nullable := false
     for column in t.columns {
       if column.name == name {
         sql_type = column.sql_type
@@ -171,14 +171,14 @@ package schema {
   }
 
   /// Semua kolom sebagai field `select`, urutan deklarasi.
-  export fn fields(t: Table) -> List<Expr> {
-    t.columns.map(fn(column) => expr.column(column_ref(t, column)))
+  export fields :: (t: Table) -> List<Expr> {
+    t.columns.map((column) => expr.column(to_column_ref(t, column)))
   }
 
   /// Referensi tabel di luar klausa `from`.
   ///
   /// Drizzle merender alias sebagai `"u"` saja di sini.
-  export fn ref(t: Table) -> Sql {
+  export ref :: (t: Table) -> Sql {
     match t.alias {
       Some(value) => identifier(value)
       None => {
@@ -200,10 +200,10 @@ package schema {
   ///
   /// Drizzle merender alias di `from` sebagai `"users" "u"` (nama asli lalu
   /// alias), berbeda dari `ref`.
-  export fn from_ref(t: Table) -> Sql {
+  export from_ref :: (t: Table) -> Sql {
     match t.alias {
       Some(value) => {
-        let base = match t.schema {
+        base :: match t.schema {
           Some(name) => {
             if name == "public" {
               identifier(t.name)
@@ -219,11 +219,11 @@ package schema {
     }
   }
 
-  export fn assign(column: Str, value: Expr) -> Assignment {
+  export assign :: (column: Utf8, value: Expr) -> Assignment {
     Assignment(column: column, value: value)
   }
 
-  export fn to_sql(a: Assignment) -> Sql {
+  export to_sql :: (a: Assignment) -> Sql {
     append(append(identifier(a.column), raw(" = ")), expr.to_sql(a.value))
   }
 }

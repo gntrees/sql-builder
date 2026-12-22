@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "hash": "be58d239bcaa095cadae2e41f433e8b0fe3d084e68467f8d1207502be3a20dd5",
+  "hash": "0142396adc1ef143650dbb3afd8adfe1a68dd9e635f7e586c3b7e156b5525a45",
   "statements": [
     {
       "adapter": "postgres",

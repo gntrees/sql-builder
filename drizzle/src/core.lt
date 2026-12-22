@@ -1,16 +1,16 @@
-package core {
+core :: package {
   /// Hasil deparse satu query.
-  export struct Rendered {
-    sql: Str
+  export Rendered :: struct {
+    sql: Utf8
     params: List<Value>
   }
 
   /// Kegagalan build yang harus dilaporkan, bukan ditelan.
-  export enum BuildError {
+  export BuildError :: enum {
     MissingDialect
     MissingTable
-    Unsupported(Str, Str)
-    UnknownColumn(Str, Str)
-    UnknownTable(Str)
+    Unsupported(Utf8, Utf8)
+    UnknownColumn(Utf8, Utf8)
+    UnknownTable(Utf8)
   }
 }

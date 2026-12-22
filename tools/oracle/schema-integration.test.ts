@@ -12,7 +12,7 @@ import { flushRecords, recordSql } from "./db-record";
 import { mysqlDriver, postgresDriver, type Driver } from "./drivers";
 import { after as afterAll, before as beforeAll, describe, expect, test } from "./harness";
 
-import { LList, Some } from "../../generated/drizzle/typescript/_lingua_rt";
+import { Some } from "../../generated/drizzle/typescript/_lingua_rt";
 import * as ltdb from "../../generated/drizzle/typescript/src/db";
 import * as ltdel from "../../generated/drizzle/typescript/src/delete";
 import { _lt_dialect_mysql as mysqlDialect, _lt_dialect_postgres as postgresDialect } from "../../generated/drizzle/typescript/src/dialect";
@@ -22,10 +22,10 @@ import { _lt_schema_enum_user_role_assign as assignRole, _lt_schema_enum_user_ro
 import { _lt_schema_int_asc as asc, _lt_schema_int_assign as assignInt } from "../../generated/drizzle/typescript/src/generated/schema_int";
 import { _lt_schema_nullable_int_assign as assignNullableInt, _lt_schema_nullable_int_assignNull as assignNullInt } from "../../generated/drizzle/typescript/src/generated/schema_nullable_int";
 import { _lt_schema_nullable_str_assign as assignNullableStr, _lt_schema_nullable_str_isNull as isNullNullableStr } from "../../generated/drizzle/typescript/src/generated/schema_nullable_str";
-import { _lt_schema_relations_postsUsers as postsUsers } from "../../generated/drizzle/typescript/src/generated/schema_relations";
+import { _lt_schema_relations_POSTS_USERS as postsUsers } from "../../generated/drizzle/typescript/src/generated/schema_relations";
 import { _lt_schema_str_assign as assignStr, _lt_schema_str_eq as eqStr } from "../../generated/drizzle/typescript/src/generated/schema_str";
-import { _lt_schema_table_posts_alias as aliasPosts, _lt_schema_table_posts_posts as posts } from "../../generated/drizzle/typescript/src/generated/schema_table_posts";
-import { _lt_schema_table_users_alias as aliasUsers, _lt_schema_table_users_users as users } from "../../generated/drizzle/typescript/src/generated/schema_table_users";
+import { _lt_schema_table_posts_alias as aliasPosts, _lt_schema_table_posts_POSTS as posts } from "../../generated/drizzle/typescript/src/generated/schema_table_posts";
+import { _lt_schema_table_users_alias as aliasUsers, _lt_schema_table_users_USERS as users } from "../../generated/drizzle/typescript/src/generated/schema_table_users";
 import * as ltins from "../../generated/drizzle/typescript/src/insert";
 import * as ltsch from "../../generated/drizzle/typescript/src/schema";
 import * as ltsel from "../../generated/drizzle/typescript/src/select";
@@ -46,8 +46,8 @@ const urls: Record<DialectName, string> = {
     process.env.LT_DRIZZLE_MYSQL_URL ?? "mysql://gntrees:gntrees@127.0.0.1:3307/gntrees_test",
 };
 
-function list<T>(items: T[]): LList<T> {
-  return new LList<T>(items);
+function list<T>(items: readonly T[]): readonly T[] {
+  return items;
 }
 
 function dialect(name: DialectName) {
@@ -67,8 +67,8 @@ function native(value: any): unknown {
       return value.values[0];
     case "Int":
       return Number(value.values[0]);
-    case "Float":
-      return value.values[0];
+    case "Number":
+      return Number(value.values[0]);
     default:
       throw new Error(`unsupported value tag ${value.tag}`);
   }
@@ -81,7 +81,7 @@ function unwrap(result: any): Query {
     throw new Error(`build failed: ${result.values[0]?.tag}`);
   }
   const rendered = result.values[0];
-  return { sql: rendered.sql, params: rendered.params.items.map(native) };
+  return { sql: rendered.sql, params: rendered.params.map(native) };
 }
 
 function execute(sql: Driver, query: Query): Promise<unknown[]> {
@@ -99,11 +99,11 @@ function base(name: DialectName, table: ltsch._lt_schema_Table): ltsel._lt_selec
   return ltsel._lt_select_from(ltdb._lt_db_select(dbFor(name)), table);
 }
 
-function selected(table: ltsch._lt_schema_Table, names: string[]): LList<ltexpr._lt_expr_Expr> {
+function selected(table: ltsch._lt_schema_Table, names: string[]): readonly ltexpr._lt_expr_Expr[] {
   return list(names.map((name) => ltsch._lt_schema_field(table, name)));
 }
 
-function userRow(...assignments: ltsch._lt_schema_Assignment[]): LList<ltsch._lt_schema_Assignment> {
+function userRow(...assignments: ltsch._lt_schema_Assignment[]): readonly ltsch._lt_schema_Assignment[] {
   return list(assignments);
 }
 
@@ -193,7 +193,7 @@ for (const name of dialects) {
 
     test("table metadata comes from the generated schema", () => {
       expect(users.tableInfo.name).toBe("users");
-      expect(users.tableInfo.columns.items.map((column) => column.name)).toEqual([
+      expect(users.tableInfo.columns.map((column) => column.name)).toEqual([
         "id",
         "name",
         "active",
@@ -379,7 +379,7 @@ for (const name of dialects) {
         sql,
         deleteQuery(
           ltdel._lt_delete_where(
-            ltdb._lt_db_delete_(dbFor(name), users.tableInfo),
+            ltdb._lt_db_delete$(dbFor(name), users.tableInfo),
             eqStr(users.name, "carol"),
           ),
         ),

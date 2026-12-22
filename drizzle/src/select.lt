@@ -1,14 +1,14 @@
 
-package select {
-  import sql_core { Sql, append, empty, identifier, int, is_empty, join, raw }
-  import expr { Expr }
-  import schema { Table, from_ref }
-  import dialect { Dialect, sql_to_query }
-  import core { Rendered, BuildError }
+select :: package {
+  sql_core { Sql, append, empty, identifier, int, is_empty, join_sql :: join, raw } :: import
+  expr { Expr } :: import
+  schema { Table, from_ref } :: import
+  dialect { Dialect, sql_to_query } :: import
+  core { Rendered, BuildError } :: import
 
   /// Satu klausa join.
-  export struct Join {
-    kind: Str
+  export Join :: struct {
+    kind: Utf8
     table: Table
     on_expr: Expr
   }
@@ -17,28 +17,28 @@ package select {
   ///
   /// Entry point: `db.select()` (atau `select.create()` untuk pemakaian
   /// tanpa koneksi).
-  export struct Select {
+  export Select :: struct {
     table: Option<Table>
     subquery: Option<Select>
-    subquery_alias: Str
+    subquery_alias: Utf8
     joins: List<Join>
-    cte_names: List<Str>
+    cte_names: List<Utf8>
     cte_queries: List<Select>
     select_fields: List<Expr>
     where_clause: Option<Expr>
     group_fields: List<Expr>
     having_clause: Option<Expr>
     order_fields: List<Expr>
-    limit_value: Option<Int>
-    offset_value: Option<Int>
+    limit_value: Option<I64>
+    offset_value: Option<I64>
     distinct_rows: Bool
     dialect: Option<Dialect>
     set_left: Option<Select>
-    set_operator: Str
+    set_operator: Utf8
     set_query: Option<Select>
   }
 
-  export fn create() -> Select {
+  export create :: () -> Select {
     Select(
       table: None,
       subquery: None,
@@ -63,7 +63,7 @@ package select {
 
   /// `from` clause. Parameter `table` menerima struct tabel generated lewat
   /// embed widening.
-  export fn from(s: Select, table: Table) -> Select {
+  export from :: (s: Select, table: Table) -> Select {
     Select(
       table: Some(table),
       subquery: s.subquery,
@@ -86,7 +86,7 @@ package select {
     )
   }
 
-  export fn from_subquery(s: Select, query: Select, alias: Str) -> Select {
+  export from_subquery :: (s: Select, query: Select, alias: Utf8) -> Select {
     Select(
       table: None,
       subquery: Some(query),
@@ -109,23 +109,23 @@ package select {
     )
   }
 
-  export fn left_join(s: Select, table: Table, on_expr: Expr) -> Select {
+  export left_join :: (s: Select, table: Table, on_expr: Expr) -> Select {
     with_join(s, Join(kind: "left", table: table, on_expr: on_expr))
   }
 
-  export fn inner_join(s: Select, table: Table, on_expr: Expr) -> Select {
+  export inner_join :: (s: Select, table: Table, on_expr: Expr) -> Select {
     with_join(s, Join(kind: "inner", table: table, on_expr: on_expr))
   }
 
-  export fn right_join(s: Select, table: Table, on_expr: Expr) -> Select {
+  export right_join :: (s: Select, table: Table, on_expr: Expr) -> Select {
     with_join(s, Join(kind: "right", table: table, on_expr: on_expr))
   }
 
-  export fn full_join(s: Select, table: Table, on_expr: Expr) -> Select {
+  export full_join :: (s: Select, table: Table, on_expr: Expr) -> Select {
     with_join(s, Join(kind: "full", table: table, on_expr: on_expr))
   }
 
-  fn with_join(s: Select, item: Join) -> Select {
+  with_join :: (s: Select, item: Join) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -148,7 +148,7 @@ package select {
     )
   }
 
-  export fn with_cte(s: Select, name: Str, query: Select) -> Select {
+  export with_cte :: (s: Select, name: Utf8, query: Select) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -171,7 +171,7 @@ package select {
     )
   }
 
-  export fn fields(s: Select, items: List<Expr>) -> Select {
+  export fields :: (s: Select, items: List<Expr>) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -194,7 +194,7 @@ package select {
     )
   }
 
-  export fn where(s: Select, expr: Expr) -> Select {
+  export where :: (s: Select, expr: Expr) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -217,7 +217,7 @@ package select {
     )
   }
 
-  export fn group_by(s: Select, items: List<Expr>) -> Select {
+  export group_by :: (s: Select, items: List<Expr>) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -240,7 +240,7 @@ package select {
     )
   }
 
-  export fn having(s: Select, expr: Expr) -> Select {
+  export having :: (s: Select, expr: Expr) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -263,7 +263,7 @@ package select {
     )
   }
 
-  export fn order_by(s: Select, items: List<Expr>) -> Select {
+  export order_by :: (s: Select, items: List<Expr>) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -286,7 +286,7 @@ package select {
     )
   }
 
-  export fn limit(s: Select, value: Int) -> Select {
+  export limit :: (s: Select, value: I64) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -309,7 +309,7 @@ package select {
     )
   }
 
-  export fn offset(s: Select, value: Int) -> Select {
+  export offset :: (s: Select, value: I64) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -332,7 +332,7 @@ package select {
     )
   }
 
-  export fn distinct(s: Select) -> Select {
+  export distinct :: (s: Select) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -355,7 +355,7 @@ package select {
     )
   }
 
-  export fn set_dialect(s: Select, d: Dialect) -> Select {
+  export set_dialect :: (s: Select, d: Dialect) -> Select {
     Select(
       table: s.table,
       subquery: s.subquery,
@@ -378,23 +378,23 @@ package select {
     )
   }
 
-  export fn union(s: Select, query: Select) -> Select {
+  export union :: (s: Select, query: Select) -> Select {
     with_set(s, "union", query)
   }
 
-  export fn union_all(s: Select, query: Select) -> Select {
+  export union_all :: (s: Select, query: Select) -> Select {
     with_set(s, "union all", query)
   }
 
-  export fn intersect(s: Select, query: Select) -> Select {
+  export intersect :: (s: Select, query: Select) -> Select {
     with_set(s, "intersect", query)
   }
 
-  export fn except_query(s: Select, query: Select) -> Select {
+  export except_query :: (s: Select, query: Select) -> Select {
     with_set(s, "except", query)
   }
 
-  fn with_set(s: Select, operator: Str, query: Select) -> Select {
+  with_set :: (s: Select, operator: Utf8, query: Select) -> Select {
     // Freeze the current select (body and modifiers) as the left operand. A
     // later `.limit()` then applies to the whole set expression, while an
     // earlier one stays inside the operand, matching drizzle.
@@ -420,8 +420,8 @@ package select {
     )
   }
 
-  fn table_labels(s: Select) -> List<Str> {
-    let mut labels: List<Str> = []
+  table_labels :: (s: Select) -> List<Utf8> {
+    labels: List<Utf8> := []
     match s.table {
       Some(table) => {
         labels = labels.push(schema.label(table))
@@ -440,8 +440,8 @@ package select {
     labels
   }
 
-  fn has_label(labels: List<Str>, value: Str) -> Bool {
-    let mut found = false
+  has_label :: (labels: List<Utf8>, value: Utf8) -> Bool {
+    found := false
     for label in labels {
       if label == value {
         found = true
@@ -450,9 +450,9 @@ package select {
     found
   }
 
-  fn validate_columns(s: Select) -> Option<BuildError> {
-    let labels = table_labels(s)
-    let mut expressions: List<Expr> = s.select_fields
+  validate_columns :: (s: Select) -> Option<BuildError> {
+    labels :: table_labels(s)
+    expressions: List<Expr> := s.select_fields
     match s.where_clause {
       Some(value) => {
         expressions = expressions.push(value)
@@ -484,7 +484,7 @@ package select {
     None
   }
 
-  fn validate(s: Select) -> Option<BuildError> {
+  validate :: (s: Select) -> Option<BuildError> {
     match s.set_query {
       Some(query) => {
         match s.set_left {
@@ -511,7 +511,7 @@ package select {
     }
   }
 
-  export fn build(s: Select) -> Result<Rendered, BuildError> {
+  export build :: (s: Select) -> Result<Rendered, BuildError> {
     match s.dialect {
       None => Err(BuildError.MissingDialect)
       Some(d) => {
@@ -524,15 +524,15 @@ package select {
   }
 
   /// `exists (select ...)`.
-  export fn exists(query: Select) -> Expr {
+  export exists :: (query: Select) -> Expr {
     expr.raw_sql(append(append(raw("exists ("), to_sql(query)), raw(")")))
   }
 
-  export fn not_exists(query: Select) -> Expr {
+  export not_exists :: (query: Select) -> Expr {
     expr.raw_sql(append(append(raw("not exists ("), to_sql(query)), raw(")")))
   }
 
-  export fn in_subquery(value: Expr, query: Select) -> Expr {
+  export in_subquery :: (value: Expr, query: Select) -> Expr {
     expr.raw_sql(
       append(
         append(append(expr.to_sql(value), raw(" in (")), to_sql(query)),
@@ -541,15 +541,15 @@ package select {
     )
   }
 
-  export fn ref(alias: Str, column: Str) -> Expr {
+  export ref :: (alias: Utf8, column: Utf8) -> Expr {
     expr.raw_sql(append(append(identifier(alias), raw(".")), identifier(column)))
   }
 
-  export fn to_sql(s: Select) -> Sql {
+  export to_sql :: (s: Select) -> Sql {
     to_sql_with(s, s.dialect)
   }
 
-  fn wraps_set(dialect: Option<Dialect>) -> Bool {
+  wraps_set :: (dialect: Option<Dialect>) -> Bool {
     match dialect {
       Some(d) => d.kind != "sqlite"
       None => true
@@ -558,11 +558,10 @@ package select {
 
   /// The outer query's dialect decides set-operand wrapping, so an operand
   /// built without its own dialect still renders correctly for SQLite.
-  fn to_sql_with(s: Select, dialect: Option<Dialect>) -> Sql {
-    let mut result = match s.set_query {
-      Some(query) => {
-        let left = s.set_left.unwrap()
-        if wraps_set(dialect) {
+  to_sql_with :: (s: Select, dialect: Option<Dialect>) -> Sql {
+    result := match s.set_query {
+      Some(query) => match s.set_left {
+        Some(left) => if wraps_set(dialect) {
           append(
             append(
               append(
@@ -579,6 +578,7 @@ package select {
             to_sql_with(query, dialect),
           )
         }
+        None => body_sql(s, dialect)
       }
       None => body_sql(s, dialect)
     }
@@ -586,31 +586,35 @@ package select {
     result
   }
 
-  fn is_set_query(s: Select) -> Bool {
+  is_set_query :: (s: Select) -> Bool {
     match s.set_query {
       Some(_) => true
       None => false
     }
   }
 
-  fn with_cte_sql(s: Select, body: Sql, dialect: Option<Dialect>) -> Sql {
+  with_cte_sql :: (s: Select, body: Sql, dialect: Option<Dialect>) -> Sql {
     if s.cte_names.len() == 0 {
       body
     } else {
-      let mut parts: List<Sql> = []
-      let mut index = 0
+      parts: List<Sql> := []
+      index: U64 := 0
       for name in s.cte_names {
-        let query = s.cte_queries.get(index).unwrap()
-        parts = parts.push(
-          append(
-            append(append(identifier(name), raw(" as (")), to_sql_with(query, dialect)),
-            raw(")"),
-          ),
-        )
-        index = index + 1
+        match s.cte_queries.get(index) {
+          Some(query) => {
+            parts = parts.push(
+              append(
+                append(append(identifier(name), raw(" as (")), to_sql_with(query, dialect)),
+                raw(")"),
+              ),
+            )
+          }
+          None => {}
+        }
+        index = result.unwrap_or(index + 1, index)
       }
       append(
-        append(append(raw("with "), join(parts, ", ")), raw(" ")),
+        append(append(raw("with "), join_sql(parts, ", ")), raw(" ")),
         body,
       )
     }
@@ -619,15 +623,15 @@ package select {
   /// `order by`/`limit`/`offset` selalu menempel pada hasil akhir, bukan pada
   /// operand kiri set operation. Order pada set operation memakai nama output
   /// tanpa kualifikasi, sama seperti drizzle.
-  fn modifiers_sql(s: Select, set_query: Bool) -> Sql {
-    let mut query = empty()
+  modifiers_sql :: (s: Select, set_query: Bool) -> Sql {
+    query := empty()
     if s.order_fields.len() > 0 {
-      let items = if set_query {
-        s.order_fields.map(fn(item) => expr.to_order_sql(item))
+      items :: if set_query {
+        s.order_fields.map((item) => expr.to_order_sql(item))
       } else {
-        s.order_fields.map(fn(item) => expr.to_sql(item))
+        s.order_fields.map((item) => expr.to_sql(item))
       }
-      query = append(append(query, raw(" order by ")), join(items, ", "))
+      query = append(append(query, raw(" order by ")), join_sql(items, ", "))
       if set_query {
         match s.dialect {
           Some(d) => {
@@ -663,15 +667,15 @@ package select {
     query
   }
 
-  fn body_sql(s: Select, dialect: Option<Dialect>) -> Sql {
-    let mut query = raw("select ")
+  body_sql :: (s: Select, dialect: Option<Dialect>) -> Sql {
+    query := raw("select ")
     if s.distinct_rows {
       query = append(query, raw("distinct "))
     }
-    let selected = if s.select_fields.len() == 0 {
+    selected :: if s.select_fields.len() == 0 {
       match s.table {
         Some(table) => {
-          let mut items = schema.fields(table)
+          items := schema.fields(table)
           for item in s.joins {
             items = items.concat(schema.fields(item.table))
           }
@@ -682,12 +686,12 @@ package select {
     } else {
       s.select_fields
     }
-    let rendered_fields = if s.joins.len() > 0 {
-      selected.map(fn(item) => expr.to_sql(item))
+    rendered_fields :: if s.joins.len() > 0 {
+      selected.map((item) => expr.to_sql(item))
     } else {
-      selected.map(fn(item) => expr.to_select_sql(item))
+      selected.map((item) => expr.to_select_sql(item))
     }
-    query = append(query, join(rendered_fields, ", "))
+    query = append(query, join_sql(rendered_fields, ", "))
 
     match s.table {
       Some(table) => {
@@ -715,7 +719,7 @@ package select {
 
     match s.where_clause {
       Some(value) => {
-        let rendered = expr.to_sql(value)
+        rendered :: expr.to_sql(value)
         if !is_empty(rendered) {
           query = append(append(query, raw(" where ")), rendered)
         }
@@ -726,13 +730,13 @@ package select {
     if s.group_fields.len() > 0 {
       query = append(
         append(query, raw(" group by ")),
-        join(s.group_fields.map(fn(item) => expr.to_sql(item)), ", "),
+        join_sql(s.group_fields.map((item) => expr.to_sql(item)), ", "),
       )
     }
 
     match s.having_clause {
       Some(value) => {
-        let rendered = expr.to_sql(value)
+        rendered :: expr.to_sql(value)
         if !is_empty(rendered) {
           query = append(append(query, raw(" having ")), rendered)
         }

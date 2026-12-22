@@ -1,32 +1,32 @@
 
-package case_schema_nullable_insert {
-  import dialect { Dialect }
-  import schema_table_users { users }
-  import insert
-  import support
+case_schema_nullable_insert :: package {
+  dialect { Dialect } :: import
+  schema_table_users { USERS } :: import
+  insert :: import
+  support :: import
 
-  export fn q(d: Dialect) -> Str {
-    let row = [
-      users.age.assign(Some(18)),
-      users.name.assign("a"),
+  export q :: (d: Dialect) -> Utf8 {
+    row :: [
+      USERS.age.assign(Some(18)),
+      USERS.name.assign("a"),
     ]
     support.render_built(
       insert.build(
         insert.set_dialect(
-          insert.values(insert.create(users), row),
+          insert.values(insert.create(USERS), row),
           d,
         ),
       ),
     )
   }
 
-  test "postgres" {
+  postgres :: test {
     expect.not_equal(q(dialect.postgres()), "")
   }
-  test "mysql" {
+  mysql :: test {
     expect.not_equal(q(dialect.mysql()), "")
   }
-  test "sqlite" {
+  sqlite :: test {
     expect.not_equal(q(dialect.sqlite()), "")
   }
 }

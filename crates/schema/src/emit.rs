@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use crate::naming::{
     compare_identifiers, enum_column_type_name, enum_package_name, enum_value_function_name,
-    lt_string, table_type_name, to_snake_case,
+    lt_string, table_type_name, to_snake_case, to_upper_snake_case,
 };
 use crate::types::{
     ColumnIR, DefaultIR, EnumIR, ForeignKeyIR, SCHEMA_IR_VERSION, SchemaIR, SemanticType, TableIR,
@@ -36,7 +36,7 @@ const SCALAR_SPECS: &[ScalarSpec] = &[
     ScalarSpec {
         ty: SemanticType::Int,
         column_type: "IntColumn",
-        value_type: "Int",
+        value_type: "I64",
         package_name: "schema_int",
         param: "Value.Int",
         pattern: false,
@@ -45,16 +45,16 @@ const SCALAR_SPECS: &[ScalarSpec] = &[
     ScalarSpec {
         ty: SemanticType::Float,
         column_type: "FloatColumn",
-        value_type: "Float",
+        value_type: "JsonNumber",
         package_name: "schema_float",
-        param: "Value.Float",
+        param: "Value.Number",
         pattern: false,
         ordered: true,
     },
     ScalarSpec {
         ty: SemanticType::Str,
         column_type: "StrColumn",
-        value_type: "Str",
+        value_type: "Utf8",
         package_name: "schema_str",
         param: "Value.Str",
         pattern: true,
@@ -72,7 +72,7 @@ const SCALAR_SPECS: &[ScalarSpec] = &[
     ScalarSpec {
         ty: SemanticType::Decimal,
         column_type: "DecimalColumn",
-        value_type: "Str",
+        value_type: "Utf8",
         package_name: "schema_decimal",
         param: "Value.Str",
         pattern: false,
@@ -81,7 +81,7 @@ const SCALAR_SPECS: &[ScalarSpec] = &[
     ScalarSpec {
         ty: SemanticType::Uuid,
         column_type: "UuidColumn",
-        value_type: "Str",
+        value_type: "Utf8",
         package_name: "schema_uuid",
         param: "Value.Str",
         pattern: false,
@@ -90,7 +90,7 @@ const SCALAR_SPECS: &[ScalarSpec] = &[
     ScalarSpec {
         ty: SemanticType::Temporal,
         column_type: "TemporalColumn",
-        value_type: "Str",
+        value_type: "Utf8",
         package_name: "schema_temporal",
         param: "Value.Str",
         pattern: false,
@@ -213,36 +213,36 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
         spec.package_name.to_string()
     };
     let mut lines = Lines::default();
-    lines.push("import expr { ColumnRef, Expr }");
-    lines.push("import schema { Assignment }");
+    lines.push("expr { ColumnRef, Expr } :: import");
+    lines.push("schema { Assignment } :: import");
     lines.blank();
 
-    lines.push(format!("export struct {column_type} {{"));
+    lines.push(format!("export {column_type} :: struct {{"));
     lines.push("  embed as_expr: Expr");
-    lines.push("  table: Str");
-    lines.push("  column: Str");
+    lines.push("  table: Utf8");
+    lines.push("  column: Utf8");
     lines.push("  nullable: Bool");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("fn col(c: {column_type}) -> Expr {{"));
+    lines.push(format!("col :: (c: {column_type}) -> Expr {{"));
     lines.push("  c.as_expr");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("export fn to_expr(c: {column_type}) -> Expr {{"));
+    lines.push(format!("export to_expr :: (c: {column_type}) -> Expr {{"));
     lines.push("  c.as_expr");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("fn param(v: {}) -> Expr {{", spec.value_type));
+    lines.push(format!("param :: (v: {}) -> Expr {{", spec.value_type));
     lines.push(format!("  expr.param({}(v))", spec.param));
     lines.push("}");
     lines.blank();
 
     if nullable {
         lines.push(format!(
-            "export fn assign(c: {column_type}, v: Option<{}>) -> Assignment {{",
+            "export assign :: (c: {column_type}, v: Option<{}>) -> Assignment {{",
             spec.value_type
         ));
         lines.push("  match v {");
@@ -253,7 +253,7 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
         lines.blank();
     } else {
         lines.push(format!(
-            "export fn assign(c: {column_type}, v: {}) -> Assignment {{",
+            "export assign :: (c: {column_type}, v: {}) -> Assignment {{",
             spec.value_type
         ));
         lines.push("  Assignment(column: c.column, value: param(v))");
@@ -262,7 +262,7 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
     }
 
     lines.push(format!(
-        "export fn assign_null(c: {column_type}) -> Assignment {{"
+        "export assign_null :: (c: {column_type}) -> Assignment {{"
     ));
     lines.push("  Assignment(column: c.column, value: expr.param(Value.Null))");
     lines.push("}");
@@ -270,7 +270,7 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
 
     let binary = |lines: &mut Lines, name: &str, variant: &str| {
         lines.push(format!(
-            "export fn {name}(c: {column_type}, v: {}) -> Expr {{",
+            "export {name} :: (c: {column_type}, v: {}) -> Expr {{",
             spec.value_type
         ));
         lines.push(format!("  expr.{variant}(col(c), param(v))"));
@@ -284,14 +284,14 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
     binary(&mut lines, "is_not_distinct_from", "is_not_distinct_from");
 
     lines.push(format!(
-        "export fn eq_col(c: {column_type}, other: {column_type}) -> Expr {{"
+        "export eq_col :: (c: {column_type}, other: {column_type}) -> Expr {{"
     ));
     lines.push("  expr.eq(col(c), col(other))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn ne_col(c: {column_type}, other: {column_type}) -> Expr {{"
+        "export ne_col :: (c: {column_type}, other: {column_type}) -> Expr {{"
     ));
     lines.push("  expr.ne(col(c), col(other))");
     lines.push("}");
@@ -304,23 +304,23 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
         binary(&mut lines, "lte", "lte");
 
         lines.push(format!(
-            "export fn in_list(c: {column_type}, values: List<{}>) -> Expr {{",
+            "export in_list :: (c: {column_type}, values: List<{}>) -> Expr {{",
             spec.value_type
         ));
-        lines.push("  expr.in_list(col(c), values.map(fn(v) => param(v)))");
+        lines.push("  expr.in_list(col(c), values.map((v) => param(v)))");
         lines.push("}");
         lines.blank();
 
         lines.push(format!(
-            "export fn not_in_list(c: {column_type}, values: List<{}>) -> Expr {{",
+            "export not_in_list :: (c: {column_type}, values: List<{}>) -> Expr {{",
             spec.value_type
         ));
-        lines.push("  expr.not_in_list(col(c), values.map(fn(v) => param(v)))");
+        lines.push("  expr.not_in_list(col(c), values.map((v) => param(v)))");
         lines.push("}");
         lines.blank();
 
         lines.push(format!(
-            "export fn between(c: {column_type}, low: {}, high: {}) -> Expr {{",
+            "export between :: (c: {column_type}, low: {}, high: {}) -> Expr {{",
             spec.value_type, spec.value_type
         ));
         lines.push("  expr.between(col(c), param(low), param(high))");
@@ -328,7 +328,7 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
         lines.blank();
 
         lines.push(format!(
-            "export fn not_between(c: {column_type}, low: {}, high: {}) -> Expr {{",
+            "export not_between :: (c: {column_type}, low: {}, high: {}) -> Expr {{",
             spec.value_type, spec.value_type
         ));
         lines.push("  expr.not_between(col(c), param(low), param(high))");
@@ -338,28 +338,28 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
 
     if spec.pattern {
         lines.push(format!(
-            "export fn like(c: {column_type}, v: {}) -> Expr {{",
+            "export like :: (c: {column_type}, v: {}) -> Expr {{",
             spec.value_type
         ));
         lines.push("  expr.like(col(c), param(v))");
         lines.push("}");
         lines.blank();
         lines.push(format!(
-            "export fn not_like(c: {column_type}, v: {}) -> Expr {{",
+            "export not_like :: (c: {column_type}, v: {}) -> Expr {{",
             spec.value_type
         ));
         lines.push("  expr.not_like(col(c), param(v))");
         lines.push("}");
         lines.blank();
         lines.push(format!(
-            "export fn ilike(c: {column_type}, v: {}) -> Expr {{",
+            "export ilike :: (c: {column_type}, v: {}) -> Expr {{",
             spec.value_type
         ));
         lines.push("  expr.ilike(col(c), param(v))");
         lines.push("}");
         lines.blank();
         lines.push(format!(
-            "export fn not_ilike(c: {column_type}, v: {}) -> Expr {{",
+            "export not_ilike :: (c: {column_type}, v: {}) -> Expr {{",
             spec.value_type
         ));
         lines.push("  expr.not_ilike(col(c), param(v))");
@@ -367,37 +367,37 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
         lines.blank();
     }
 
-    lines.push(format!("export fn is_null(c: {column_type}) -> Expr {{"));
+    lines.push(format!("export is_null :: (c: {column_type}) -> Expr {{"));
     lines.push("  expr.is_null(col(c))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn is_not_null(c: {column_type}) -> Expr {{"
+        "export is_not_null :: (c: {column_type}) -> Expr {{"
     ));
     lines.push("  expr.is_not_null(col(c))");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("export fn asc(c: {column_type}) -> Expr {{"));
+    lines.push(format!("export asc :: (c: {column_type}) -> Expr {{"));
     lines.push("  expr.asc(col(c))");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("export fn desc(c: {column_type}) -> Expr {{"));
+    lines.push(format!("export desc :: (c: {column_type}) -> Expr {{"));
     lines.push("  expr.desc(col(c))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn as_alias(c: {column_type}, alias: Str) -> Expr {{"
+        "export as_alias :: (c: {column_type}, alias: Utf8) -> Expr {{"
     ));
     lines.push("  expr.as_alias(col(c), alias)");
     lines.push("}");
     lines.blank();
 
     let content = format!(
-        "{}package {package_name} {{\n{}}}\n",
+        "{}{package_name} :: package {{\n{}}}\n",
         header(),
         lines.join()
     );
@@ -421,18 +421,18 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
     let value_fn = enum_value_function_name(&item.name);
     let mut lines = Lines::default();
 
-    lines.push("import expr { ColumnRef, Expr }");
-    lines.push("import schema { Assignment }");
+    lines.push("expr { ColumnRef, Expr } :: import");
+    lines.push("schema { Assignment } :: import");
     if nullable {
         lines.push(format!(
-            "import {} {{ {}, {} }}",
+            "{} {{ {}, {} }} :: import",
             item.package, item.name, value_fn
         ));
     }
     lines.blank();
 
     if !nullable {
-        lines.push(format!("export enum {} {{", item.name));
+        lines.push(format!("export {} :: enum {{", item.name));
         for value in &item.values {
             lines.push(format!("  {}", value.name));
         }
@@ -440,7 +440,7 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
         lines.blank();
 
         lines.push(format!(
-            "export fn {value_fn}(value: {}) -> Str {{",
+            "export {value_fn} :: (value: {}) -> Utf8 {{",
             item.name
         ));
         lines.push("  match value {");
@@ -457,32 +457,32 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
         lines.blank();
     }
 
-    lines.push(format!("export struct {column_type} {{"));
+    lines.push(format!("export {column_type} :: struct {{"));
     lines.push("  embed as_expr: Expr");
-    lines.push("  table: Str");
-    lines.push("  column: Str");
+    lines.push("  table: Utf8");
+    lines.push("  column: Utf8");
     lines.push("  nullable: Bool");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("fn col(c: {column_type}) -> Expr {{"));
+    lines.push(format!("col :: (c: {column_type}) -> Expr {{"));
     lines.push("  c.as_expr");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("export fn to_expr(c: {column_type}) -> Expr {{"));
+    lines.push(format!("export to_expr :: (c: {column_type}) -> Expr {{"));
     lines.push("  c.as_expr");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("fn param(v: {}) -> Expr {{", item.name));
+    lines.push(format!("param :: (v: {}) -> Expr {{", item.name));
     lines.push(format!("  expr.param(Value.Str({value_fn}(v)))"));
     lines.push("}");
     lines.blank();
 
     if nullable {
         lines.push(format!(
-            "export fn assign(c: {column_type}, v: Option<{}>) -> Assignment {{",
+            "export assign :: (c: {column_type}, v: Option<{}>) -> Assignment {{",
             item.name
         ));
         lines.push("  match v {");
@@ -493,7 +493,7 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
         lines.blank();
     } else {
         lines.push(format!(
-            "export fn assign(c: {column_type}, v: {}) -> Assignment {{",
+            "export assign :: (c: {column_type}, v: {}) -> Assignment {{",
             item.name
         ));
         lines.push("  Assignment(column: c.column, value: param(v))");
@@ -502,7 +502,7 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
     }
 
     lines.push(format!(
-        "export fn assign_null(c: {column_type}) -> Assignment {{"
+        "export assign_null :: (c: {column_type}) -> Assignment {{"
     ));
     lines.push("  Assignment(column: c.column, value: expr.param(Value.Null))");
     lines.push("}");
@@ -515,7 +515,7 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
         ("is_not_distinct_from", "is_not_distinct_from"),
     ] {
         lines.push(format!(
-            "export fn {name}(c: {column_type}, v: {}) -> Expr {{",
+            "export {name} :: (c: {column_type}, v: {}) -> Expr {{",
             item.name
         ));
         lines.push(format!("  expr.{variant}(col(c), param(v))"));
@@ -524,56 +524,56 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
     }
 
     lines.push(format!(
-        "export fn eq_col(c: {column_type}, other: {column_type}) -> Expr {{"
+        "export eq_col :: (c: {column_type}, other: {column_type}) -> Expr {{"
     ));
     lines.push("  expr.eq(col(c), col(other))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn ne_col(c: {column_type}, other: {column_type}) -> Expr {{"
+        "export ne_col :: (c: {column_type}, other: {column_type}) -> Expr {{"
     ));
     lines.push("  expr.ne(col(c), col(other))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn in_list(c: {column_type}, values: List<{}>) -> Expr {{",
+        "export in_list :: (c: {column_type}, values: List<{}>) -> Expr {{",
         item.name
     ));
-    lines.push("  expr.in_list(col(c), values.map(fn(v) => param(v)))");
+    lines.push("  expr.in_list(col(c), values.map((v) => param(v)))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn not_in_list(c: {column_type}, values: List<{}>) -> Expr {{",
+        "export not_in_list :: (c: {column_type}, values: List<{}>) -> Expr {{",
         item.name
     ));
-    lines.push("  expr.not_in_list(col(c), values.map(fn(v) => param(v)))");
+    lines.push("  expr.not_in_list(col(c), values.map((v) => param(v)))");
     lines.push("}");
     lines.blank();
 
-    lines.push(format!("export fn is_null(c: {column_type}) -> Expr {{"));
+    lines.push(format!("export is_null :: (c: {column_type}) -> Expr {{"));
     lines.push("  expr.is_null(col(c))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn is_not_null(c: {column_type}) -> Expr {{"
+        "export is_not_null :: (c: {column_type}) -> Expr {{"
     ));
     lines.push("  expr.is_not_null(col(c))");
     lines.push("}");
     lines.blank();
 
     lines.push(format!(
-        "export fn as_alias(c: {column_type}, alias: Str) -> Expr {{"
+        "export as_alias :: (c: {column_type}, alias: Utf8) -> Expr {{"
     ));
     lines.push("  expr.as_alias(col(c), alias)");
     lines.push("}");
     lines.blank();
 
     let content = format!(
-        "{}package {package_name} {{\n{}}}\n",
+        "{}{package_name} :: package {{\n{}}}\n",
         header(),
         lines.join()
     );
@@ -585,7 +585,7 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
 
 fn unsupported_package() -> EmittedFile {
     let content = format!(
-        "{}package schema_unsupported {{\n  export struct UnsupportedColumn {{\n    table: Str\n    column: Str\n    sql_type: Str\n    nullable: Bool\n  }}\n}}\n",
+        "{}schema_unsupported :: package {{\n  export UnsupportedColumn :: struct {{\n    table: Utf8\n    column: Utf8\n    sql_type: Utf8\n    nullable: Bool\n  }}\n}}\n",
         header()
     );
     EmittedFile {
@@ -596,7 +596,7 @@ fn unsupported_package() -> EmittedFile {
 
 fn meta_package() -> EmittedFile {
     let content = format!(
-        "{}package schema_meta {{\n  export struct ColumnMeta {{\n    name: Str\n    db_name: Str\n    sql_type: Str\n    nullable: Bool\n    primary: Bool\n    unique: Bool\n    has_default: Bool\n    default_sql: Str\n  }}\n\n  export struct TableMeta {{\n    name: Str\n    db_name: Str\n    schema: Str\n    primary_key: List<Str>\n    columns: List<ColumnMeta>\n    indexes: List<IndexMeta>\n  }}\n\n  export struct IndexMeta {{\n    name: Str\n    columns: List<Str>\n    unique: Bool\n  }}\n}}\n",
+        "{}schema_meta :: package {{\n  export ColumnMeta :: struct {{\n    name: Utf8\n    db_name: Utf8\n    sql_type: Utf8\n    nullable: Bool\n    primary: Bool\n    unique: Bool\n    has_default: Bool\n    default_sql: Utf8\n  }}\n\n  export TableMeta :: struct {{\n    name: Utf8\n    db_name: Utf8\n    schema: Utf8\n    primary_key: List<Utf8>\n    columns: List<ColumnMeta>\n    indexes: List<IndexMeta>\n  }}\n\n  export IndexMeta :: struct {{\n    name: Utf8\n    columns: List<Utf8>\n    unique: Bool\n  }}\n}}\n",
         header()
     );
     EmittedFile {
@@ -732,14 +732,14 @@ fn table_package(table: &TableIR, enums: &HashMap<String, &EnumIR>) -> Result<Em
         .iter()
         .map(|(package, types)| {
             format!(
-                "import {package} {{ {} }}",
+                "{package} {{ {} }} :: import",
                 types.iter().cloned().collect::<Vec<_>>().join(", ")
             )
         })
         .collect();
-    import_lines.push("import schema { Column, Table }".to_string());
+    import_lines.push("schema { Column, Table } :: import".to_string());
     if uses_expr {
-        import_lines.push("import expr { ColumnRef }".to_string());
+        import_lines.push("expr { ColumnRef } :: import".to_string());
     }
     import_lines.sort();
 
@@ -749,7 +749,7 @@ fn table_package(table: &TableIR, enums: &HashMap<String, &EnumIR>) -> Result<Em
     }
     lines.blank();
 
-    lines.push(format!("export struct {type_name} {{"));
+    lines.push(format!("export {type_name} :: struct {{"));
     lines.push(format!("  embed {embeds}: Table"));
     for column in &table.columns {
         lines.push(format!(
@@ -762,8 +762,8 @@ fn table_package(table: &TableIR, enums: &HashMap<String, &EnumIR>) -> Result<Em
     lines.blank();
 
     lines.push(format!(
-        "export let {}: {type_name} = {type_name}(",
-        table.name
+        "export {}: {type_name} :: {type_name}(",
+        to_upper_snake_case(&table.name)
     ));
     lines.push(format!("  {embeds}: Table("));
     lines.push(format!("    name: {},", lt_string(&table.db_name)));
@@ -796,7 +796,7 @@ fn table_package(table: &TableIR, enums: &HashMap<String, &EnumIR>) -> Result<Em
     lines.blank();
 
     lines.push(format!(
-        "export fn alias(t: {type_name}, name: Str) -> {type_name} {{"
+        "export alias :: (t: {type_name}, name: Utf8) -> {type_name} {{"
     ));
     lines.push(format!("  {type_name}("));
     lines.push(format!("    {embeds}: Table("));
@@ -831,7 +831,7 @@ fn table_package(table: &TableIR, enums: &HashMap<String, &EnumIR>) -> Result<Em
     lines.blank();
 
     let content = format!(
-        "{}package {package_name} {{\n{}}}\n",
+        "{}{package_name} :: package {{\n{}}}\n",
         header(),
         lines.join()
     );
@@ -864,14 +864,14 @@ fn schema_all_package(schema: &SchemaIR) -> Option<EmittedFile> {
     let mut lines = Lines::default();
     for table in &schema.tables {
         let package = table_package_name(table);
-        let binding = to_snake_case(&table.name);
-        lines.push(format!("export import {package} {{ {binding} }}"));
+        let binding = to_upper_snake_case(&table.name);
+        lines.push(format!("export {package} {{ {binding} }} :: import"));
     }
-    lines.push("export import schema_tables { all_table_meta }");
+    lines.push("export schema_tables { ALL_TABLE_META } :: import");
     lines.blank();
-    lines.push("export struct Root {}");
+    lines.push("export Root :: struct {}");
     lines.blank();
-    let content = format!("{}package schema_all {{\n{}}}\n", header(), lines.join());
+    let content = format!("{}schema_all :: package {{\n{}}}\n", header(), lines.join());
     Some(EmittedFile {
         name: "schema_all.lt".to_string(),
         content,
@@ -884,12 +884,12 @@ fn tables_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     }
 
     let mut body = Lines::default();
-    body.push("import schema_meta { ColumnMeta, IndexMeta, TableMeta }");
+    body.push("schema_meta { ColumnMeta, IndexMeta, TableMeta } :: import");
     body.blank();
     for table in &schema.tables {
         body.push(format!(
-            "export let {}_meta: TableMeta = TableMeta(",
-            table.name
+            "export {}_META: TableMeta :: TableMeta(",
+            to_upper_snake_case(&table.name)
         ));
         body.push(format!("  name: {},", lt_string(&table.name)));
         body.push(format!("  db_name: {},", lt_string(&table.db_name)));
@@ -958,14 +958,18 @@ fn tables_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     {
         bail!("table name \"all_table\" collides with the generated metadata list");
     }
-    body.push("export let all_table_meta: List<TableMeta> = [".to_string());
+    body.push("export ALL_TABLE_META: List<TableMeta> :: [".to_string());
     for table in &schema.tables {
-        body.push(format!("  {}_meta,", table.name));
+        body.push(format!("  {}_META,", to_upper_snake_case(&table.name)));
     }
     body.push("]".to_string());
     body.blank();
 
-    let content = format!("{}package schema_tables {{\n{}}}\n", header(), body.join());
+    let content = format!(
+        "{}schema_tables :: package {{\n{}}}\n",
+        header(),
+        body.join()
+    );
     Ok(Some(EmittedFile {
         name: "schema_tables.lt".to_string(),
         content,
@@ -1110,33 +1114,33 @@ fn relations_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     bindings.sort_by(|left, right| compare_identifiers(&left.name, &right.name));
 
     let mut body = Lines::default();
-    body.push("export struct RelationMeta {");
+    body.push("export RelationMeta :: struct {");
     for field in [
-        "name: Str",
-        "from_table: Str",
-        "from_column: Str",
-        "from_schema: Str",
-        "to_table: Str",
-        "to_column: Str",
-        "to_schema: Str",
-        "on_delete: Str",
-        "on_update: Str",
+        "name: Utf8",
+        "from_table: Utf8",
+        "from_column: Utf8",
+        "from_schema: Utf8",
+        "to_table: Utf8",
+        "to_column: Utf8",
+        "to_schema: Utf8",
+        "on_delete: Utf8",
+        "on_update: Utf8",
     ] {
         body.push(format!("  {field}"));
     }
     body.push("}");
     body.blank();
-    body.push("export struct CompositeRelationMeta {");
+    body.push("export CompositeRelationMeta :: struct {");
     for field in [
-        "name: Str",
-        "from_table: Str",
-        "from_columns: List<Str>",
-        "from_schema: Str",
-        "to_table: Str",
-        "to_columns: List<Str>",
-        "to_schema: Str",
-        "on_delete: Str",
-        "on_update: Str",
+        "name: Utf8",
+        "from_table: Utf8",
+        "from_columns: List<Utf8>",
+        "from_schema: Utf8",
+        "to_table: Utf8",
+        "to_columns: List<Utf8>",
+        "to_schema: Utf8",
+        "on_delete: Utf8",
+        "on_update: Utf8",
     ] {
         body.push(format!("  {field}"));
     }
@@ -1149,7 +1153,10 @@ fn relations_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
         } else {
             "RelationMeta"
         };
-        body.push(format!("export let {}: {kind} = {kind}(", binding.name));
+        body.push(format!(
+            "export {}: {kind} :: {kind}(",
+            to_upper_snake_case(&binding.name)
+        ));
         body.push(format!("  name: {},", lt_string(&binding.fk.name)));
         body.push(format!(
             "  from_table: {},",
@@ -1215,10 +1222,10 @@ fn relations_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
         .collect();
     if !single.is_empty() {
         body.push(format!(
-            "export let all_relations: List<RelationMeta> = [{}]",
+            "export ALL_RELATIONS: List<RelationMeta> :: [{}]",
             single
                 .iter()
-                .map(|binding| binding.name.clone())
+                .map(|binding| to_upper_snake_case(&binding.name))
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
@@ -1226,10 +1233,10 @@ fn relations_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     }
     if !composite.is_empty() {
         body.push(format!(
-            "export let all_composite_relations: List<CompositeRelationMeta> = [{}]",
+            "export ALL_COMPOSITE_RELATIONS: List<CompositeRelationMeta> :: [{}]",
             composite
                 .iter()
-                .map(|binding| binding.name.clone())
+                .map(|binding| to_upper_snake_case(&binding.name))
                 .collect::<Vec<_>>()
                 .join(", ")
         ));
@@ -1237,7 +1244,7 @@ fn relations_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     }
 
     let content = format!(
-        "{}package schema_relations {{\n{}}}\n",
+        "{}schema_relations :: package {{\n{}}}\n",
         header(),
         body.join()
     );

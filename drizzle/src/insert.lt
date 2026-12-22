@@ -1,27 +1,27 @@
 
-package insert {
-  import sql_core { Sql, append }
-  import expr { Expr }
-  import schema { Table, Assignment, from_ref }
-  import dialect { Dialect, sql_to_query }
-  import core { Rendered, BuildError }
+insert :: package {
+  sql_core { Sql, append } :: import
+  expr { Expr } :: import
+  schema { Table, Assignment, from_ref } :: import
+  dialect { Dialect, sql_to_query } :: import
+  core { Rendered, BuildError } :: import
 
   /// Builder INSERT.
   ///
   /// Drizzle selalu menyebut seluruh kolom tabel dan memakai `default`
   /// (Postgres/MySQL) atau `null` (SQLite) untuk kolom yang tidak diberikan.
-  export struct Insert {
+  export Insert :: struct {
     table: Option<Table>
     rows: List<List<Assignment>>
-    conflict_action: Str
-    conflict_target: List<Str>
+    conflict_action: Utf8
+    conflict_target: List<Utf8>
     conflict_set: List<Assignment>
     returning_fields: List<Expr>
     returning_all: Bool
     dialect: Option<Dialect>
   }
 
-  export fn create(table: Table) -> Insert {
+  export create :: (table: Table) -> Insert {
     Insert(
       table: Some(table),
       rows: [],
@@ -34,11 +34,11 @@ package insert {
     )
   }
 
-  fn copy(
+  copy :: (
     s: Insert,
     rows: List<List<Assignment>>,
-    conflict_action: Str,
-    conflict_target: List<Str>,
+    conflict_action: Utf8,
+    conflict_target: List<Utf8>,
     conflict_set: List<Assignment>,
     returning_fields: List<Expr>,
     returning_all: Bool,
@@ -56,44 +56,44 @@ package insert {
     )
   }
 
-  export fn values(s: Insert, row: List<Assignment>) -> Insert {
+  export values :: (s: Insert, row: List<Assignment>) -> Insert {
     copy(s, [row], s.conflict_action, s.conflict_target, s.conflict_set, s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn values_many(s: Insert, rows: List<List<Assignment>>) -> Insert {
+  export values_many :: (s: Insert, rows: List<List<Assignment>>) -> Insert {
     copy(s, rows, s.conflict_action, s.conflict_target, s.conflict_set, s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn on_conflict_do_nothing(s: Insert) -> Insert {
+  export on_conflict_do_nothing :: (s: Insert) -> Insert {
     copy(s, s.rows, "nothing", [], [], s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn on_conflict_do_nothing_target(s: Insert, columns: List<Str>) -> Insert {
+  export on_conflict_do_nothing_target :: (s: Insert, columns: List<Utf8>) -> Insert {
     copy(s, s.rows, "nothing", columns, [], s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn on_conflict_do_update(s: Insert, columns: List<Str>, assignments: List<Assignment>) -> Insert {
+  export on_conflict_do_update :: (s: Insert, columns: List<Utf8>, assignments: List<Assignment>) -> Insert {
     copy(s, s.rows, "update", columns, assignments, s.returning_fields, s.returning_all, s.dialect)
   }
 
   /// MySQL tidak punya `on conflict`; variannya `on duplicate key update`.
-  export fn on_duplicate_key_update(s: Insert, assignments: List<Assignment>) -> Insert {
+  export on_duplicate_key_update :: (s: Insert, assignments: List<Assignment>) -> Insert {
     copy(s, s.rows, "duplicate", [], assignments, s.returning_fields, s.returning_all, s.dialect)
   }
 
-  export fn returning(s: Insert, fields_list: List<Expr>) -> Insert {
+  export returning :: (s: Insert, fields_list: List<Expr>) -> Insert {
     copy(s, s.rows, s.conflict_action, s.conflict_target, s.conflict_set, fields_list, false, s.dialect)
   }
 
-  export fn returning_all_columns(s: Insert) -> Insert {
+  export returning_all_columns :: (s: Insert) -> Insert {
     copy(s, s.rows, s.conflict_action, s.conflict_target, s.conflict_set, [], true, s.dialect)
   }
 
-  export fn set_dialect(s: Insert, d: Dialect) -> Insert {
+  export set_dialect :: (s: Insert, d: Dialect) -> Insert {
     copy(s, s.rows, s.conflict_action, s.conflict_target, s.conflict_set, s.returning_fields, s.returning_all, Some(d))
   }
 
-  fn validate(s: Insert, table: Table, d: Dialect) -> Option<BuildError> {
+  validate :: (s: Insert, table: Table, d: Dialect) -> Option<BuildError> {
     if d.kind == "mysql" {
       if s.conflict_action == "nothing" || s.conflict_action == "update" {
         Some(BuildError.Unsupported("on conflict", "mysql"))
@@ -109,7 +109,7 @@ package insert {
     }
   }
 
-  fn check_columns(s: Insert, table: Table) -> Option<BuildError> {
+  check_columns :: (s: Insert, table: Table) -> Option<BuildError> {
     for row in s.rows {
       for item in row {
         if !schema.has_column(table, item.column) {
@@ -125,7 +125,7 @@ package insert {
     None
   }
 
-  export fn build(s: Insert) -> Result<Rendered, BuildError> {
+  export build :: (s: Insert) -> Result<Rendered, BuildError> {
     match s.dialect {
       None => Err(BuildError.MissingDialect)
       Some(d) => {
@@ -142,8 +142,8 @@ package insert {
     }
   }
 
-  fn value_for(row: List<Assignment>, column: Str) -> Option<Expr> {
-    let mut found: Option<Expr> = None
+  value_for :: (row: List<Assignment>, column: Utf8) -> Option<Expr> {
+    found: Option<Expr> := None
     for item in row {
       if item.column == column {
         found = Some(item.value)
@@ -152,12 +152,12 @@ package insert {
     found
   }
 
-  fn column_names(table: Table) -> Sql {
-    sql_core.join(table.columns.map(fn(column) => sql_core.identifier(column.name)), ", ")
+  column_names :: (table: Table) -> Sql {
+    sql_core.join(table.columns.map((column) => sql_core.identifier(column.name)), ", ")
   }
 
   /// Kolom yang tidak diberikan: `default` (Postgres/MySQL) atau `null` (SQLite).
-  fn missing_token(d: Dialect) -> Sql {
+  missing_token :: (d: Dialect) -> Sql {
     if d.kind == "sqlite" {
       sql_core.raw("null")
     } else {
@@ -166,10 +166,10 @@ package insert {
   }
 
 
-  fn ordered_assignments(assignments: List<Assignment>, table: Table) -> List<Assignment> {
+  ordered_assignments :: (assignments: List<Assignment>, table: Table) -> List<Assignment> {
     // Drizzle emits SET assignments in table-column order, regardless of the
     // order the caller passed them in.
-    let mut ordered: List<Assignment> = []
+    ordered: List<Assignment> := []
     for column in table.columns {
       for item in assignments {
         if item.column == column.name {
@@ -180,8 +180,8 @@ package insert {
     ordered
   }
 
-  fn to_sql(s: Insert, table: Table, d: Dialect) -> Sql {
-    let mut q = append(
+  to_sql :: (s: Insert, table: Table, d: Dialect) -> Sql {
+    q := append(
       append(
         append(append(sql_core.raw("insert into "), from_ref(table)), sql_core.raw(" (")),
         column_names(table),
@@ -189,9 +189,9 @@ package insert {
       sql_core.raw(") values "),
     )
 
-    let mut row_parts: List<Sql> = []
+    row_parts: List<Sql> := []
     for row in s.rows {
-      let mut column_parts: List<Sql> = []
+      column_parts: List<Sql> := []
       for column in table.columns {
         match value_for(row, column.name) {
           Some(value) => {
@@ -211,7 +211,7 @@ package insert {
     if s.conflict_action == "duplicate" {
       q = append(
         append(q, sql_core.raw(" on duplicate key update ")),
-        sql_core.join(ordered_assignments(s.conflict_set, table).map(fn(item) => schema.to_sql(item)), ", "),
+        sql_core.join(ordered_assignments(s.conflict_set, table).map((item) => schema.to_sql(item)), ", "),
       )
     } else if s.conflict_action != "" {
       q = append(q, sql_core.raw(" on conflict"))
@@ -219,7 +219,7 @@ package insert {
         q = append(
           append(
             append(q, sql_core.raw(" (")),
-            sql_core.join(s.conflict_target.map(fn(name) => sql_core.identifier(name)), ","),
+            sql_core.join(s.conflict_target.map((name) => sql_core.identifier(name)), ","),
           ),
           sql_core.raw(")"),
         )
@@ -229,15 +229,15 @@ package insert {
       } else {
         q = append(
           append(q, sql_core.raw(" do update set ")),
-          sql_core.join(ordered_assignments(s.conflict_set, table).map(fn(item) => schema.to_sql(item)), ", "),
+          sql_core.join(ordered_assignments(s.conflict_set, table).map((item) => schema.to_sql(item)), ", "),
         )
       }
     }
 
-    let returned = if s.returning_all {
-      table.columns.map(fn(column) => sql_core.identifier(column.name))
+    returned :: if s.returning_all {
+      table.columns.map((column) => sql_core.identifier(column.name))
     } else {
-      s.returning_fields.map(fn(item) => expr.to_select_sql(item))
+      s.returning_fields.map((item) => expr.to_select_sql(item))
     }
     if returned.len() > 0 {
       q = append(append(q, sql_core.raw(" returning ")), sql_core.join(returned, ", "))

@@ -124,9 +124,9 @@ schema_enum_<name>.lt   enum + column + value mapping
 schema_nullable_<type>.lt Nullable<...>Column + assign(Option<T>)
 schema_unsupported.lt   UnsupportedColumn (no operators)
 schema_relations.lt     RelationMeta/CompositeRelationMeta + forward/inverse bindings
-schema_table_<name>.lt  table struct + binding `users` + `alias(t, name)`
+schema_table_<name>.lt  table struct + binding `USERS` + `alias(t, name)`
 schema_all.lt           imports every table package for the build entry
-schema_tables.lt        only TableMeta bindings such as `users_meta` + all_table_meta
+schema_tables.lt        only TableMeta bindings such as `USERS_META` + `ALL_TABLE_META`
 ```
 
 The AST is handwritten in `drizzle/src/expr.lt`; generated columns import it via
@@ -134,11 +134,11 @@ The AST is handwritten in `drizzle/src/expr.lt`; generated columns import it via
 `Table` is expected:
 
 ```lt
-import schema_table_users { users } "./generated/schema_table_users.lt"
-import db { create } "./db.lt"
-import dialect { postgres } "./dialect.lt"
+schema_table_users { USERS } :: import
+db { create } :: import
+dialect { postgres } :: import
 
-create(postgres()).select().from(users).where(users.id.eq(1))
+create(postgres()).select().from(USERS).where(USERS.id.eq(1))
 ```
 
 `users.id.eq(...)` returns `expr.Expr`. A typed column also embeds its own `Expr`, so it
