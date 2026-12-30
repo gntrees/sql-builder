@@ -41,20 +41,19 @@ mencakup import v5 dan stdlib eksplisit).
   `docs/`, `chore/`, `ci/` (`experiment/` untuk spike). Judul PR menjadi pesan
   commit: `area: sentence` dengan area huruf kecil (mis. `schema:`, `drizzle:`,
   `playground:`, `docs:`, `ci:`, `chore:`).
-- **Docs/site-only fast path:** jika SEMUA file yang berubah hanya di `docs/**`
-  dan/atau `site/**`, JANGAN jalankan `sol-loop`, reviewer, maupun
-  `./scripts/check.sh`; tidak perlu baris `sol-loop:` atau entri `CHANGELOG.md`.
-  Cek daftar path dulu (`git diff --name-only <base>...HEAD`); cukup pastikan
-  semua required check lulus lalu squash merge; sebutkan di deskripsi PR bahwa perubahan hanya docs/site. Satu file saja di luar `docs/**`
-  dan `site/**` berarti bukan fast path dan memakai jalur penuh di bawah.
+- **Docs/site/rules fast path:** jika SEMUA file yang berubah hanya di
+  `docs/**`, `site/**`, file `*.md` di mana pun, atau `.github/**`, JANGAN
+  jalankan `sol-loop`, reviewer, maupun `./scripts/check.sh`; tidak perlu baris
+  `sol-loop:` atau entri `CHANGELOG.md`. Cek daftar path dulu
+  (`git diff --name-only <base>...HEAD`); cukup pastikan semua required check
+  lulus lalu squash merge; sebutkan di deskripsi PR bahwa perubahan hanya
+  docs/site/rules. Satu file saja di luar path tersebut berarti bukan fast path
+  dan memakai jalur penuh di bawah.
 - PR di luar fast path wajib melewati review `sol-loop` sebelum merge, termasuk
-  perubahan `README.md`, `AGENTS.md`, `engineering/**`, `CHANGELOG.md`, dan
-  `.github/**`. Perubahan `*.md` saja di luar `docs/**`/`site/**` boleh melewati
-  gate lokal (sebutkan alasannya di deskripsi PR), tetapi review tetap wajib.
-  Untuk jalur kode (`crates/**`, `drizzle/**`, `schema/**`, `tools/**`,
-  `scripts/**`), PR wajib menambah entri di `CHANGELOG.md` di bawah
-  `## Unreleased` dan mencantumkan baris penanda `sol-loop:` di body PR (dicek
-  oleh `pr policy`).
+  perubahan kode dan konfigurasi non-Markdown. Untuk jalur kode (`crates/**`,
+  `drizzle/**`, `schema/**`, `tools/**`, `scripts/**`), PR wajib menambah entri
+  di `CHANGELOG.md` di bawah `## Unreleased` dan mencantumkan baris penanda
+  `sol-loop:` di body PR (dicek oleh `pr policy`).
 - Detail lengkap: `engineering/agent-skills.md` (kebijakan PR, review, branch
   protection), `engineering/release.md` (rilis dua fase), dan
   `engineering/audit/README.md` (unit code audit).
