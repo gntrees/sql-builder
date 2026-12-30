@@ -1,15 +1,16 @@
-
 case_schema_column :: package {
-  expr { Expr } :: import
-  sql_core { Sql } :: import
-  schema { Table } :: import
   dialect { Dialect } :: import
-  support :: import
+  expr { Expr } :: import
   pg_core :: import
+  schema { Table } :: import
+  sql_core { Sql } :: import
+  support :: import
+  expect :: import "std"
 
   t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
+
   export q :: () -> Sql {
     expr.to_sql(schema.col(t(), "id"))
   }
@@ -17,9 +18,11 @@ case_schema_column :: package {
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), q()), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), q()), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), q()), "")
   }

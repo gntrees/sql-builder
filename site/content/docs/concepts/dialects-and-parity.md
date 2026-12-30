@@ -17,9 +17,14 @@ related:
 A dialect determines identifier quoting, placeholder syntax, and a few rendering choices. Construct one explicitly:
 
 ```lt
-pg :: create(postgres())
-my :: create(mysql())
-sq :: create(sqlite())
+example_dialects :: package {
+  db { create } :: import
+  dialect { mysql, postgres, sqlite } :: import
+
+  PG :: create(postgres())
+  MY :: create(mysql())
+  SQ :: create(sqlite())
+}
 ```
 
 The builder is the same. Only the rendered bytes differ.
@@ -30,13 +35,13 @@ For `fields([USERS.id, USERS.name]).from(USERS).where(USERS.active.eq(true))`:
 
 ```sql
 -- Postgres
-select "users"."id", "users"."name" from "users" where "users"."active" = $1
+select "id", "name" from "users" where "users"."active" = $1
 
 -- MySQL
-select `users`.`id`, `users`.`name` from `users` where `users`.`active` = ?
+select `id`, `name` from `users` where `users`.`active` = ?
 
 -- SQLite
-select "users"."id", "users"."name" from "users" where "users"."active" = ?
+select "id", "name" from "users" where "users"."active" = ?
 ```
 
 The parameter is `true` in each case. Parameters stay ordered and bound.

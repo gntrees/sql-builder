@@ -1,24 +1,29 @@
 verify_pilot :: package {
   // Pilot contracts for formal-verification gate D12 (see engineering/verify-pilot.md).
   // Kept in a separate package so existing generated drizzle outputs are unchanged.
-
   export api clamp_limit :: (n: I64) -> I64
     ensures out >= 1 && out <= 1000
     ensures out == 1 || out == n || out == 1000
   {
-    if n < 1 { 1 } else if n > 1000 { 1000 } else { n }
+    if n < 1 {
+      1
+    } else if n > 1000 {
+      1000
+    } else {
+      n
+    }
   }
 
   export api is_identifier_start :: (c: U8) -> Bool
-    ensures out == ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95)
+    ensures out == (c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 95)
   {
-    (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95
+    c >= 65 && c <= 90 || c >= 97 && c <= 122 || c == 95
   }
 
   export api is_identifier_part :: (c: U8) -> Bool
-    ensures out == (((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)) || c == 95)
+    ensures out == (c >= 65 && c <= 90 || c >= 97 && c <= 122 || c >= 48 && c <= 57 || c == 95)
   {
-    ((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57)) || c == 95
+    c >= 65 && c <= 90 || c >= 97 && c <= 122 || c >= 48 && c <= 57 || c == 95
   }
 
   export api is_optional_placeholder :: (c: U8) -> Bool
@@ -56,7 +61,11 @@ verify_pilot :: package {
     action: QuoteMode
     init: [QuoteState(question: true, dollar: false)]
     actions: (s) => [QuoteMode.Question, QuoteMode.Dollar]
-    step: (s, a) => if a == QuoteMode.Question { Some(set_question(s)) } else { Some(set_dollar(s)) }
+    step: (s, a) => (if a == QuoteMode.Question {
+      Some(set_question(s))
+    } else {
+      Some(set_dollar(s))
+    })
     check: (s) => s.question != s.dollar
     limits: Limits(max_states: 100)
   }

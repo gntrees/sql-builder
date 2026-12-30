@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import matter from "gray-matter";
-import { prepareHighlighter, renderMarkdown, type Heading } from "./markdown.ts";
+import { renderMarkdown, type Heading } from "./markdown.ts";
 
 export type Stability = "stable" | "experimental" | "draft";
 
@@ -83,8 +83,6 @@ function toUrl(slug: string): string {
 }
 
 export async function loadPages(contentDir: string, siteRoot: string): Promise<DocPage[]> {
-  await prepareHighlighter();
-
   const files = walk(contentDir).sort();
   const pages: DocPage[] = [];
 

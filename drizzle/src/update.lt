@@ -1,10 +1,10 @@
-
 update :: package {
-  sql_core { Sql, append } :: import
+  core { Rendered, BuildError } :: import
+  dialect { Dialect, sql_to_query } :: import
   expr { Expr } :: import
   schema { Table, Assignment, from_ref } :: import
-  dialect { Dialect, sql_to_query } :: import
-  core { Rendered, BuildError } :: import
+  sql_core { Sql, append } :: import
+  list { List } :: import "std"
 
   /// Builder UPDATE.
   export Update :: struct {
@@ -27,14 +27,7 @@ update :: package {
     )
   }
 
-  copy :: (
-    s: Update,
-    assignments: List<Assignment>,
-    where_clause: Option<Expr>,
-    returning_fields: List<Expr>,
-    returning_all: Bool,
-    dialect: Option<Dialect>,
-  ) -> Update {
+  copy :: (s: Update, assignments: List<Assignment>, where_clause: Option<Expr>, returning_fields: List<Expr>, returning_all: Bool, dialect: Option<Dialect>) -> Update {
     Update(
       table: s.table,
       assignments: assignments,
@@ -95,7 +88,6 @@ update :: package {
     }
   }
 
-
   ordered_assignments :: (assignments: List<Assignment>, table: Table) -> List<Assignment> {
     // Drizzle emits SET assignments in table-column order, regardless of the
     // order the caller passed them in.
@@ -113,7 +105,10 @@ update :: package {
   to_sql :: (s: Update, table: Table) -> Sql {
     q := append(
       append(append(sql_core.raw("update "), from_ref(table)), sql_core.raw(" set ")),
-      sql_core.join(ordered_assignments(s.assignments, table).map((item) => schema.to_sql(item)), ", "),
+      sql_core.join(
+        ordered_assignments(s.assignments, table).map((item) => schema.to_sql(item)),
+        ", ",
+      ),
     )
 
     match s.where_clause {

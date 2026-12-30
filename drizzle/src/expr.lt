@@ -1,6 +1,7 @@
-
 expr :: package {
   sql_core :: import
+  json { Value, JsonNumber } :: import "std"
+  list { List } :: import "std"
 
   /// Rujukan satu kolom: tabel (atau alias), nama kolom, dan metadata tipe.
   export ColumnRef :: struct {
@@ -111,7 +112,6 @@ expr :: package {
   }
 
   // ---- operator (receiver) ----
-
   export eq :: (left: Expr, right: Expr) -> Expr {
     Expr(node: ExprNode.Eq(left, right))
   }
@@ -197,7 +197,6 @@ expr :: package {
   }
 
   // ---- agregat ----
-
   export count :: (value: Expr) -> Expr {
     Expr(node: ExprNode.Aggregate("count", value))
   }
@@ -223,12 +222,8 @@ expr :: package {
   }
 
   // ---- render ----
-
   binary_sql :: (left: Expr, operator: Utf8, right: Expr) -> sql_core.Sql {
-    sql_core.append(
-      sql_core.append(to_sql(left), sql_core.raw(` ${operator} `)),
-      to_sql(right),
-    )
+    sql_core.append(sql_core.append(to_sql(left), sql_core.raw(` ${operator} `)), to_sql(right))
   }
 
   items_sql :: (items: List<Expr>) -> List<sql_core.Sql> {
@@ -236,19 +231,13 @@ expr :: package {
   }
 
   column_prefix :: (ref: ColumnRef) -> sql_core.Sql {
-    table_ref :: sql_core.append(
-      sql_core.identifier(ref.table),
-      sql_core.raw("."),
-    )
+    table_ref :: sql_core.append(sql_core.identifier(ref.table), sql_core.raw("."))
     match ref.schema {
       Some(name) => {
         if name == "public" {
           table_ref
         } else {
-          sql_core.append(
-            sql_core.append(sql_core.identifier(name), sql_core.raw(".")),
-            table_ref,
-          )
+          sql_core.append(sql_core.append(sql_core.identifier(name), sql_core.raw(".")), table_ref)
         }
       }
       None => table_ref
@@ -297,8 +286,14 @@ expr :: package {
       ExprNode.NotILike(left, right) => merge_tables(node_tables(left.node), node_tables(right.node))
       ExprNode.In(left, items) => merge_tables(node_tables(left.node), list_tables(items))
       ExprNode.NotIn(left, items) => merge_tables(node_tables(left.node), list_tables(items))
-      ExprNode.Between(value, low, high) => merge_tables(node_tables(value.node), merge_tables(node_tables(low.node), node_tables(high.node)))
-      ExprNode.NotBetween(value, low, high) => merge_tables(node_tables(value.node), merge_tables(node_tables(low.node), node_tables(high.node)))
+      ExprNode.Between(value, low, high) => merge_tables(
+        node_tables(value.node),
+        merge_tables(node_tables(low.node), node_tables(high.node)),
+      )
+      ExprNode.NotBetween(value, low, high) => merge_tables(
+        node_tables(value.node),
+        merge_tables(node_tables(low.node), node_tables(high.node)),
+      )
       ExprNode.And(items) => list_tables(items)
       ExprNode.Or(items) => list_tables(items)
       ExprNode.Not(item) => node_tables(item.node)

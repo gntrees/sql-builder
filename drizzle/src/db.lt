@@ -1,11 +1,10 @@
-
 db :: package {
-  schema { Table } :: import
+  delete as del :: import
   dialect { Dialect } :: import
-  sel :: import select
-  ins :: import insert
-  upd :: import update
-  del :: import delete
+  insert as ins :: import
+  schema { Table } :: import
+  select as sel :: import
+  update as upd :: import
 
   /// Pabrik query murni. Tidak ada koneksi/IO; dialect hanya menentukan
   /// placeholder dan quoting.

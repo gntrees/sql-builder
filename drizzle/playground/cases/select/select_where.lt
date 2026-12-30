@@ -1,26 +1,32 @@
-
 case_select_where :: package {
-  expr { Expr } :: import
-  schema { Table } :: import
   dialect { Dialect } :: import
-  support :: import
+  expr { Expr } :: import
   pg_core :: import
+  schema { Table } :: import
   select { Select } :: import
+  support :: import
+  expect :: import "std"
 
   t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
+
   export q :: () -> Select {
     tb :: t()
-    select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.eq(schema.col(tb, "id"), expr.int(1)))
+    select.where(
+      select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]),
+      expr.eq(schema.col(tb, "id"), expr.int(1)),
+    )
   }
 
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }

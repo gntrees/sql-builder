@@ -20,22 +20,29 @@ This guide builds one query and follows it from Lingua Tungga source to a driver
 ## The query
 
 ```lt
-d :: create(postgres())
-q :: d.select()
-  .fields([USERS.id, USERS.name])
-  .from(USERS)
-  .where(USERS.active.eq(true))
-  .order_by([USERS.name.asc()])
-  .limit(10)
-build(q)
+example_query :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+  select { build } :: import
+
+  DB :: create(postgres())
+  QUERY :: DB.select()
+    .fields([USERS.id, USERS.name])
+    .from(USERS)
+    .where(USERS.active.eq(true))
+    .order_by([USERS.name.asc()])
+    .limit(10)
+  RESULT :: build(QUERY)
+}
 ```
 
-`d.select()` creates a `Select`. `fields` chooses the projection, `from` supplies the table, `where` adds an expression, and `order_by`/`limit` shape the result.
+`DB.select()` creates a `Select`. `fields` chooses the projection, `from` supplies the table, `where` adds an expression, and `order_by`/`limit` shape the result.
 
 ## The rendered statement
 
 ```sql
-select "users"."id", "users"."name" from "users"
+select "id", "name" from "users"
 where "users"."active" = $1
 order by "users"."name" asc limit $2
 ```

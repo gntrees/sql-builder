@@ -883,6 +883,7 @@ fn generated_lt_compiles() {
   schema_relations { USERS_ORGANIZATIONS } :: import
   schema_table_users { USERS } :: import
   expr { Expr } :: import
+  list { List } :: import "std"
 
   export by_id :: () -> Expr {
     USERS.id.eq(1)

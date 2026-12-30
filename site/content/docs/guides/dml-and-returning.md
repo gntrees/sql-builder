@@ -20,15 +20,22 @@ The same `Db` and table bindings drive writes. Values are still bound parameters
 ## Insert one row
 
 ```lt
-d :: create(postgres())
-i :: d
-  .insert(USERS)
-  .values([
-    USERS.name.assign("Ana"),
-    USERS.active.assign(true),
-  ])
+example_insert :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  insert :: import
+  schema_table_users { USERS } :: import
 
-build(i)
+  DB :: create(postgres())
+  INSERT_ROW :: DB
+    .insert(USERS)
+    .values([
+      USERS.name.assign("Ana"),
+      USERS.active.assign(true),
+    ])
+
+  RESULT :: insert.build(INSERT_ROW)
+}
 ```
 
 Omitted columns fall back to the database default. Use `assign_null(column)` to write an explicit `NULL`.
@@ -36,11 +43,20 @@ Omitted columns fall back to the database default. Use `assign_null(column)` to 
 ## Insert many rows
 
 ```lt
-i :: d.insert(USERS).values_many([
-  [USERS.name.assign("Ana"), USERS.active.assign(true)],
-  [USERS.name.assign("Ben"), USERS.active.assign(false)],
-])
+example_insert_many :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+
+  DB :: create(postgres())
+  INSERT_MANY :: DB.insert(USERS).values_many([
+    [USERS.name.assign("Ana"), USERS.active.assign(true)],
+    [USERS.name.assign("Ben"), USERS.active.assign(false)],
+  ])
+}
 ```
+
+`values_many` takes `List<List<Assignment>>`. The literal needs no `list` import, but a package that names `List` in a type annotation imports `list { List } :: import "std"`.
 
 ## Conflicts
 
@@ -56,12 +72,20 @@ The last one is the MySQL form. Choose the method that matches your dialect rath
 ## Update
 
 ```lt
-u :: d
-  .update(USERS)
-  .set([USERS.name.assign("Ana")])
-  .where(USERS.id.eq(1))
+example_update :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+  update :: import
 
-build(u)
+  DB :: create(postgres())
+  UPDATE_ROW :: DB
+    .update(USERS)
+    .set([USERS.name.assign("Ana")])
+    .where(USERS.id.eq(1))
+
+  RESULT :: update.build(UPDATE_ROW)
+}
 ```
 
 `set` takes assignments, and `where` takes an expression. An update without a `where` is allowed by the builder; add one unless you intend to touch every row.
@@ -69,12 +93,20 @@ build(u)
 ## Delete
 
 ```lt
-r :: d
-  .delete(USERS)
-  .where(USERS.id.eq(1))
-  .returning([USERS.id])
+example_delete :: package {
+  db { create } :: import
+  delete :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
 
-build(r)
+  DB :: create(postgres())
+  DELETE_ROW :: DB
+    .delete(USERS)
+    .where(USERS.id.eq(1))
+    .returning([USERS.id])
+
+  RESULT :: delete.build(DELETE_ROW)
+}
 ```
 
 ## Returning

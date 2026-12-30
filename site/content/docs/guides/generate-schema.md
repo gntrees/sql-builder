@@ -76,21 +76,36 @@ This fails when the generated `.lt` would differ from the committed IR. In CI, t
 The emitted table module is a package with a typed struct, a table binding, and an `alias()` function:
 
 ```lt
-export UsersTable :: struct {
-  embed table_info: Table
-  id: IntColumn
-  name: StrColumn
-  active: BoolColumn
-}
+schema_table_users :: package {
+  schema { Column, Table } :: import
+  schema_int { IntColumn } :: import
+  schema_str { StrColumn } :: import
+  schema_bool { BoolColumn } :: import
 
-export USERS: UsersTable :: UsersTable(...)
+  export UsersTable :: struct {
+    embed table_info: Table
+    id: IntColumn
+    name: StrColumn
+    active: BoolColumn
+  }
+
+  export USERS: UsersTable :: UsersTable(...)
+}
 ```
+
+Generated packages use import v5 (`schema { Column, Table } :: import`) and import stdlib dependencies explicitly (`list { List } :: import "std"`, `json { Value } :: import "std"`).
 
 Use the binding directly in a query:
 
 ```lt
-d :: create(postgres())
-q :: d.select().fields([USERS.id]).from(USERS)
+example_query :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+
+  DB :: create(postgres())
+  QUERY :: DB.select().fields([USERS.id]).from(USERS)
+}
 ```
 
 ## Next

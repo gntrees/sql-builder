@@ -1,6 +1,4 @@
 declare module "virtual:docs" {
-  import type { ClientPage } from "../scripts/vite-plugin-docs.ts";
-
-  export const pages: ClientPage[];
+  export const pages: import("../scripts/vite-plugin-docs.ts").ClientPage[];
   export const sections: { section: string; urls: string[] }[];
 }

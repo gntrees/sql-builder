@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths:
       - "drizzle/**"
-      - "docs/plans/drizzle-port-v2.md"
+      - "docs/plans/drizzle-port-v2-legacy-2026-12-02.md"
       - "docs/plans/drizzle-port-v3.md"
       - "package.json"
       - "pnpm-lock.yaml"
@@ -67,12 +67,12 @@ jobs:
         if: steps.changes.outputs.relevant == 'true'
         with:
           go-version: stable
-      # The compiler is pinned to 0.17.3 (6035f662fbf74bbc9b6b89310b82b3219fb8e09a); embed-field widening is required.
+      # The compiler is pinned to 0.17.3 (c1505b3e2492647162f677173b6da31c9c094a6c); embed-field widening is required.
       - uses: actions/checkout@v4
         if: steps.changes.outputs.relevant == 'true'
         with:
           repository: gntrees/lingua-tungga
-          ref: 6035f662fbf74bbc9b6b89310b82b3219fb8e09a
+          ref: c1505b3e2492647162f677173b6da31c9c094a6c
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         if: steps.changes.outputs.relevant == 'true'
@@ -121,7 +121,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gntrees/lingua-tungga
-          ref: 6035f662fbf74bbc9b6b89310b82b3219fb8e09a
+          ref: c1505b3e2492647162f677173b6da31c9c094a6c
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         with:

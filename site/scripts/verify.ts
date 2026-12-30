@@ -42,7 +42,7 @@ for (const page of pages) {
   check(html.includes(`<h1`) , `${htmlPath}: no server-rendered heading`);
   check(!html.includes('<div id="app"></div>'), `${htmlPath}: app shell was not prerendered`);
   check(!html.includes("<title>sql-builder</title>"), `${htmlPath}: template title was not replaced`);
-  check(html.includes("<title>"), `${htmlPath}: no <title> in the served HTML`);
+  check(html.includes("<title"), `${htmlPath}: no <title> in the served HTML`);
 }
 
 for (const required of ["# sql-builder", "Base URL: https://sql-builder.gntrees.com/", "## Use it", "index.md"]) {

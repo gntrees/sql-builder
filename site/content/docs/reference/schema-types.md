@@ -66,6 +66,8 @@ The accessor name and the SQL name are separate. `name` is the identifier used i
 
 ## Generated packages
 
+Generated packages import stdlib dependencies explicitly from `"std"`: `json { Value } :: import "std"` for value payloads, `json { Value, JsonNumber } :: import "std"` for float columns, and `list { List } :: import "std"` for ordered column operators.
+
 | Package | Type |
 | --- | --- |
 | `schema_int` | `IntColumn`, `NullableIntColumn` |

@@ -1,10 +1,10 @@
-
 delete :: package {
-  sql_core { Sql, append } :: import
+  core { Rendered, BuildError } :: import
+  dialect { Dialect, sql_to_query } :: import
   expr { Expr } :: import
   schema { Table, from_ref } :: import
-  dialect { Dialect, sql_to_query } :: import
-  core { Rendered, BuildError } :: import
+  sql_core { Sql, append } :: import
+  list { List } :: import "std"
 
   /// Builder DELETE.
   export Delete :: struct {
@@ -25,13 +25,7 @@ delete :: package {
     )
   }
 
-  copy :: (
-    s: Delete,
-    where_clause: Option<Expr>,
-    returning_fields: List<Expr>,
-    returning_all: Bool,
-    dialect: Option<Dialect>,
-  ) -> Delete {
+  copy :: (s: Delete, where_clause: Option<Expr>, returning_fields: List<Expr>, returning_all: Bool, dialect: Option<Dialect>) -> Delete {
     Delete(
       table: s.table,
       where_clause: where_clause,

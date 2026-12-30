@@ -9,7 +9,7 @@ Repo: `gntrees-sql-builder`
 Compiler: Lingua Tungga v0.3.0 (`d11a4c9`)
 Referensi pola: playground Lingua Tungga (`gntrees-lingua-tungga/docs/playground.md`)
 
-Dokumen ini melanjutkan [`drizzle-port-v2.md`](./drizzle-port-v2.md). Port v2 sudah punya
+Dokumen ini melanjutkan [`drizzle-port-v2-legacy-2026-12-02.md`](./drizzle-port-v2-legacy-2026-12-02.md). Port v2 sudah punya
 64 fixture differential + roundtrip; playground mengubah bukti itu menjadi **galeri yang bisa
 dibaca manusia**, tanpa menduplikasi definisi kasus.
 
@@ -88,7 +88,7 @@ lt-drizzle-v2/
     out/index.html                # gitignored
   playground.sh                   # gate
 .github/workflows/playground.yml  # gate + Pages
-docs/plans/drizzle-playground.md
+docs/plans/drizzle-playground-legacy-2026-12-02.md
 ```
 
 ---

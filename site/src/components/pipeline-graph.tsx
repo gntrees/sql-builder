@@ -1,15 +1,25 @@
 import { For, createSignal } from "solid-js";
 import { Highlight } from "~/components/highlight";
 
-const LT_QUERY = `let d = create(postgres())
-let q = d.select()
-  .fields([users.id, users.name])
-  .from(users)
-  .inner_join(posts, on(posts_users))
-  .where(users.active.eq(true))
-  .order_by([users.name.asc()])
-  .limit(10)
-build(q)`;
+const LT_QUERY = `users_query :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+  schema_table_posts { POSTS } :: import
+  schema_relations { POSTS_USERS } :: import
+  relations { on } :: import
+  select { build } :: import
+
+  DB :: create(postgres())
+  QUERY :: DB.select()
+    .fields([USERS.id, USERS.name])
+    .from(USERS)
+    .inner_join(POSTS, on(POSTS_USERS))
+    .where(USERS.active.eq(true))
+    .order_by([USERS.name.asc()])
+    .limit(10)
+  RESULT :: build(QUERY)
+}`;
 
 type Dialect = "postgres" | "mysql" | "sqlite";
 
@@ -51,7 +61,7 @@ const LANGUAGES = [
     code: `const db = create(postgres());
 const q = from(
   select(db),
-  users.tableInfo
+  USERS.tableInfo
 );`,
   },
   {
@@ -61,7 +71,7 @@ const q = from(
     code: `db = create(postgres())
 q = from_(
     select(db),
-    users.table_info
+    USERS.table_info
 )`,
   },
   {
@@ -71,12 +81,16 @@ q = from_(
     code: `db := Create(Postgres())
 q := From(
   Select(db),
-  users.TableInfo,
+  Users.TableInfo,
 )`,
   },
 ] as const;
 
 const PARAMS = "[true, 10]";
+
+const STEP = "flex min-w-0 flex-col gap-2.5 rounded-xl border bg-card p-4";
+const STEP_LABEL = "font-mono text-[11px] text-muted-foreground";
+const CODE_PRE = "overflow-x-auto rounded-lg border border-black/10 bg-[#101013] p-3 font-mono text-[11px] leading-5 text-[#e7e9e7]";
 
 export default function PipelineGraph() {
   const [language, setLanguage] =
@@ -88,21 +102,24 @@ export default function PipelineGraph() {
   const selectedDialect = () =>
     DIALECTS.find((item) => item.id === dialect()) ?? DIALECTS[0];
   const queryCode = () =>
-    LT_QUERY.replace("create(postgres())", `create(${selectedDialect().lt}())`);
+    LT_QUERY.replace("dialect { postgres }", `dialect { ${selectedDialect().lt} }`).replace(
+      "create(postgres())",
+      `create(${selectedDialect().lt}())`,
+    );
   const targetCode = () => {
-    const dialect = selectedDialect();
+    const currentDialect = selectedDialect();
     return selectedLanguage()
-      .code.replaceAll("postgres()", `${dialect.lt}()`)
-      .replaceAll("Postgres()", `${dialect.go}()`);
+      .code.replaceAll("postgres()", `${currentDialect.lt}()`)
+      .replaceAll("Postgres()", `${currentDialect.go}()`);
   };
 
   return (
-    <div class="graph" data-visual="pipeline">
-      <div class="graph__flow" role="group" aria-label="From schema to rendered SQL">
-        <article class="graph__step">
-          <span class="graph__step-label">Input schema</span>
-          <h3>schema.prisma</h3>
-          <pre>
+    <div class="grid gap-4" data-visual="pipeline">
+      <div class="grid items-stretch gap-2 xl:grid-cols-[minmax(0,1fr)_4.5rem_minmax(0,1fr)_4.5rem_minmax(0,1.7fr)_4.5rem_minmax(0,1.3fr)]">
+        <article class={STEP}>
+          <span class={STEP_LABEL}>Input schema</span>
+          <h3 class="font-mono text-sm font-medium">schema.prisma</h3>
+          <pre class={CODE_PRE}>
             <Highlight
               lang="prisma"
               code={`model User {\n  id     Int    @id\n  name   String\n  active Boolean\n}`}
@@ -110,38 +127,50 @@ export default function PipelineGraph() {
           </pre>
         </article>
 
-        <span class="graph__arrow" aria-hidden="true"><span class="graph__arrow-label">lt generate schema</span><span class="graph__arrow-glyph">→</span></span>
+        <span class="flex items-center gap-2 font-mono text-[11px] text-muted-foreground xl:flex-col xl:justify-center xl:text-center" aria-hidden="true">
+          <span>lt generate schema</span>
+          <span class="text-base text-brand">→</span>
+        </span>
 
-        <article class="graph__step">
-          <span class="graph__step-label">Generated tables</span>
-          <h3>schema_table_users.lt</h3>
-          <pre>
+        <article class={STEP}>
+          <span class={STEP_LABEL}>Generated tables</span>
+          <h3 class="font-mono text-sm font-medium">schema_table_users.lt</h3>
+          <pre class={CODE_PRE}>
             <Highlight
               lang="lt"
-              code={`export struct UsersTable {\n  id: IntColumn\n  name: StrColumn\n  active: BoolColumn\n}`}
+              code={`export UsersTable :: struct {\n  id: IntColumn\n  name: StrColumn\n  active: BoolColumn\n}`}
             />
           </pre>
         </article>
 
-        <span class="graph__arrow" aria-hidden="true"><span class="graph__arrow-label">import into query</span><span class="graph__arrow-glyph">→</span></span>
+        <span class="flex items-center gap-2 font-mono text-[11px] text-muted-foreground xl:flex-col xl:justify-center xl:text-center" aria-hidden="true">
+          <span>import into query</span>
+          <span class="text-base text-brand">→</span>
+        </span>
 
-        <article class="graph__step graph__step--wide">
-          <span class="graph__step-label">Lingua Tungga query</span>
-          <h3>find-active-users.lt</h3>
-          <pre>
+        <article class={STEP}>
+          <span class={STEP_LABEL}>Lingua Tungga query</span>
+          <h3 class="font-mono text-sm font-medium">find-active-users.lt</h3>
+          <pre class={CODE_PRE}>
             <Highlight lang="lt" code={queryCode()} />
           </pre>
         </article>
 
-        <span class="graph__arrow" aria-hidden="true"><span class="graph__arrow-label">lt compile</span><span class="graph__arrow-glyph">→</span></span>
+        <span class="flex items-center gap-2 font-mono text-[11px] text-muted-foreground xl:flex-col xl:justify-center xl:text-center" aria-hidden="true">
+          <span>lt compile</span>
+          <span class="text-base text-brand">→</span>
+        </span>
 
-        <article class="graph__step">
-          <span class="graph__step-label">Target API</span>
-          <h3>find-active-users.{selectedLanguage().extension}</h3>
+        <article class={STEP}>
+          <span class={STEP_LABEL}>Target API</span>
+          <h3 class="font-mono text-sm font-medium">
+            find-active-users.{selectedLanguage().extension}
+          </h3>
 
-          <label class="graph__field">
-            <span class="graph__step-label">Language</span>
+          <label class="grid gap-1.5">
+            <span class={STEP_LABEL}>Language</span>
             <select
+              class="h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
               value={language()}
               onChange={(event) =>
                 setLanguage(event.currentTarget.value as (typeof LANGUAGES)[number]["id"])
@@ -153,9 +182,10 @@ export default function PipelineGraph() {
             </select>
           </label>
 
-          <label class="graph__field">
-            <span class="graph__step-label">Database</span>
+          <label class="grid gap-1.5">
+            <span class={STEP_LABEL}>Database</span>
             <select
+              class="h-9 w-full rounded-md border border-border bg-background px-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
               value={dialect()}
               onChange={(event) => setDialect(event.currentTarget.value as Dialect)}
             >
@@ -165,21 +195,23 @@ export default function PipelineGraph() {
             </select>
           </label>
 
-          <pre>
+          <pre class={CODE_PRE}>
             <Highlight lang={selectedLanguage().highlight} code={targetCode()} />
           </pre>
         </article>
       </div>
 
-      <article class="graph__output">
-        <div class="graph__output-head">
-          <span class="graph__step-label">Rendered SQL</span>
-          <h3>{selectedDialect().label}</h3>
+      <article class="grid items-center gap-4 rounded-xl border border-brand bg-card p-4 xl:grid-cols-[11rem_minmax(0,1fr)_auto]">
+        <div class="grid gap-1">
+          <span class={STEP_LABEL}>Rendered SQL</span>
+          <h3 class="font-mono text-sm font-medium">{selectedDialect().label}</h3>
         </div>
-        <pre>
+        <pre class="min-w-0 overflow-x-auto rounded-lg border border-black/10 bg-[#101013] p-3 font-mono text-[13px] leading-6 text-[#e7e9e7]">
           <Highlight lang="sql" code={selectedDialect().sql} />
         </pre>
-        <p class="graph__params">params {PARAMS}</p>
+        <p class="graph__params whitespace-nowrap font-mono text-xs text-muted-foreground">
+          params {PARAMS}
+        </p>
       </article>
     </div>
   );

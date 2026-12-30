@@ -1,6 +1,6 @@
 # Plan: Port Drizzle ORM ke Lingua Tungga
 
-Status: **dihapus** — port v1 sudah digantikan `drizzle-port-v2.md`; dokumen ini disimpan sebagai sejarah.
+Status: **dihapus** — port v1 sudah digantikan `drizzle-port-v2-legacy-2026-12-02.md`; dokumen ini disimpan sebagai sejarah.
 Branch: `experiment/drizzle-port` (base: tip branch `lt-core`)
 Repo: `gntrees-sql-builder`
 Compiler: `gntrees/lingua-tungga` di commit **`09bffc7`** (typed tagged template)
@@ -32,7 +32,7 @@ Keberhasilan diukur dengan **differential harness terhadap drizzle asli**, bukan
 | K4 | **Semantik parity**, bukan API parity. API mengikuti idiom LT (class, static fn, named args, snake_case). |
 | K5 | Dialect: **Postgres + MySQL + SQLite**. Dialect lain (mssql/cockroach) di luar scope. |
 | K6 | Lokasi: branch **`experiment/drizzle-port`** dari tip **`lt-core`**. Direktori baru `lt-drizzle/`; `lt/` (port sql-builder) dibiarkan read-only sebagai referensi. |
-| K7 | Plan ini: `docs/plans/drizzle-port.md`. |
+| K7 | Plan ini: `docs/plans/drizzle-port-legacy-2026-11-28.md`. |
 | K8 | Target: **TS dulu per slice**; gerbang 3 target (TS/Py/Go) baru di **M6**. |
 | K9 | Schema **dinamis ala drizzle** (`Table` + eksplisit `Column`). LT tidak punya reflection, jadi class row tidak bisa jadi sumber kolom. |
 | K10 | Type-level parity (`InferSelectModel`, `$inferSelect`) **di luar scope**. Kontrak = SQL + params. |
@@ -62,7 +62,7 @@ Branch ini selesai ketika **semua** benar:
 3. `lt test` untuk test class berjalan di ketiga target.
 4. Roundtrip DB nyata untuk Postgres dan MySQL lolos.
 5. `lt-drizzle/verify.sh` bisa dijalankan lokal dari clean checkout dan hasilnya deterministik.
-6. `docs/plans/drizzle-port.md` diperbarui dengan **gap list LT** yang terverifikasi (bagian 11).
+6. `docs/plans/drizzle-port-legacy-2026-11-28.md` diperbarui dengan **gap list LT** yang terverifikasi (bagian 11).
 7. Tidak ada perubahan pada `lt/` dan tidak ada perubahan compiler LT.
 
 Bukan definisi selesai: "API-nya seperti drizzle", "jumlah fitur sama", "sudah bisa dipakai produksi".
@@ -106,7 +106,7 @@ lt-drizzle/
     ddl/                   # DDL hasil drizzle-kit untuk roundtrip
   build.sh        # emit ts/py/go ke generated/lt-drizzle/
   verify.sh       # gerbang penuh
-docs/plans/drizzle-port.md
+docs/plans/drizzle-port-legacy-2026-11-28.md
 .github/workflows/drizzle.yml
 ```
 
@@ -395,7 +395,7 @@ roundtrip membuktikan SQL tidak hanya "sama teks" tetapi juga valid.
 Workflow baru `.github/workflows/drizzle.yml`:
 
 - trigger: `push`/`pull_request` pada `experiment/drizzle-port`, path `lt-drizzle/**`,
-  `docs/plans/drizzle-port.md`, `.github/workflows/drizzle.yml`;
+  `docs/plans/drizzle-port-legacy-2026-11-28.md`, `.github/workflows/drizzle.yml`;
 - build `lt` dari `gntrees/lingua-tungga` pada **SHA `09bffc7`** (bukan `main`);
 - job `parity`: `bash lt-drizzle/verify.sh`;
 - job `database`: Postgres + MySQL, migrate, roundtrip;

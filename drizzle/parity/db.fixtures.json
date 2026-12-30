@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "hash": "e5dec42047e3136636c654377c171e1c37ec4e05b84be345fdd2ecd18f85d97b",
+  "hash": "5ad5df2573bdefc98b955b5b2ee4989fb6788755a611ac4c2a4ba85d9a0b1557",
   "statements": [
     {
       "adapter": "postgres",
@@ -148,6 +148,58 @@
     },
     {
       "adapter": "postgres",
+      "sql": "select \"name\", \"age\" from \"users\" where (\"users\".\"active\" = $1 and \"users\".\"age\" >= $2) order by \"users\".\"age\" desc limit $3",
+      "params": [
+        true,
+        18,
+        1
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select count(\"id\") as \"total\" from \"users\" where \"users\".\"active\" = $1",
+      "params": [
+        true
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"name\" from \"users\" where \"users\".\"id\" in (select \"user_id\" from \"posts\" where \"posts\".\"title\" = $1)",
+      "params": [
+        "hello"
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "select \"active\", count(\"id\") as \"total\" from \"users\" group by \"users\".\"active\" having count(\"users\".\"id\") >= $1 order by \"users\".\"active\" asc",
+      "params": [
+        1
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "with \"active_users\" as (select \"id\", \"name\" from \"users\" where \"users\".\"active\" = $1) select \"name\" from \"active_users\"",
+      "params": [
+        true
+      ]
+    },
+    {
+      "adapter": "postgres",
+      "sql": "(select \"age\" from \"users\") union (select \"id\" from \"posts\")",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "(select \"age\" from \"users\") intersect (select \"id\" from \"posts\")",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
+      "sql": "(select \"age\" from \"users\") except (select \"id\" from \"posts\")",
+      "params": []
+    },
+    {
+      "adapter": "postgres",
       "sql": "insert into \"users\" (\"id\", \"name\", \"active\", \"age\", \"email\", \"role\") values (default, $1, $2, default, default, default)",
       "params": [
         "carol",
@@ -289,6 +341,58 @@
     {
       "adapter": "mysql",
       "sql": "select `u`.`name`, `p`.`title` from `users` `u` inner join `posts` `p` on `p`.`user_id` = `u`.`id` order by `p`.`title` asc",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `name`, `age` from `users` where (`users`.`active` = ? and `users`.`age` >= ?) order by `users`.`age` desc limit ?",
+      "params": [
+        true,
+        18,
+        1
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select count(`id`) as `total` from `users` where `users`.`active` = ?",
+      "params": [
+        true
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `name` from `users` where `users`.`id` in (select `user_id` from `posts` where `posts`.`title` = ?)",
+      "params": [
+        "hello"
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "select `active`, count(`id`) as `total` from `users` group by `users`.`active` having count(`users`.`id`) >= ? order by `users`.`active` asc",
+      "params": [
+        1
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "with `active_users` as (select `id`, `name` from `users` where `users`.`active` = ?) select `name` from `active_users`",
+      "params": [
+        true
+      ]
+    },
+    {
+      "adapter": "mysql",
+      "sql": "(select `age` from `users`) union (select `id` from `posts`)",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "(select `age` from `users`) intersect (select `id` from `posts`)",
+      "params": []
+    },
+    {
+      "adapter": "mysql",
+      "sql": "(select `age` from `users`) except (select `id` from `posts`)",
       "params": []
     },
     {

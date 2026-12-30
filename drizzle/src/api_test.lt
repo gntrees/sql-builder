@@ -1,15 +1,17 @@
-
 api_test :: package {
-  schema_table_users { USERS } :: import
-  schema_table_posts { POSTS } :: import
+  core { BuildError } :: import
+  db { create } :: import
+  delete :: import
   dialect { mysql, postgres, sql_to_query } :: import
   expr :: import
-  schema :: import
-  db { create } :: import
-  select { build } :: import
   insert :: import
+  schema :: import
+  schema_table_posts { POSTS } :: import
+  schema_table_users { USERS } :: import
+  select { build } :: import
   update :: import
-  delete :: import
+  expect :: import "std"
+  list { List } :: import "std"
 
   select_chain_renders_like_drizzle :: test {
     d :: create(postgres())
@@ -18,7 +20,7 @@ api_test :: package {
       Ok(rendered) => {
         expect.eq(
           rendered.sql,
-          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = $1 order by "users"."name" asc limit $2`,
+          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = \$1 order by "users"."name" asc limit \$2`,
         )
         expect.eq(rendered.params.len(), 2)
       }
@@ -48,7 +50,7 @@ api_test :: package {
       Ok(rendered) => {
         expect.eq(
           rendered.sql,
-          `insert into "users" ("id", "name", "active", "age", "email", "role") values (default, $1, $2, default, default, default)`,
+          `insert into "users" ("id", "name", "active", "age", "email", "role") values (default, \$1, \$2, default, default, default)`,
         )
         expect.eq(rendered.params.len(), 2)
       }
@@ -63,7 +65,7 @@ api_test :: package {
     updated :: d.update(USERS).set([USERS.name.assign("X")]).where(USERS.id.eq(2))
     match update.build(updated) {
       Ok(rendered) => {
-        expect.eq(rendered.sql, `update "users" set "name" = $1 where "users"."id" = $2`)
+        expect.eq(rendered.sql, `update "users" set "name" = \$1 where "users"."id" = \$2`)
       }
       Err(error) => {
         expect.true(false)
@@ -72,7 +74,7 @@ api_test :: package {
     removed :: d.delete(USERS).where(USERS.id.eq(3)).returning([USERS.id])
     match delete.build(removed) {
       Ok(rendered) => {
-        expect.eq(rendered.sql, `delete from "users" where "users"."id" = $1 returning "id"`)
+        expect.eq(rendered.sql, `delete from "users" where "users"."id" = \$1 returning "id"`)
       }
       Err(error) => {
         expect.true(false)
@@ -86,10 +88,7 @@ api_test :: package {
     q :: d.select().fields([u.id, u.name]).from(u).where(u.id.eq(1))
     match select.build(q) {
       Ok(rendered) => {
-        expect.eq(
-          rendered.sql,
-          `select "id", "name" from "users" "u" where "u"."id" = $1`,
-        )
+        expect.eq(rendered.sql, `select "id", "name" from "users" "u" where "u"."id" = \$1`)
       }
       Err(error) => {
         expect.true(false)
@@ -102,10 +101,7 @@ api_test :: package {
     q :: d.select().fields([USERS.id]).from(USERS).where(USERS.name.not_like("a%"))
     match select.build(q) {
       Ok(rendered) => {
-        expect.eq(
-          rendered.sql,
-          `select "id" from "users" where "users"."name" not like $1`,
-        )
+        expect.eq(rendered.sql, `select "id" from "users" where "users"."name" not like \$1`)
       }
       Err(error) => {
         expect.true(false)
@@ -115,10 +111,10 @@ api_test :: package {
 
   joins_qualify_selected_columns_and_select_all :: test {
     d :: create(postgres())
-    q :: d.select()
-      .fields([USERS.id, POSTS.title])
-      .from(USERS)
-      .left_join(POSTS, POSTS.user_id.eq_col(USERS.id))
+    q :: d.select().fields([USERS.id, POSTS.title]).from(USERS).left_join(
+      POSTS,
+      POSTS.user_id.eq_col(USERS.id),
+    )
     match select.build(q) {
       Ok(rendered) => {
         expect.eq(
@@ -157,10 +153,10 @@ api_test :: package {
       }
     }
 
-    joined :: d.select()
-      .fields([expr.sum(USERS.age)])
-      .from(USERS)
-      .left_join(POSTS, POSTS.user_id.eq_col(USERS.id))
+    joined :: d.select().fields([expr.sum(USERS.age)]).from(USERS).left_join(
+      POSTS,
+      POSTS.user_id.eq_col(USERS.id),
+    )
     match select.build(joined) {
       Ok(rendered) => {
         expect.eq(
@@ -181,7 +177,7 @@ api_test :: package {
       Ok(rendered) => {
         expect.eq(
           rendered.sql,
-          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = $1`,
+          `select "id", "name", "active", "age", "email", "role" from "users" where "users"."id" = \$1`,
         )
       }
       Err(error) => {
@@ -283,5 +279,4 @@ api_test :: package {
     expect.eq(sql_to_query(postgres(), expr.to_sql(expr.and([expr.raw("a = 1")]))).sql, "a = 1")
     expect.eq(sql_to_query(postgres(), expr.to_sql(expr.or([expr.raw("a = 1")]))).sql, "a = 1")
   }
-
 }

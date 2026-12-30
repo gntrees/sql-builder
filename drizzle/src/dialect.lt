@@ -1,7 +1,8 @@
-
 dialect :: package {
   core { Rendered } :: import
   sql_core { Sql, SqlChunk } :: import
+  json { Value } :: import "std"
+  list { List } :: import "std"
 
   /// Aturan per-target yang harus persis mengikuti drizzle 0.44.4.
   export Dialect :: struct {
@@ -59,7 +60,7 @@ dialect :: package {
         SqlChunk.Param(value) => {
           params = params.push(value)
           if d.kind == "postgres" {
-            text = `${text}$${params.len()}`
+            text = `${text}\$${params.len()}`
           } else {
             text = `${text}?`
           }

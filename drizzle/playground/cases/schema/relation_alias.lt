@@ -1,12 +1,12 @@
-
 case_schema_relation_alias :: package {
   dialect { Dialect } :: import
+  relations { on_alias } :: import
   schema_relations { POSTS_USERS } :: import
   schema_table_posts { POSTS } :: import
   schema_table_users { USERS } :: import
-  relations { on_alias } :: import
   select { Select } :: import
   support :: import
+  expect :: import "std"
 
   export q :: () -> Select {
     u :: USERS.alias("u")
@@ -18,9 +18,11 @@ case_schema_relation_alias :: package {
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }

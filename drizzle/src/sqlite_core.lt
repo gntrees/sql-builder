@@ -1,4 +1,3 @@
-
 sqlite_core :: package {
   schema { Column } :: import
 

@@ -214,6 +214,14 @@ fn scalar_package(spec: &ScalarSpec, nullable: bool) -> EmittedFile {
     };
     let mut lines = Lines::default();
     lines.push("expr { ColumnRef, Expr } :: import");
+    if spec.value_type.contains("JsonNumber") {
+        lines.push("json { Value, JsonNumber } :: import \"std\"");
+    } else {
+        lines.push("json { Value } :: import \"std\"");
+    }
+    if spec.ordered {
+        lines.push("list { List } :: import \"std\"");
+    }
     lines.push("schema { Assignment } :: import");
     lines.blank();
 
@@ -422,6 +430,8 @@ fn enum_package(item: &EnumIR, nullable: bool) -> EmittedFile {
     let mut lines = Lines::default();
 
     lines.push("expr { ColumnRef, Expr } :: import");
+    lines.push("json { Value } :: import \"std\"");
+    lines.push("list { List } :: import \"std\"");
     lines.push("schema { Assignment } :: import");
     if nullable {
         lines.push(format!(
@@ -596,7 +606,7 @@ fn unsupported_package() -> EmittedFile {
 
 fn meta_package() -> EmittedFile {
     let content = format!(
-        "{}schema_meta :: package {{\n  export ColumnMeta :: struct {{\n    name: Utf8\n    db_name: Utf8\n    sql_type: Utf8\n    nullable: Bool\n    primary: Bool\n    unique: Bool\n    has_default: Bool\n    default_sql: Utf8\n  }}\n\n  export TableMeta :: struct {{\n    name: Utf8\n    db_name: Utf8\n    schema: Utf8\n    primary_key: List<Utf8>\n    columns: List<ColumnMeta>\n    indexes: List<IndexMeta>\n  }}\n\n  export IndexMeta :: struct {{\n    name: Utf8\n    columns: List<Utf8>\n    unique: Bool\n  }}\n}}\n",
+        "{}schema_meta :: package {{\n  list {{ List }} :: import \"std\"\n\n  export ColumnMeta :: struct {{\n    name: Utf8\n    db_name: Utf8\n    sql_type: Utf8\n    nullable: Bool\n    primary: Bool\n    unique: Bool\n    has_default: Bool\n    default_sql: Utf8\n  }}\n\n  export TableMeta :: struct {{\n    name: Utf8\n    db_name: Utf8\n    schema: Utf8\n    primary_key: List<Utf8>\n    columns: List<ColumnMeta>\n    indexes: List<IndexMeta>\n  }}\n\n  export IndexMeta :: struct {{\n    name: Utf8\n    columns: List<Utf8>\n    unique: Bool\n  }}\n}}\n",
         header()
     );
     EmittedFile {
@@ -865,9 +875,9 @@ fn schema_all_package(schema: &SchemaIR) -> Option<EmittedFile> {
     for table in &schema.tables {
         let package = table_package_name(table);
         let binding = to_upper_snake_case(&table.name);
-        lines.push(format!("export {package} {{ {binding} }} :: import"));
+        lines.push(format!("{package} {{ export {binding} }} :: import"));
     }
-    lines.push("export schema_tables { ALL_TABLE_META } :: import");
+    lines.push("schema_tables { export ALL_TABLE_META } :: import");
     lines.blank();
     lines.push("export Root :: struct {}");
     lines.blank();
@@ -884,6 +894,7 @@ fn tables_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     }
 
     let mut body = Lines::default();
+    body.push("list { List } :: import \"std\"");
     body.push("schema_meta { ColumnMeta, IndexMeta, TableMeta } :: import");
     body.blank();
     for table in &schema.tables {
@@ -1114,6 +1125,8 @@ fn relations_package(schema: &SchemaIR) -> Result<Option<EmittedFile>> {
     bindings.sort_by(|left, right| compare_identifiers(&left.name, &right.name));
 
     let mut body = Lines::default();
+    body.push("list { List } :: import \"std\"");
+    body.blank();
     body.push("export RelationMeta :: struct {");
     for field in [
         "name: Utf8",

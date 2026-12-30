@@ -22,7 +22,7 @@ related:
 1. **A SQL builder** with Drizzle-compatible query semantics and free-function APIs in its emitted host languages.
 2. **A schema codegen** that turns a Prisma DMMF document into typed table modules.
 
-Both are written once in [Lingua Tungga](https://github.com/gntrees/gntrees-lingua-tungga), a small statically typed language, and emitted as TypeScript, Python, and Go. The emitted builders produce the same SQL text and the same bound parameters as `drizzle-orm@0.44.4` for the same input.
+Both are written once in [Lingua Tungga](https://github.com/gntrees/gntrees-lingua-tungga), a small statically typed language, and emitted as TypeScript, Python, and Go. The source uses Lingua Tungga import v5 with explicit `std` packages (`list { List } :: import "std"`, `json { Value } :: import "std"`) and is pinned to compiler 0.17.3 (commit `c1505b3e2492647162f677173b6da31c9c094a6c`, 34 commits after tag `v0.17.3`). The emitted builders produce the same SQL text and the same bound parameters as `drizzle-orm@0.44.4` for the same input.
 
 That last sentence is the whole design constraint. It is not a compatibility claim in the marketing sense; it is a gate. If a query renders differently by one byte, the build fails.
 
@@ -50,15 +50,26 @@ The naming differences are the point. The behaviour is not supposed to differ at
 Comparisons are made on the rendered SQL string plus the ordered parameter list, case by case, for Postgres, MySQL, and SQLite:
 
 ```lt
-// Lingua Tungga source (fluent syntax; emitted host APIs use free functions)
-d :: create(postgres())
-q :: d.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
-select.build(q)
+example :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+  select { build } :: import
 
-// Postgres
-select "id" from "users" where "users"."id" = $1
-// params: [1]
+  // Lingua Tungga source (fluent syntax; emitted host APIs use free functions)
+  DB :: create(postgres())
+  QUERY :: DB.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
+  RESULT :: build(QUERY)
+}
 ```
+
+For Postgres this renders:
+
+```sql
+select "id" from "users" where "users"."id" = $1
+```
+
+with parameters `[1]`.
 
 Two properties matter more than they look:
 

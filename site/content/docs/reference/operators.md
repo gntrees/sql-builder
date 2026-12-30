@@ -23,6 +23,8 @@ USERS.age.is_null()
 POSTS.user_id.eq_col(USERS.id)
 ```
 
+These fragments assume the generated table packages and `select`/`expr` packages are imported. Imports use import v5 (`schema_table_users { USERS } :: import`, `schema_relations { POSTS_USERS } :: import`), and stdlib packages are explicit (`list { List } :: import "std"`, `json { Value } :: import "std"`, `utf8` for text receivers, `expect` in tests).
+
 The emitted host packages expose free functions with the host's naming style.
 
 ## Every column type

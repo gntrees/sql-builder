@@ -2,6 +2,8 @@
 // Source: schema/schema.json (version 3).
 schema_int :: package {
   expr { ColumnRef, Expr } :: import
+  json { Value } :: import "std"
+  list { List } :: import "std"
   schema { Assignment } :: import
 
   export IntColumn :: struct {

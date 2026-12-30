@@ -93,9 +93,10 @@ the pinned Lingua Tungga compiler is available and tells you to run
 `pnpm run lt:pin` runs `scripts/lt-pin.sh` and builds the compiler pin into
 `.lt/bin/lt`; run it once per checkout (or after the pin changes).
 
-The LT compiler is pinned to 0.17.3 (`6035f662fbf74bbc9b6b89310b82b3219fb8e09a`). The Rust CLI resolves
-`LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a sibling
-`gntrees-lingua-tungga` checkout.
+The LT compiler is pinned to 0.17.3 (`c1505b3e2492647162f677173b6da31c9c094a6c`,
+34 commits after tag `v0.17.3`, with import v5 and explicit `std` packages).
+The Rust CLI resolves `LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a
+sibling `gntrees-lingua-tungga` checkout.
 
 Generated schema files are canonical codegen output, not `lt fmt` output. The
 pinned 0.17.3 formatter and newer local builds disagree on line breaking, so

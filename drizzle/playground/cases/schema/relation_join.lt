@@ -1,12 +1,12 @@
-
 case_schema_relation_join :: package {
   dialect { Dialect } :: import
+  relations { on } :: import
   schema_relations { POSTS_USERS } :: import
   schema_table_posts { POSTS } :: import
   schema_table_users { USERS } :: import
-  relations { on } :: import
   select { Select } :: import
   support :: import
+  expect :: import "std"
 
   export q :: () -> Select {
     joined :: select.inner_join(select.from(select.create(), USERS), POSTS, on(POSTS_USERS))
@@ -16,9 +16,11 @@ case_schema_relation_join :: package {
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }

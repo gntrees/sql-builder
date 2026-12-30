@@ -129,34 +129,57 @@ schema_all.lt           imports every table package for the build entry
 schema_tables.lt        only TableMeta bindings such as `USERS_META` + `ALL_TABLE_META`
 ```
 
-The AST is handwritten in `drizzle/src/expr.lt`; generated columns import it via
-`../expr.lt`. A table struct embeds the neutral table metadata, so it can be passed where
-`Table` is expected:
+The AST is handwritten in `drizzle/src/expr.lt`; generated packages import it via
+`expr { ColumnRef, Expr } :: import` (import v5, not a file path). Generated
+packages import stdlib dependencies explicitly too: `list { List } :: import "std"`
+for `List<...>` annotations and `json { Value } :: import "std"` (or
+`json { Value, JsonNumber } :: import "std"`) for value carriers. A table struct
+embeds the neutral table metadata, so it can be passed where `Table` is expected:
 
 ```lt
-schema_table_users { USERS } :: import
-db { create } :: import
-dialect { postgres } :: import
+example_query :: package {
+  schema_table_users { USERS } :: import
+  db { create } :: import
+  dialect { postgres } :: import
+  select { build } :: import
 
-create(postgres()).select().from(USERS).where(USERS.id.eq(1))
+  QUERY :: create(postgres()).select().from(USERS).where(USERS.id.eq(1))
+  RESULT :: build(QUERY)
+}
 ```
 
-`users.id.eq(...)` returns `expr.Expr`. A typed column also embeds its own `Expr`, so it
-can sit directly in `List<Expr>`: `.fields([users.id, users.name])`.
+`USERS.id.eq(...)` returns `expr.Expr`. A typed column also embeds its own `Expr`, so it
+can sit directly in `List<Expr>`: `.fields([USERS.id, USERS.name])`.
 
 Aliases clone the metadata and requalify every column:
 
 ```lt
-let u = users.alias("u")
-create(postgres()).select().fields([u.id]).from(u)   // from "users" "u", column "u"."id"
+example_alias :: package {
+  schema_table_users { USERS } :: import
+  db { create } :: import
+  dialect { postgres } :: import
+  select :: import
+
+  ALIASED :: USERS.alias("u")
+  QUERY :: create(postgres()).select().fields([ALIASED.id]).from(ALIASED)   // from "users" "u", column "u"."id"
+}
 ```
 
 Foreign keys are emitted as neutral metadata. `drizzle/src/relations.lt` turns a
 relation binding into a join condition:
 
 ```lt
-import relations { on }
-inner_join(select, posts, on(posts_users))
+example_join :: package {
+  schema_table_users { USERS } :: import
+  schema_table_posts { POSTS } :: import
+  schema_relations { POSTS_USERS } :: import
+  db { create } :: import
+  dialect { postgres } :: import
+  relations { on } :: import
+  select { inner_join } :: import
+
+  QUERY :: inner_join(create(postgres()).select().from(USERS), POSTS, on(POSTS_USERS))
+}
 ```
 
 `on(rel)` renders the canonical `from.column = to.column` form for both the forward
@@ -170,8 +193,13 @@ every column pair with AND.
 INSERT and UPDATE values use the same generated columns:
 
 ```lt
-let row = [users.name.assign("ana"), users.active.assign(true)]
-let query = insert.values(insert.create(users), row)
+example_insert :: package {
+  schema_table_users { USERS } :: import
+  insert :: import
+
+  ROW :: [USERS.name.assign("ana"), USERS.active.assign(true)]
+  QUERY :: insert.values(insert.create(USERS), ROW)
+}
 ```
 
 Omitted columns fall back to the database default (INSERT) or stay unchanged (UPDATE).
@@ -204,4 +232,4 @@ cargo run --quiet --bin sql-builder -- playground schema --update
 Prisma's DMMF does not carry check constraints, view definitions, partial-index
 `where` predicates, RLS policies, or always-exact native types. Those are
 documented as blind spots; they are not reported as "unsupported" because the
-generator cannot see them. See `docs/plans/schema-codegen.md`.
+generator cannot see them. See `docs/plans/schema-codegen-legacy-2026-12-30.md`.

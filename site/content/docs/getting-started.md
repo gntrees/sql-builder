@@ -32,16 +32,23 @@ generated/drizzle/python
 generated/drizzle/go
 ```
 
-If the compiler is not on PATH, point `LT_BIN` at it. The build checks the compiler version against the repository's pin before emitting anything.
+If the compiler is not on PATH, point `LT_BIN` at it. The build checks the compiler version against the repository's pin before emitting anything. The pin is Lingua Tungga 0.17.3 (commit `c1505b3e2492647162f677173b6da31c9c094a6c`, 34 commits after tag `v0.17.3`), using import v5 and explicit `std` packages.
 
 ## The smallest moving parts
 
 The builder has no connection pool and no driver. It needs a dialect and a table, and it returns SQL plus an ordered parameter list.
 
 ```lt
-d :: create(postgres())
-q :: d.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
-build(q)
+example :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+  select { build } :: import
+
+  DB :: create(postgres())
+  QUERY :: DB.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
+  RESULT :: build(QUERY)
+}
 ```
 
 For Postgres this renders:

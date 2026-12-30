@@ -18,7 +18,7 @@ Documentation: <https://sql-builder.gntrees.com>
 | `crates/cli` | `sql-builder` CLI: `pin`, `build`, `schema`, `playground`, `parity` |
 | `crates/schema` | Schema IR and codegen library |
 | `crates/playground` | Static evidence renderers for the parity and schema galleries |
-| `site/` | Public documentation site (Vite + Solid 2, fully static) |
+| `site/` | Public documentation site (Solid 2 + Vite 8 + Tailwind CSS v4, fully static) |
 | `tools/` | Frozen Drizzle fixtures and the Node recorder (`tools/oracle/`) |
 | `scripts/` | Local gate (`check.sh`) and two-phase release script |
 | `engineering/` | Agent policy, audit units/reports, and release notes |
@@ -28,7 +28,10 @@ Generated output (`generated/drizzle/`, `*/playground/out/`) is never committed.
 ## Build and verify
 
 First run `pnpm run lt:pin` once: it builds the pinned Lingua Tungga compiler
-into `.lt/bin/lt`, which the CLI and the gate pick up automatically.
+into `.lt/bin/lt`, which the CLI and the gate pick up automatically. The pin is
+Lingua Tungga 0.17.3 at commit `c1505b3e2492647162f677173b6da31c9c094a6c`
+(34 commits after tag `v0.17.3`, including import v5 and explicit `std`
+packages).
 
 ```bash
 pnpm run lt:pin            # build the pinned lt into .lt/bin/lt (scripts/lt-pin.sh)
@@ -86,7 +89,12 @@ rules, `engineering/release.md` for the two-phase release process, and
 
 ## Working on the docs site
 
-The site toolchain uses Node.js 22.12+ and pnpm:
+The site toolchain uses Node.js 22.12+ and pnpm. The site is a static Solid 2
+app built with Vite 8, Tailwind CSS v4 via `@tailwindcss/vite`,
+`filesystem-routing` 0.5.0, `@solidjs/router` and `@solidjs/meta`, UI
+primitives from `@ui-sdk`, `marked` + `highlight.js` for rendered Markdown,
+`@fontsource-variable/geist` and `@fontsource-variable/outfit` fonts, and
+`@solidjs/diagnostics`:
 
 ```bash
 pnpm install                # installs the root and site workspaces

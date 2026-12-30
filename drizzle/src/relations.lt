@@ -1,14 +1,13 @@
-
 relations :: package {
-  sql_core { Sql, append, identifier, raw } :: import
   expr { Expr } :: import
   schema_relations { RelationMeta, CompositeRelationMeta } :: import
+  sql_core { Sql, append, identifier, raw } :: import
+  list { List } :: import "std"
+  option :: import "std"
+  result :: import "std"
 
   qualified :: (schema: Utf8, table: Utf8, column: Utf8) -> Sql {
-    column_ref :: append(
-      identifier(table),
-      append(raw("."), identifier(column)),
-    )
+    column_ref :: append(identifier(table), append(raw("."), identifier(column)))
     if schema == "public" || schema == "" {
       column_ref
     } else {
@@ -34,10 +33,7 @@ relations :: package {
 
   /// Join condition saat kedua tabel diberi alias.
   export on_alias :: (rel: RelationMeta, from_alias: Utf8, to_alias: Utf8) -> Expr {
-    pair(
-      aliased(from_alias, rel.from_column),
-      aliased(to_alias, rel.to_column),
-    )
+    pair(aliased(from_alias, rel.from_column), aliased(to_alias, rel.to_column))
   }
 
   /// Join condition untuk composite foreign key (gabungan AND).
