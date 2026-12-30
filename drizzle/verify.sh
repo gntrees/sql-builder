@@ -65,5 +65,8 @@ if command -v go >/dev/null 2>&1; then
   ( cd .lt/test-drizzle/go && go test ./... >/dev/null )
 fi
 
+echo "== verify pilot =="
+"$lt_bin" verify --strict --level all --solver builtin --seeds 100 drizzle/src/verify_pilot.lt >/dev/null
+
 echo "== differential (drizzle vs .lt v3) =="
 cargo run --quiet --bin sql-builder -- parity differential
