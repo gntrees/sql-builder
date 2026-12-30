@@ -37,12 +37,12 @@ example_query :: package {
 }
 ```
 
-`d.select()` creates a `Select`. `fields` chooses the projection, `from` supplies the table, `where` adds an expression, and `order_by`/`limit` shape the result.
+`DB.select()` creates a `Select`. `fields` chooses the projection, `from` supplies the table, `where` adds an expression, and `order_by`/`limit` shape the result.
 
 ## The rendered statement
 
 ```sql
-select "users"."id", "users"."name" from "users"
+select "id", "name" from "users"
 where "users"."active" = $1
 order by "users"."name" asc limit $2
 ```

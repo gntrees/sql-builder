@@ -35,13 +35,13 @@ For `fields([USERS.id, USERS.name]).from(USERS).where(USERS.active.eq(true))`:
 
 ```sql
 -- Postgres
-select "users"."id", "users"."name" from "users" where "users"."active" = $1
+select "id", "name" from "users" where "users"."active" = $1
 
 -- MySQL
-select `users`.`id`, `users`.`name` from `users` where `users`.`active` = ?
+select `id`, `name` from `users` where `users`.`active` = ?
 
 -- SQLite
-select "users"."id", "users"."name" from "users" where "users"."active" = ?
+select "id", "name" from "users" where "users"."active" = ?
 ```
 
 The parameter is `true` in each case. Parameters stay ordered and bound.

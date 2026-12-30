@@ -1,15 +1,25 @@
 import { For, createSignal } from "solid-js";
 import { Highlight } from "~/components/highlight";
 
-const LT_QUERY = `let d = create(postgres())
-let q = d.select()
-  .fields([users.id, users.name])
-  .from(users)
-  .inner_join(posts, on(posts_users))
-  .where(users.active.eq(true))
-  .order_by([users.name.asc()])
-  .limit(10)
-build(q)`;
+const LT_QUERY = `users_query :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+  schema_table_posts { POSTS } :: import
+  schema_relations { POSTS_USERS } :: import
+  relations { on } :: import
+  select { build } :: import
+
+  DB :: create(postgres())
+  QUERY :: DB.select()
+    .fields([USERS.id, USERS.name])
+    .from(USERS)
+    .inner_join(POSTS, on(POSTS_USERS))
+    .where(USERS.active.eq(true))
+    .order_by([USERS.name.asc()])
+    .limit(10)
+  RESULT :: build(QUERY)
+}`;
 
 type Dialect = "postgres" | "mysql" | "sqlite";
 
@@ -51,7 +61,7 @@ const LANGUAGES = [
     code: `const db = create(postgres());
 const q = from(
   select(db),
-  users.tableInfo
+  USERS.tableInfo
 );`,
   },
   {
@@ -61,7 +71,7 @@ const q = from(
     code: `db = create(postgres())
 q = from_(
     select(db),
-    users.table_info
+    USERS.table_info
 )`,
   },
   {
@@ -71,7 +81,7 @@ q = from_(
     code: `db := Create(Postgres())
 q := From(
   Select(db),
-  users.TableInfo,
+  Users.TableInfo,
 )`,
   },
 ] as const;
@@ -125,7 +135,7 @@ export default function PipelineGraph() {
           <pre class={CODE_PRE}>
             <Highlight
               lang="lt"
-              code={`export struct UsersTable {\n  id: IntColumn\n  name: StrColumn\n  active: BoolColumn\n}`}
+              code={`export UsersTable :: struct {\n  id: IntColumn\n  name: StrColumn\n  active: BoolColumn\n}`}
             />
           </pre>
         </article>

@@ -1,5 +1,4 @@
 import { buttonVariants } from "~/components/ui/button";
-import { Kbd } from "~/components/ui/kbd";
 import {
   Empty,
   EmptyContent,
@@ -23,7 +22,7 @@ export default function NotFound() {
           </EmptyMedia>
           <EmptyTitle class="text-lg">That page is not in the docs.</EmptyTitle>
           <EmptyDescription>
-            Try the <a href="/docs/what-is-sql-builder/">introduction</a>, or search with <Kbd>⌘K</Kbd>.
+            Try the <a href="/docs/what-is-sql-builder/">introduction</a>, or browse the docs.
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>

@@ -79,7 +79,7 @@ select "u"."name", "p"."title" from "users" "u"
 inner join "posts" "p" on "p"."user_id" = "u"."id"
 ```
 
-`on_alias(rel, from_alias, to_alias)` takes the aliases in the direction of the join condition. Predicates on an aliased table must use the aliased column bindings (`u.id`, not `USERS.id`).
+`on_alias(rel, from_alias, to_alias)` takes the aliases in the direction of the join condition. Predicates on an aliased table must use the alias bindings (`USERS_ALIAS.id`, not `USERS.id`; `u` is only the SQL alias).
 
 ## Composite foreign keys
 

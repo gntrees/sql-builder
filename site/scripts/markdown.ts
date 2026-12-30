@@ -52,6 +52,23 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
+function decodeEntities(value: string): string {
+  const named: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: '"',
+    apos: "'",
+    nbsp: " ",
+  };
+  return value
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, code: string) =>
+      String.fromCodePoint(Number.parseInt(code, 16)),
+    )
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
+    .replace(/&([a-zA-Z]+);/g, (match, name: string) => named[name] ?? match);
+}
+
 function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -98,7 +115,7 @@ export function renderMarkdown(source: string): { html: string; headings: Headin
   const renderer: RendererObject = {
     heading(this: { parser: { parseInline: (tokens: Token[]) => string } }, token: Tokens.Heading) {
       const text = this.parser.parseInline(token.tokens);
-      const plain = text.replace(/<[^>]+>/g, "");
+      const plain = decodeEntities(text.replace(/<[^>]+>/g, ""));
       const base = slugify(plain) || "section";
       const count = used.get(base) ?? 0;
       used.set(base, count + 1);

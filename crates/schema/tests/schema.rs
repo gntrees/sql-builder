@@ -914,7 +914,7 @@ fn generated_lt_compiles() {
   }
 
   export columns :: () -> List<Expr> {
-    [USERS.id.as_expr, USERS.role.as_expr]
+    [USERS.id, USERS.role]
   }
 }
 "#;
