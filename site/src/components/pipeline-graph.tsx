@@ -102,7 +102,10 @@ export default function PipelineGraph() {
   const selectedDialect = () =>
     DIALECTS.find((item) => item.id === dialect()) ?? DIALECTS[0];
   const queryCode = () =>
-    LT_QUERY.replace("create(postgres())", `create(${selectedDialect().lt}())`);
+    LT_QUERY.replace("dialect { postgres }", `dialect { ${selectedDialect().lt} }`).replace(
+      "create(postgres())",
+      `create(${selectedDialect().lt}())`,
+    );
   const targetCode = () => {
     const currentDialect = selectedDialect();
     return selectedLanguage()
