@@ -1,11 +1,11 @@
-
 case_operators_like :: package {
-  expr :: import
-  schema { Table } :: import
   dialect { Dialect } :: import
-  support :: import
+  expr :: import
   pg_core :: import
+  schema { Table } :: import
   select { Select } :: import
+  support :: import
+  expect :: import "std"
 
   t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
@@ -13,15 +13,27 @@ case_operators_like :: package {
 
   export q :: () -> Select {
     tb :: t()
-    select.where(select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]), expr.and([expr.like(schema.col(tb, "name"), expr.str("A%")), expr.not_like(schema.col(tb, "name"), expr.str("B%")), expr.ilike(schema.col(tb, "name"), expr.str("a%")), expr.not_ilike(schema.col(tb, "name"), expr.str("b%"))]))
+    select.where(
+      select.fields(select.from(select.create(), tb), [schema.field(tb, "id")]),
+      expr.and(
+        [
+          expr.like(schema.col(tb, "name"), expr.str("A%")),
+          expr.not_like(schema.col(tb, "name"), expr.str("B%")),
+          expr.ilike(schema.col(tb, "name"), expr.str("a%")),
+          expr.not_ilike(schema.col(tb, "name"), expr.str("b%")),
+        ],
+      ),
+    )
   }
 
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }

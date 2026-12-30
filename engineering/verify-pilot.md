@@ -1,6 +1,6 @@
 # Formal-verification pilot evidence (D12)
 
-Date: 2026-12-30. Compiler pin: Lingua Tungga `6035f662fbf74bbc9b6b89310b82b3219fb8e09a` (main 30 commits after
+Date: 2026-12-30. Compiler pin: Lingua Tungga `c1505b3e2492647162f677173b6da31c9c094a6c` (main 30 commits after
 tag `v0.17.3`, verification build; Cargo version still 0.17.3).
 
 ## Pilot changes
@@ -14,7 +14,7 @@ tag `v0.17.3`, verification build; Cargo version still 0.17.3).
   - 1 `verify.model`: `placeholder_model` over `QuoteState { question, dollar }`
     with `QuoteMode { Question, Dollar }` actions and `set_question`/`set_dollar`
     transitions, checking `s.question != s.dollar`.
-- Compiler pin bumped from `af5c4d3` to `6035f662fbf74bbc9b6b89310b82b3219fb8e09a` in `scripts/lt-pin.sh`,
+- Compiler pin bumped from `af5c4d3` to `c1505b3e2492647162f677173b6da31c9c094a6c` in `scripts/lt-pin.sh`,
   `.github/workflows/*.yml`, and current pin references; probe fingerprint
   `drizzle/pin/probe.sha256` updated (`43560b9b8ea1...`). Differential oracle
   fixture re-recorded against drizzle-orm (75 cases, package `f4454bf02f64`).

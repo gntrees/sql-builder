@@ -1,6 +1,8 @@
-
 sql_tag :: package {
-  sql_core { CoreSql :: Sql, CoreChunk :: SqlChunk } :: import
+  sql_core { Sql as CoreSql, SqlChunk as CoreChunk } :: import
+  json { Value } :: import "std"
+  list { List } :: import "std"
+  result :: import "std"
 
   /// Padanan tag `sql` drizzle.
   ///

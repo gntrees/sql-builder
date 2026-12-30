@@ -1,8 +1,8 @@
-
 case_sql_raw :: package {
-  sql_core { Sql, raw } :: import
   dialect { Dialect } :: import
+  sql_core { Sql, raw } :: import
   support :: import
+  expect :: import "std"
 
   export q :: () -> Sql {
     raw("select 1")
@@ -11,9 +11,11 @@ case_sql_raw :: package {
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), q()), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), q()), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), q()), "")
   }

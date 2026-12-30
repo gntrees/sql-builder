@@ -1,8 +1,10 @@
-
 sql_test :: package {
+  dialect { mysql, postgres, sql_to_query } :: import
   sql_core { append, identifier, param, raw } :: import
   sql_tag { sql } :: import
-  dialect { mysql, postgres, sql_to_query } :: import
+  expect :: import "std"
+  json { Value } :: import "std"
+  list { List } :: import "std"
 
   raw_sql_is_passed_through :: test {
     rendered :: sql_to_query(postgres(), raw("select 1"))
@@ -27,10 +29,7 @@ sql_test :: package {
   }
 
   tag_keeps_typed_values :: test {
-    rendered :: sql_to_query(
-      postgres(),
-      sql([`select `, `, `, ``], [Value.Int(1), Value.Str("x")]),
-    )
+    rendered :: sql_to_query(postgres(), sql([`select `, `, `, ``], [Value.Int(1), Value.Str("x")]))
     expect.eq(rendered.sql, "select $1, $2")
     expect.eq(rendered.params.len(), 2)
   }

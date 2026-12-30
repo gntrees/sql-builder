@@ -1,10 +1,11 @@
-
 select :: package {
-  sql_core { Sql, append, empty, identifier, int, is_empty, join_sql :: join, raw } :: import
+  core { Rendered, BuildError } :: import
+  dialect { Dialect, sql_to_query } :: import
   expr { Expr } :: import
   schema { Table, from_ref } :: import
-  dialect { Dialect, sql_to_query } :: import
-  core { Rendered, BuildError } :: import
+  sql_core { Sql, append, empty, identifier, int, is_empty, join as join_sql, raw } :: import
+  list { List } :: import "std"
+  result :: import "std"
 
   /// Satu klausa join.
   export Join :: struct {
@@ -533,12 +534,7 @@ select :: package {
   }
 
   export in_subquery :: (value: Expr, query: Select) -> Expr {
-    expr.raw_sql(
-      append(
-        append(append(expr.to_sql(value), raw(" in (")), to_sql(query)),
-        raw(")"),
-      ),
-    )
+    expr.raw_sql(append(append(append(expr.to_sql(value), raw(" in (")), to_sql(query)), raw(")")))
   }
 
   export ref :: (alias: Utf8, column: Utf8) -> Expr {
@@ -613,10 +609,7 @@ select :: package {
         }
         index = result.unwrap_or(index + 1, index)
       }
-      append(
-        append(append(raw("with "), join_sql(parts, ", ")), raw(" ")),
-        body,
-      )
+      append(append(append(raw("with "), join_sql(parts, ", ")), raw(" ")), body)
     }
   }
 
@@ -700,7 +693,13 @@ select :: package {
       None => {
         match s.subquery {
           Some(query_select) => {
-            query = append(append(append(append(query, raw(" from (")), to_sql_with(query_select, dialect)), raw(") ")), identifier(s.subquery_alias))
+            query = append(
+              append(
+                append(append(query, raw(" from (")), to_sql_with(query_select, dialect)),
+                raw(") "),
+              ),
+              identifier(s.subquery_alias),
+            )
           }
           None => {}
         }
@@ -709,10 +708,7 @@ select :: package {
 
     for item in s.joins {
       query = append(
-        append(
-          append(append(query, raw(` ${item.kind} join `)), from_ref(item.table)),
-          raw(" on "),
-        ),
+        append(append(append(query, raw(` ${item.kind} join `)), from_ref(item.table)), raw(" on ")),
         expr.to_sql(item.on_expr),
       )
     }

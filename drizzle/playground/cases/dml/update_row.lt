@@ -1,26 +1,39 @@
-
 case_update_row :: package {
-  expr { Expr } :: import
-  schema { Table } :: import
   dialect { Dialect } :: import
-  support :: import
+  expr { Expr } :: import
   pg_core :: import
+  schema { Table } :: import
+  support :: import
   update :: import
+  expect :: import "std"
 
   t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
+
   export q :: (d: Dialect) -> Utf8 {
     tb :: t()
-    support.render_built(update.build(update.set_dialect(update.where(update.set(update.create(tb), [schema.assign("name", expr.str("x"))]), expr.eq(schema.col(tb, "id"), expr.int(1))), d)))
+    support.render_built(
+      update.build(
+        update.set_dialect(
+          update.where(
+            update.set(update.create(tb), [schema.assign("name", expr.str("x"))]),
+            expr.eq(schema.col(tb, "id"), expr.int(1)),
+          ),
+          d,
+        ),
+      ),
+    )
   }
 
   postgres :: test {
     expect.not_equal(q(dialect.postgres()), "")
   }
+
   mysql :: test {
     expect.not_equal(q(dialect.mysql()), "")
   }
+
   sqlite :: test {
     expect.not_equal(q(dialect.sqlite()), "")
   }

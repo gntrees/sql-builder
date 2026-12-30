@@ -31,7 +31,7 @@ Prisma berjalan di Node; re-record oracle tetap eksplisit dengan
 
 Gate memeriksa ketersediaan compiler `lt` yang dipin dan memberi tahu untuk
 menjalankan `pnpm run lt:pin` bila belum ada. Compiler dipin ke 0.17.3
-(`6035f662fbf74bbc9b6b89310b82b3219fb8e09a`).
+(`c1505b3e2492647162f677173b6da31c9c094a6c`).
 
 ## Workflow
 

@@ -1,26 +1,36 @@
-
 case_insert_values :: package {
-  expr { Expr } :: import
-  schema { Table } :: import
   dialect { Dialect } :: import
-  support :: import
-  pg_core :: import
+  expr { Expr } :: import
   insert :: import
+  pg_core :: import
+  schema { Table } :: import
+  support :: import
+  expect :: import "std"
 
   t :: () -> Table {
     schema.plain("users", [pg_core.serial("id"), pg_core.text("name"), pg_core.integer("age")])
   }
+
   export q :: (d: Dialect) -> Utf8 {
     tb :: t()
-    support.render_built(insert.build(insert.set_dialect(insert.values(insert.create(tb), [schema.assign("name", expr.str("a"))]), d)))
+    support.render_built(
+      insert.build(
+        insert.set_dialect(
+          insert.values(insert.create(tb), [schema.assign("name", expr.str("a"))]),
+          d,
+        ),
+      ),
+    )
   }
 
   postgres :: test {
     expect.not_equal(q(dialect.postgres()), "")
   }
+
   mysql :: test {
     expect.not_equal(q(dialect.mysql()), "")
   }
+
   sqlite :: test {
     expect.not_equal(q(dialect.sqlite()), "")
   }

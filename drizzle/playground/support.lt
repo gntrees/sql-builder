@@ -1,13 +1,18 @@
-
 support :: package {
   core { Rendered, BuildError } :: import
-  sql_core { Sql } :: import
   dialect { Dialect, sql_to_query } :: import
+  sql_core { Sql } :: import
+  json { Value } :: import "std"
+  list { List } :: import "std"
 
   param_text :: (value: Value) -> Utf8 {
     match value {
       Value.Null => "null"
-      Value.Bool(v) => if v { "bool:true" } else { "bool:false" }
+      Value.Bool(v) => if v {
+        "bool:true"
+      } else {
+        "bool:false"
+      }
       Value.Int(v) => `int:${v}`
       Value.Number(v) => `number:${v}`
       Value.Str(v) => `text:${v}`
@@ -17,7 +22,7 @@ support :: package {
   }
 
   format :: (rendered: Rendered) -> Utf8 {
-    `${rendered.sql}\t${rendered.params.map((value) => param_text(value)).join(",")}`
+    `${rendered.sql}	${rendered.params.map((value) => param_text(value)).join(",")}`
   }
 
   /// Baris kanonik `<sql>\t<params>`; formatnya dikunci di plan (P7/P8).

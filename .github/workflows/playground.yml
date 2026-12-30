@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: gntrees/lingua-tungga
-          ref: 6035f662fbf74bbc9b6b89310b82b3219fb8e09a
+          ref: c1505b3e2492647162f677173b6da31c9c094a6c
           path: .lt-src
       - uses: dtolnay/rust-toolchain@stable
         with:

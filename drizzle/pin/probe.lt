@@ -1,6 +1,9 @@
 // Compiler probe for the drizzle pin. The emitted package is hashed by
 // `sql-builder pin`; edit this file only together with a pin bump.
 pin_probe :: package {
+  list { List } :: import "std"
+  result :: import "std"
+
   export Kind :: enum {
     Plain
     Named(Utf8)

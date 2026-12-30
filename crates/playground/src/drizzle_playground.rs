@@ -900,7 +900,7 @@ fn render_page(results: &[CaseResult], features: &[String]) -> String {
     html.push_str("</style>\n</head>\n<body>\n<div class=\"wrap\">\n  <header class=\"hero\">\n    <h1>Drizzle → Lingua Tungga</h1>\n    <p class=\"lede\">\n");
     let _ = writeln!(
         html,
-        "      {} cases, {} features, {failing} failing. Every value below comes from a real run — <code>lt test --usage</code> on TypeScript, Python, and Go — compared with <code>drizzle-orm@0.44.4</code>. The compiler is pinned to Lingua Tungga 0.17.3 (6035f662fbf74bbc9b6b89310b82b3219fb8e09a).",
+        "      {} cases, {} features, {failing} failing. Every value below comes from a real run — <code>lt test --usage</code> on TypeScript, Python, and Go — compared with <code>drizzle-orm@0.44.4</code>. The compiler is pinned to Lingua Tungga 0.17.3 (c1505b3e2492647162f677173b6da31c9c094a6c).",
         results.len(),
         features.len()
     );

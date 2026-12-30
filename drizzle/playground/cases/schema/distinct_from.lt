@@ -1,9 +1,9 @@
-
 case_schema_distinct_from :: package {
   dialect { Dialect } :: import
   schema_table_users { USERS } :: import
   select { Select } :: import
   support :: import
+  expect :: import "std"
 
   export q :: () -> Select {
     select.where(
@@ -15,9 +15,11 @@ case_schema_distinct_from :: package {
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), select.to_sql(q())), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), select.to_sql(q())), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), select.to_sql(q())), "")
   }

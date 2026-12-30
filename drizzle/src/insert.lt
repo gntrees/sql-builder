@@ -1,10 +1,10 @@
-
 insert :: package {
-  sql_core { Sql, append } :: import
+  core { Rendered, BuildError } :: import
+  dialect { Dialect, sql_to_query } :: import
   expr { Expr } :: import
   schema { Table, Assignment, from_ref } :: import
-  dialect { Dialect, sql_to_query } :: import
-  core { Rendered, BuildError } :: import
+  sql_core { Sql, append } :: import
+  list { List } :: import "std"
 
   /// Builder INSERT.
   ///
@@ -34,16 +34,7 @@ insert :: package {
     )
   }
 
-  copy :: (
-    s: Insert,
-    rows: List<List<Assignment>>,
-    conflict_action: Utf8,
-    conflict_target: List<Utf8>,
-    conflict_set: List<Assignment>,
-    returning_fields: List<Expr>,
-    returning_all: Bool,
-    dialect: Option<Dialect>,
-  ) -> Insert {
+  copy :: (s: Insert, rows: List<List<Assignment>>, conflict_action: Utf8, conflict_target: List<Utf8>, conflict_set: List<Assignment>, returning_fields: List<Expr>, returning_all: Bool, dialect: Option<Dialect>) -> Insert {
     Insert(
       table: s.table,
       rows: rows,
@@ -57,11 +48,29 @@ insert :: package {
   }
 
   export values :: (s: Insert, row: List<Assignment>) -> Insert {
-    copy(s, [row], s.conflict_action, s.conflict_target, s.conflict_set, s.returning_fields, s.returning_all, s.dialect)
+    copy(
+      s,
+      [row],
+      s.conflict_action,
+      s.conflict_target,
+      s.conflict_set,
+      s.returning_fields,
+      s.returning_all,
+      s.dialect,
+    )
   }
 
   export values_many :: (s: Insert, rows: List<List<Assignment>>) -> Insert {
-    copy(s, rows, s.conflict_action, s.conflict_target, s.conflict_set, s.returning_fields, s.returning_all, s.dialect)
+    copy(
+      s,
+      rows,
+      s.conflict_action,
+      s.conflict_target,
+      s.conflict_set,
+      s.returning_fields,
+      s.returning_all,
+      s.dialect,
+    )
   }
 
   export on_conflict_do_nothing :: (s: Insert) -> Insert {
@@ -82,7 +91,16 @@ insert :: package {
   }
 
   export returning :: (s: Insert, fields_list: List<Expr>) -> Insert {
-    copy(s, s.rows, s.conflict_action, s.conflict_target, s.conflict_set, fields_list, false, s.dialect)
+    copy(
+      s,
+      s.rows,
+      s.conflict_action,
+      s.conflict_target,
+      s.conflict_set,
+      fields_list,
+      false,
+      s.dialect,
+    )
   }
 
   export returning_all_columns :: (s: Insert) -> Insert {
@@ -90,7 +108,16 @@ insert :: package {
   }
 
   export set_dialect :: (s: Insert, d: Dialect) -> Insert {
-    copy(s, s.rows, s.conflict_action, s.conflict_target, s.conflict_set, s.returning_fields, s.returning_all, Some(d))
+    copy(
+      s,
+      s.rows,
+      s.conflict_action,
+      s.conflict_target,
+      s.conflict_set,
+      s.returning_fields,
+      s.returning_all,
+      Some(d),
+    )
   }
 
   validate :: (s: Insert, table: Table, d: Dialect) -> Option<BuildError> {
@@ -165,7 +192,6 @@ insert :: package {
     }
   }
 
-
   ordered_assignments :: (assignments: List<Assignment>, table: Table) -> List<Assignment> {
     // Drizzle emits SET assignments in table-column order, regardless of the
     // order the caller passed them in.
@@ -211,7 +237,10 @@ insert :: package {
     if s.conflict_action == "duplicate" {
       q = append(
         append(q, sql_core.raw(" on duplicate key update ")),
-        sql_core.join(ordered_assignments(s.conflict_set, table).map((item) => schema.to_sql(item)), ", "),
+        sql_core.join(
+          ordered_assignments(s.conflict_set, table).map((item) => schema.to_sql(item)),
+          ", ",
+        ),
       )
     } else if s.conflict_action != "" {
       q = append(q, sql_core.raw(" on conflict"))
@@ -229,7 +258,10 @@ insert :: package {
       } else {
         q = append(
           append(q, sql_core.raw(" do update set ")),
-          sql_core.join(ordered_assignments(s.conflict_set, table).map((item) => schema.to_sql(item)), ", "),
+          sql_core.join(
+            ordered_assignments(s.conflict_set, table).map((item) => schema.to_sql(item)),
+            ", ",
+          ),
         )
       }
     }

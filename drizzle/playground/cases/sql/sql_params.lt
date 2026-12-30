@@ -1,23 +1,23 @@
-
 case_sql_params :: package {
-  sql_core { CoreSql :: Sql } :: import
-  sql_tag { sql } :: import
   dialect { Dialect } :: import
+  sql_core { Sql as CoreSql } :: import
+  sql_tag { sql } :: import
   support :: import
+  expect :: import "std"
+  json { Value } :: import "std"
 
   export q :: () -> CoreSql {
-    sql(
-      ["select ", ", ", ", ", ""],
-      [Value.Int(1), Value.Bool(true), Value.Str("x")],
-    )
+    sql(["select ", ", ", ", ", ""], [Value.Int(1), Value.Bool(true), Value.Str("x")])
   }
 
   postgres :: test {
     expect.not_equal(support.render(dialect.postgres(), q()), "")
   }
+
   mysql :: test {
     expect.not_equal(support.render(dialect.mysql(), q()), "")
   }
+
   sqlite :: test {
     expect.not_equal(support.render(dialect.sqlite(), q()), "")
   }

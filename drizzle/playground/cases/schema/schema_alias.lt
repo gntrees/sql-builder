@@ -1,11 +1,11 @@
-
 case_schema_alias :: package {
-  expr { Expr } :: import
-  sql_core { Sql } :: import
-  schema { Table } :: import
   dialect { Dialect } :: import
-  support :: import
+  expr { Expr } :: import
   pg_core :: import
+  schema { Table } :: import
+  sql_core { Sql } :: import
+  support :: import
+  expect :: import "std"
 
   export q :: () -> Sql {
     tb :: schema.with_alias("users", "u", [pg_core.serial("id")])

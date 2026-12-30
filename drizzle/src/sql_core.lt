@@ -1,4 +1,8 @@
 sql_core :: package {
+  json { Value, JsonNumber } :: import "std"
+  list { List } :: import "std"
+  option :: import "std"
+
   /// Potongan SQL. Chunk selalu rata (tidak ada `Nested`), sehingga tipe tidak
   /// rekursif lewat field struct; tanda kurung ditulis sebagai `Raw`.
   export SqlChunk :: enum {
@@ -57,7 +61,6 @@ sql_core :: package {
   }
 
   // ---- operator (receiver) ----
-
   binary :: (s: Sql, operator: Utf8, other: Sql) -> Sql {
     append(append(s, raw(` ${operator} `)), other)
   }
@@ -147,7 +150,6 @@ sql_core :: package {
   }
 
   // ---- statis ----
-
   export join :: (items: List<Sql>, separator: Utf8) -> Sql {
     result := empty()
     first := true

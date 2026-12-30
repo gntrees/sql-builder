@@ -1,25 +1,24 @@
 // Entry point untuk `lt build`: re-export satu nama dari setiap package supaya
 // loader memuat dan meng-emit semuanya. Import `export` selalu dianggap terpakai.
-
 drizzle_index :: package {
-  export core { Rendered } :: import
-  export db { Db } :: import
-  export delete { Delete } :: import
-  export dialect { Dialect } :: import
-  export expr { Expr } :: import
-  export insert { Insert } :: import
-  export mysql_core { int } :: import
-  export pg_core { integer } :: import
-  export relations { on } :: import
-  export schema { Column, Table, Assignment } :: import
-  export schema_all { Root } :: import
-  export schema_relations { ALL_RELATIONS } :: import
-  export select { Select } :: import
-  export sql_core { Sql, SqlChunk } :: import
-  export sqlite_core { blob } :: import
-  export update { Update } :: import
+  core { export Rendered } :: import
+  db { export Db } :: import
+  delete { export Delete } :: import
+  dialect { export Dialect } :: import
+  expr { export Expr } :: import
+  insert { export Insert } :: import
+  mysql_core { export int } :: import
+  pg_core { export integer } :: import
+  relations { export on } :: import
+  schema { export Column, export Table, export Assignment } :: import
+  schema_all { export Root } :: import
+  schema_relations { export ALL_RELATIONS } :: import
+  select { export Select } :: import
+  sql_core { export Sql, export SqlChunk } :: import
+  sqlite_core { export blob } :: import
+  update { export Update } :: import
 }
 
 drizzle_index_tag :: package {
-  export sql_tag { sql } :: import
+  sql_tag { export sql } :: import
 }
