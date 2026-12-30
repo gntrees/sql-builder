@@ -54,7 +54,7 @@ The rules:
 |---|---|
 | Branch | `feat/…`, `fix/…`, `docs/…`, `chore/…`, `ci/…` — short, single-purpose. `experiment/…` is for spikes that may not land. |
 | PR title | Commit style: `area: sentence`, e.g. `schema: reject enum arrays in DMMF`, `drizzle: fix set-op operand wrapping`. The title becomes the commit message on squash. Areas include `schema:`, `drizzle:`, `playground:`, `docs:`, `ci:`, `chore:`. |
-| Local gate | `./scripts/check.sh` (default) for code changes; `--full` adds the database roundtrip, playgrounds, schema playground, and site verify; `--refresh` is `--full` but regenerates the playground evidence (`drizzle/playground/evidence.json` + `usage.json`, schema playground without `--check`). See the gates table below. **Fast path:** docs/site-only changes (only `docs/**` and/or `site/**`) skip the local gate and the mandatory review; say so in the PR description. |
+| Local gate | `./scripts/check.sh` (default) for code changes; `--full` adds the database roundtrip, playgrounds, schema playground, and site verify; `--refresh` is `--full` but regenerates the playground evidence (`drizzle/playground/evidence.json` + `usage.json`, schema playground without `--check`). See the gates table below. A Markdown-only change (`*.md` only) may skip the local gate, and say so in the PR description. **Fast path:** docs/site-only changes (only `docs/**` and/or `site/**`) skip both the local gate and the mandatory review; say so in the PR description. The Markdown-only exception above skips the local gate only; it does not exempt review unless every path is docs/site-only. |
 | Review (mandatory) | Every PR that is **not** docs/site-only (only `docs/**` and/or `site/**`) must pass the review flow below before merge, including `crates/**`, `drizzle/**`, `schema/**`, `tools/**`, `scripts/**`, `.github/**`, and Markdown changes outside `docs/**`/`site/**` (e.g. `README.md`, `AGENTS.md`, `engineering/**`, `CHANGELOG.md`). **Docs/site-only PRs are exempt from review**; all required checks still apply. For `crates/**`, `drizzle/**`, `schema/**`, `tools/**`, and `scripts/**`, the PR body also needs the `sol-loop:` marker and a `CHANGELOG.md` entry checked by `pr policy`. |
 | Merge | Squash merge, branch deleted automatically. `main` stays linear. Required checks must always pass. Non-docs/site PRs: only merge after the mandatory review is complete, an `APPROVE` verdict is recorded for the reviewed head, and every `blocker`/`should` finding is resolved. Docs/site-only PRs: merge once all required checks pass; no review or `APPROVE` required. |
 | Required checks | `schema`, `parity`, `rust (ubuntu)`, `rust (windows-latest)`, `site`, `pr policy`, `actionlint`. All run on every PR (including docs-only); heavy jobs detect touched paths inside the job and skip heavy steps when nothing relevant changed, so no required check stays "Expected". |
@@ -64,7 +64,11 @@ The rules:
 
 Because every PR runs at least one job, the workflows deliberately do not use
 `paths-ignore`: a documentation PR that triggers no job would hang in
-"Expected" status forever.
+"Expected" status forever. Each job that backs a required check is marked
+`continue-on-error: true` so a failing job does not fail the workflow run or
+email the actor; the job's own check run still reports failure and branch
+protection blocks merge. Non-required jobs such as `deploy site` and
+`database (postgres + mysql)` stay unmarked.
 
 ## Gates
 
@@ -112,6 +116,8 @@ or `pnpm run oracle:db`; they are never refreshed implicitly by the gate.
 A PR whose diff touches **only** `docs/**` and/or `site/**` is a docs/site-only
 change and skips the mandatory review below:
 
+- Before starting a reviewer, run `git diff --name-only <base>...<head>`; if
+  every path starts with `docs/` or `site/`, stop—do not run `sol-loop`.
 - No `sol-loop`, no reviewer, no `APPROVE` verdict, no round budget.
 - No local `./scripts/check.sh`; run `pnpm run site:verify` only as a quick local
   sanity check if it helps.
