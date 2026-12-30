@@ -2,7 +2,7 @@
 # Gate for the drizzle port on Lingua Tungga v2: emit, native checkers,
 # differential. The database roundtrip lives in verify-db.sh.
 #
-# Compiler pin: 0.17.3 (`af5c4d3`), see docs/plans/drizzle-port-v3.md (V1).
+# Compiler pin: 0.17.3 (`6035f662fbf74bbc9b6b89310b82b3219fb8e09a`), see docs/plans/drizzle-port-v3.md (V1).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -64,6 +64,9 @@ rm -rf .lt/test-drizzle
 if command -v go >/dev/null 2>&1; then
   ( cd .lt/test-drizzle/go && go test ./... >/dev/null )
 fi
+
+echo "== verify pilot =="
+"$lt_bin" verify --strict --level all --solver builtin --seeds 100 drizzle/src/verify_pilot.lt >/dev/null
 
 echo "== differential (drizzle vs .lt v3) =="
 cargo run --quiet --bin sql-builder -- parity differential
