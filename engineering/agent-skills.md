@@ -54,9 +54,9 @@ The rules:
 |---|---|
 | Branch | `feat/…`, `fix/…`, `docs/…`, `chore/…`, `ci/…` — short, single-purpose. `experiment/…` is for spikes that may not land. |
 | PR title | Commit style: `area: sentence`, e.g. `schema: reject enum arrays in DMMF`, `drizzle: fix set-op operand wrapping`. The title becomes the commit message on squash. Areas include `schema:`, `drizzle:`, `playground:`, `docs:`, `ci:`, `chore:`. |
-| Local gate | `./scripts/check.sh` (default) for code changes; `--full` adds the database roundtrip, playgrounds, schema playground, and site verify; `--refresh` is `--full` but regenerates the playground evidence (`drizzle/playground/evidence.json` + `usage.json`, schema playground without `--check`). See the gates table below. A Markdown-only change (`*.md` only) may skip the local gate, and say so in the PR description. **Fast path:** docs/site-only changes (only `docs/**` and/or `site/**`) skip both the local gate and the mandatory review; say so in the PR description. The Markdown-only exception above skips the local gate only; it does not exempt review unless every path is docs/site-only. |
-| Review (mandatory) | Every PR that is **not** docs/site-only (only `docs/**` and/or `site/**`) must pass the review flow below before merge, including `crates/**`, `drizzle/**`, `schema/**`, `tools/**`, `scripts/**`, `.github/**`, and Markdown changes outside `docs/**`/`site/**` (e.g. `README.md`, `AGENTS.md`, `engineering/**`, `CHANGELOG.md`). **Docs/site-only PRs are exempt from review**; all required checks still apply. For `crates/**`, `drizzle/**`, `schema/**`, `tools/**`, and `scripts/**`, the PR body also needs the `sol-loop:` marker and a `CHANGELOG.md` entry checked by `pr policy`. |
-| Merge | Squash merge, branch deleted automatically. `main` stays linear. Required checks must always pass. Non-docs/site PRs: only merge after the mandatory review is complete, an `APPROVE` verdict is recorded for the reviewed head, and every `blocker`/`should` finding is resolved. Docs/site-only PRs: merge once all required checks pass; no review or `APPROVE` required. |
+| Local gate | `./scripts/check.sh` (default) for code changes; `--full` adds the database roundtrip, playgrounds, schema playground, and site verify; `--refresh` is `--full` but regenerates the playground evidence (`drizzle/playground/evidence.json` + `usage.json`, schema playground without `--check`). See the gates table below. **Fast path:** docs/site/rules-only changes—every changed path is under `docs/**`, under `site/**`, is a `*.md` file anywhere, or under `.github/**`—skip both the local gate and the mandatory review; say so in the PR description. |
+| Review (mandatory) | Every PR outside the docs/site/rules fast path must pass the review flow below before merge, including `crates/**`, `drizzle/**`, `schema/**`, `tools/**`, `scripts/**`, and non-Markdown configuration. **Docs/site/rules-only PRs are exempt from review**; all required checks still apply. For `crates/**`, `drizzle/**`, `schema/**`, `tools/**`, and `scripts/**`, the PR body also needs the `sol-loop:` marker and a `CHANGELOG.md` entry checked by `pr policy`. |
+| Merge | Squash merge, branch deleted automatically. `main` stays linear. Required checks must always pass. PRs outside the fast path: only merge after the mandatory review is complete, an `APPROVE` verdict is recorded for the reviewed head, and every `blocker`/`should` finding is resolved. Docs/site/rules-only PRs: merge once all required checks pass; no review or `APPROVE` required. |
 | Required checks | `schema`, `parity`, `rust (ubuntu)`, `rust (windows-latest)`, `site`, `pr policy`, `actionlint`. All run on every PR (including docs-only); heavy jobs detect touched paths inside the job and skip heavy steps when nothing relevant changed, so no required check stays "Expected". |
 | Ad-hoc / scheduled | `playground` runs nightly (cron `0 19 * * *` UTC) and on manual dispatch; `database (postgres + mysql)` is manual `workflow_dispatch`; `release` runs on pushed `v*` tags and manual dispatch. |
 | Release | Two phases, see [release.md](release.md): `scripts/release.sh vX.Y.Z` opens the bump PR; after merge `scripts/release.sh vX.Y.Z --finish` tags and pushes, and CI publishes the release. `--local-upload` is the fallback. |
@@ -111,26 +111,32 @@ or `pnpm run oracle:db`; they are never refreshed implicitly by the gate.
 
 ## Review before merge
 
-### Docs/site fast path (no review)
+### Docs/site/rules fast path (no review)
 
-A PR whose diff touches **only** `docs/**` and/or `site/**` is a docs/site-only
-change and skips the mandatory review below:
+A PR whose diff touches **only** paths matching one of these rules is a
+docs/site/rules-only change and skips the mandatory review below:
+
+- `docs/**` and/or `site/**`;
+- any `*.md` file anywhere in the repository (including `README.md`,
+  `AGENTS.md`, `CHANGELOG.md`, and `engineering/**`);
+- `.github/**` (workflows, templates, and CI policy configuration).
+
+Call this a docs/site/rules-only change:
 
 - Before starting a reviewer, run `git diff --name-only <base>...<head>`; if
-  every path starts with `docs/` or `site/`, stop—do not run `sol-loop`.
+  every path matches the list above, stop—do not run `sol-loop`.
 - No `sol-loop`, no reviewer, no `APPROVE` verdict, no round budget.
-- No local `./scripts/check.sh`; run `pnpm run site:verify` only as a quick local
-  sanity check if it helps.
+- No local `./scripts/check.sh`; run `pnpm run site:verify` or `actionlint` only
+  as a quick local sanity check if it helps.
 - Squash merge once all required checks pass. Do not wait on review or on the
   long local gate.
 - Every other path — including `crates/**`, `drizzle/**`, `schema/**`,
-  `tools/**`, `scripts/**`, `.github/**`, `engineering/**`, `README.md`,
-  `AGENTS.md`, and `CHANGELOG.md` — is **not** docs/site-only and uses the full
-  path below.
+  `tools/**`, `scripts/**`, and non-Markdown configuration — is **not**
+  fast-path and uses the full path below.
 
-### Non-docs/site changes (mandatory)
+### Changes outside the fast path (mandatory)
 
-Every PR that is not docs/site-only must be reviewed before it is merged —
+Every PR that is not docs/site/rules-only must be reviewed before it is merged —
 there is no CI-only merge:
 
 1. Run the `sol-loop` skill (trigger: `sol loop`) on the PR diff
@@ -165,9 +171,9 @@ machine-checkable rules for PRs that touch `crates/**`, `drizzle/**`,
 - **Changelog** — the PR touches `CHANGELOG.md`; the entry goes under
   `## Unreleased`. The `no-changelog` label is the escape hatch.
 
-PRs that touch only `docs/**` and/or `site/**` do not trigger either check.
-`.github/**` changes still require review by policy but do not trigger the
-marker/changelog check. The PR template records the marker and the gate.
+PRs that touch only `docs/**`, `site/**`, `*.md` files, or `.github/**` do not
+trigger the marker/changelog check and use the no-review fast path above. The
+PR template records the marker and the gate.
 
 ## Branch protection
 
@@ -237,7 +243,7 @@ sessions record findings; fixes are separate changes with their own PR.
 | Skill | Reason |
 |---|---|
 | `council` | Needs three different providers (Claude, GPT, Gemini); conflicts with the decision to use "a single `opencode-go` subscription only". |
-| `full-send`, `full-stop` | Give blanket permission to merge without the mandatory review rule for non-docs/site changes (the docs/site fast path is already exempt). |
+| `full-send`, `full-stop` | Give blanket permission to merge without the mandatory review rule for non-fast-path changes (the docs/site/rules fast path is already exempt). |
 
 ## Maintenance
 

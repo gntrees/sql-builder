@@ -79,12 +79,13 @@ Every change lands through a pull request. Use a short branch prefix (`feat/`,
 the form `area: sentence` (for example `schema:`, `drizzle:`, `playground:`,
 `docs:`, `ci:`, `chore:`) — the title becomes the squashed commit message.
 
-Every PR that is not docs/site-only (only `docs/**` and/or `site/**`) needs a
-mandatory `sol-loop` review before merge and, for code paths, a `CHANGELOG.md`
-entry under `## Unreleased` (checked by `pr policy`). Docs/site-only PRs are
-exempt from review and the local gate: check the changed paths first and do not
-run `sol-loop` or `./scripts/check.sh` for them, though all required checks
-still run; say so in the PR description. See
+Every PR outside the docs/site/rules fast path needs a mandatory `sol-loop`
+review before merge and, for code paths, a `CHANGELOG.md` entry under
+`## Unreleased` (checked by `pr policy`). A PR is docs/site/rules-only when
+every changed path is under `docs/**`, under `site/**`, under `.github/**`, or
+is a `*.md` file anywhere. Those PRs are exempt from review and the local gate:
+check the changed paths first and do not run `sol-loop` or `./scripts/check.sh`
+for them, though all required checks still run; say so in the PR description. See
 `engineering/agent-skills.md` for the full PR, review, and branch protection
 rules, `engineering/release.md` for the two-phase release process, and
 `engineering/audit/README.md` for code-audit units.
