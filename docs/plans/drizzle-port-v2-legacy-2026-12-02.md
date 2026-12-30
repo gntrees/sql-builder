@@ -9,7 +9,7 @@ Repo: `gntrees-sql-builder`
 Compiler: **Lingua Tungga v0.3.0**, commit **`d11a4c9`** (tag `v0.3.0`)
 Referensi perilaku: `drizzle-orm@0.44.4`
 
-Plan v1 ([`drizzle-port.md`](./drizzle-port.md)) tetap berlaku sebagai sejarah dan sebagai
+Plan v1 ([`drizzle-port-legacy-2026-11-28.md`](./drizzle-port-legacy-2026-11-28.md)) tetap berlaku sebagai sejarah dan sebagai
 kontrak parity. Dokumen ini menggantikannya untuk port baru karena bahasa berubah total
 (`class` dihapus) dan karena API kini bisa dibuat setara dengan drizzle, bukan hanya
 semantiknya.
@@ -101,7 +101,7 @@ lt-drizzle-v2/
   build.sh
   verify.sh
   verify-db.sh
-docs/plans/drizzle-port-v2.md
+docs/plans/drizzle-port-v2-legacy-2026-12-02.md
 .github/workflows/drizzle-v2.yml
 ```
 
@@ -408,7 +408,7 @@ Urutan commit: `lt-drizzle-v2: Mx - <ringkasan>`.
 2. `tsc`, `mypy --strict`, `go vet`/`gofmt` bersih untuk tiga target.
 3. `lt test` package test jalan di tiga target.
 4. Roundtrip Postgres + MySQL hijau.
-5. `drizzle-port-v2.md` memuat tabel perbandingan API v2 vs drizzle dan gap tersisa.
+5. `drizzle-port-v2-legacy-2026-12-02.md` memuat tabel perbandingan API v2 vs drizzle dan gap tersisa.
 6. Skrip v1-vs-v2 dijalankan sekali dan hasilnya dicatat di plan.
 7. `lt-drizzle/` (v1) tidak diubah selama migrasi, lalu dihapus setelah M6; tidak ada perubahan compiler LT.
 

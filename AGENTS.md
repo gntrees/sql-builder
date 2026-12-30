@@ -31,7 +31,8 @@ Prisma berjalan di Node; re-record oracle tetap eksplisit dengan
 
 Gate memeriksa ketersediaan compiler `lt` yang dipin dan memberi tahu untuk
 menjalankan `pnpm run lt:pin` bila belum ada. Compiler dipin ke 0.17.3
-(`c1505b3e2492647162f677173b6da31c9c094a6c`).
+(`c1505b3e2492647162f677173b6da31c9c094a6c`, 34 commits setelah tag `v0.17.3`;
+mencakup import v5 dan stdlib eksplisit).
 
 ## Workflow
 
@@ -53,5 +54,8 @@ menjalankan `pnpm run lt:pin` bila belum ada. Compiler dipin ke 0.17.3
 ## Umum
 
 - `pnpm run drizzle:verify` sudah menjalankan `tsc` pada paket hasil generate.
+- Source `.lt` memakai import v5 (source-first, `as`, per-item `export`, dependency
+  key string) dan stdlib eksplisit dari `"std"` (`list`, `json`, `option`, `result`,
+  `expect`, `utf8`, ...). Tidak ada prelude `value` atau wildcard import.
 - `generated/drizzle/` adalah artefak build (gitignored); jangan commit.
 - Jangan commit `__pycache__/`, `*.class`, atau artefak build lain.

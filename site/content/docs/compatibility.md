@@ -49,6 +49,12 @@ Your application supplies the driver and executes the SQL. The project ships a q
 
 These differences come from Lingua Tungga's type system and receiver sugar. They are documented rather than hidden behind a second API.
 
+## Source and stdlib boundary
+
+The `.lt` source uses Lingua Tungga import v5: source-first specs (`pkg { Item } :: import`, `pkg { export Item } :: import`), contextual `as` aliases (`json { export Value as JSONValue, parse as parse_json }, utf8 { len as text_len } :: import "std"`), and a trailing dependency key. The standard library is explicit: `list`, `json`, `option`, `result`, `utf8`, `expect`, and the other packages are imported from `"std"`; there is no `value` prelude or wildcard import. Core types and syntax (`Option`, `Result`, `Bool`, `Utf8`, `Some`, `None`, `Ok`, `Err`, operators, interpolation) stay implicit. Destructuring aliases also use `as` (`Point { x as horizontal, y } :: p`); `match` patterns keep `field: pattern`.
+
+Receiver sugar is import-gated: `xs.map(...)` requires the `list` package and `s.len()` requires `utf8`. The repository pins Lingua Tungga 0.17.3 (commit `c1505b3e2492647162f677173b6da31c9c094a6c`, 34 commits after tag `v0.17.3`).
+
 ## Schema boundary
 
 The IR models tables, columns, primary keys, indexes, enums, and foreign keys. It does not model check constraints, view definitions, partial-index predicates, row-level security, or exact native types. Those gaps are recorded in `unsupported.json` when they affect codegen.

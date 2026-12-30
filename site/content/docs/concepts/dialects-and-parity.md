@@ -17,9 +17,14 @@ related:
 A dialect determines identifier quoting, placeholder syntax, and a few rendering choices. Construct one explicitly:
 
 ```lt
-pg :: create(postgres())
-my :: create(mysql())
-sq :: create(sqlite())
+example_dialects :: package {
+  db { create } :: import
+  dialect { mysql, postgres, sqlite } :: import
+
+  PG :: create(postgres())
+  MY :: create(mysql())
+  SQ :: create(sqlite())
+}
 ```
 
 The builder is the same. Only the rendered bytes differ.

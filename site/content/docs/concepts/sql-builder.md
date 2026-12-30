@@ -20,8 +20,16 @@ related:
 `Db` is a pure factory. It carries a dialect, not a connection.
 
 ```lt
-d :: create(postgres())
-q :: d.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
+example_query :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  schema_table_users { USERS } :: import
+  select { build } :: import
+
+  DB :: create(postgres())
+  QUERY :: DB.select().fields([USERS.id]).from(USERS).where(USERS.id.eq(1))
+  RESULT :: build(QUERY)
+}
 ```
 
 The fluent chain is Lingua Tungga source syntax. The emitted TypeScript, Python, and Go packages expose free functions instead, because the LT receiver sugar is not emitted as a method.
@@ -42,6 +50,8 @@ Each builder has `build()` and returns a result with the rendered SQL or a build
 Columns, literals, operators, and aggregates all produce `Expr`. Raw SQL is a separate `Sql` chunk. That separation is what lets the builder decide how to qualify a column, when to bind a value, and where to place a placeholder.
 
 Values are bound, not inlined. `USERS.id.eq(1)` renders `"users"."id" = $1` with parameter `1`; the SQL text does not change when the value changes.
+
+Imports use Lingua Tungga import v5. Stdlib types and helpers are explicit from `"std"` (`list { List } :: import "std"`, `json { Value } :: import "std"`, `utf8` for text receivers), while core `Option` and `Result` stay implicit.
 
 ## Host naming
 

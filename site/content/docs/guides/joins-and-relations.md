@@ -20,17 +20,24 @@ Foreign keys are generated as relation metadata. The metadata describes the colu
 ## Join with a generated relation
 
 ```lt
-schema_relations { POSTS_USERS } :: import
-relations { on } :: import
+example_join :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  relations { on } :: import
+  schema_relations { POSTS_USERS } :: import
+  schema_table_posts { POSTS } :: import
+  schema_table_users { USERS } :: import
+  select { build } :: import
 
-d :: create(postgres())
-q :: d
-  .select()
-  .fields([USERS.name, POSTS.title])
-  .from(USERS)
-  .inner_join(POSTS, on(POSTS_USERS))
+  DB :: create(postgres())
+  QUERY :: DB
+    .select()
+    .fields([USERS.name, POSTS.title])
+    .from(USERS)
+    .inner_join(POSTS, on(POSTS_USERS))
 
-build(q)
+  RESULT :: build(QUERY)
+}
 ```
 
 ```sql
@@ -45,15 +52,26 @@ inner join "posts" on "posts"."user_id" = "users"."id"
 Aliasing clones the table metadata and requalifies every column.
 
 ```lt
-u :: USERS.alias("u")
-p :: POSTS.alias("p")
-q :: d
-  .select()
-  .fields([u.name, p.title])
-  .from(u)
-  .inner_join(p, on_alias(POSTS_USERS, "p", "u"))
+example_alias_join :: package {
+  db { create } :: import
+  dialect { postgres } :: import
+  relations { on_alias } :: import
+  schema_relations { POSTS_USERS } :: import
+  schema_table_posts { POSTS } :: import
+  schema_table_users { USERS } :: import
+  select { build } :: import
 
-build(q)
+  DB :: create(postgres())
+  USERS_ALIAS :: USERS.alias("u")
+  POSTS_ALIAS :: POSTS.alias("p")
+  QUERY :: DB
+    .select()
+    .fields([USERS_ALIAS.name, POSTS_ALIAS.title])
+    .from(USERS_ALIAS)
+    .inner_join(POSTS_ALIAS, on_alias(POSTS_USERS, "p", "u"))
+
+  RESULT :: build(QUERY)
+}
 ```
 
 ```sql
@@ -79,6 +97,7 @@ The select builder exposes:
 All take a table and an expression. An explicit column comparison is valid too:
 
 ```lt
+// after .from(USERS)
 .inner_join(POSTS, POSTS.user_id.eq_col(USERS.id))
 ```
 

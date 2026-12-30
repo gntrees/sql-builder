@@ -9,7 +9,7 @@ on:
     branches: [main]
     paths:
       - "drizzle/**"
-      - "docs/plans/drizzle-port-v2.md"
+      - "docs/plans/drizzle-port-v2-legacy-2026-12-02.md"
       - "docs/plans/drizzle-port-v3.md"
       - "package.json"
       - "pnpm-lock.yaml"

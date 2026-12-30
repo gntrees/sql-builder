@@ -25,6 +25,8 @@ Current surface:
 - Relation metadata, aliases, composite foreign keys, and `on` / `on_alias` / `on_composite`.
 - Frozen parity fixtures against `drizzle-orm@0.44.4`.
 - Static parity and schema-codegen galleries.
+- Lingua Tungga source on import v5 with explicit `std` packages (`list { List } :: import "std"`, `json { Value, JsonNumber } :: import "std"`), pinned to 0.17.3 (commit `c1505b3e2492647162f677173b6da31c9c094a6c`, 34 commits after tag `v0.17.3`).
+- Documentation site aligned with the Lingua Tungga docs stack (Solid 2, Vite 8, Tailwind CSS v4, `filesystem-routing` 0.5.0, `@ui-sdk`, `marked` + `highlight.js`).
 
 Known limits at this version:
 
