@@ -2,7 +2,7 @@
 # Gate for the drizzle port on Lingua Tungga v2: emit, native checkers,
 # differential. The database roundtrip lives in verify-db.sh.
 #
-# Compiler pin: 0.17.3 (`af5c4d3`), see docs/plans/drizzle-port-v3.md (V1).
+# Compiler pin: 0.17.3 (`2c055fa`), see docs/plans/drizzle-port-v3.md (V1).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

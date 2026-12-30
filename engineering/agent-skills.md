@@ -93,7 +93,7 @@ the pinned Lingua Tungga compiler is available and tells you to run
 `pnpm run lt:pin` runs `scripts/lt-pin.sh` and builds the compiler pin into
 `.lt/bin/lt`; run it once per checkout (or after the pin changes).
 
-The LT compiler is pinned to 0.17.3 (`af5c4d3`). The Rust CLI resolves
+The LT compiler is pinned to 0.17.3 (`2c055fa`). The Rust CLI resolves
 `LT_BIN`, then `lt` on `PATH`, then `.lt/bin/lt`, then a sibling
 `gntrees-lingua-tungga` checkout.
 
